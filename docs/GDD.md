@@ -1,43 +1,145 @@
 # Vertex — Game Design Document
 
-> Status: **szkic — do uzupełnienia w dyskusji designowej.**
+> Status: **wczesna wersja.** Rzeczy oznaczone ✅ są ustalone, 💡 to propozycje do zatwierdzenia,
+> ❓ to pytania otwarte.
 
-## 1. Wizja (elevator pitch)
-_TBD_ — gatunek: 3D FPS looter shooter.
+## 1. Wizja
+
+✅ **Singleplayerowy FPS w otwartym, pionowym mieście przyszłości.** Gracz porusza się po nim
+na **dwóch linkach z hakami** (grappling hookach), walczy z maszynami dystopijnej władzy i korporacji
+oraz buduje ruch oporu.
+Gra może trwać bez końca: zawsze jest coś do zrobienia.
+
+💡 Pitch w jednym zdaniu: *„Huśtasz się między megawieżami, rozbierasz maszyny korporacji na części
+i budujesz z nich rewolucję.”*
+
+Nazwa **Vertex** pasuje: wierzchołek, pion, szczyt wież.
 
 ## 2. Filary designu
-_TBD_ (3–4 zasady, które rozstrzygają spory, np. "każda broń ma być odczuwalnie inna").
+
+1. **Ruch to frajda.** Linki muszą sprawiać przyjemność same w sobie, nawet bez walki.
+   Jeśli jakaś funkcja przeszkadza w ruchu, to przegrywa.
+2. **Pion = treść.** Miasto ma warstwy: dno, ulice, poziom średni, korporacyjne szczyty.
+   Im wyżej, tym groźniej i bogatszy łup.
+3. **Twój arsenał rośnie z tobą.** Nie wymieniasz broni na „lepszą o 3%”. Ulepszasz te, które lubisz,
+   surowcami i częściami zdobytymi w świecie.
+4. **Wszystko jest z części.** Wrogowie, pojazdy i sprzęt to złożone moduły. Zniszczone można rozebrać,
+   a rozebrane da się przerobić na ulepszenia.
+5. **Miasto żyje i reaguje.** Twoje działania zmieniają dzielnice: wpływy oporu, obecność władzy
+   i dostępne aktywności.
 
 ## 3. Pętla rozgrywki
-- Pętla chwilowa (sekundy): _TBD_
-- Pętla misji / runu (minuty): _TBD_
-- Pętla meta (godziny): _TBD_
 
-## 4. Setting i styl wizualny
-_TBD_
+- **Chwila (sekundy):** huśtanie się, wypatrzenie celu, walka (strzały, walka wręcz, atak z linki,
+  psionika), zbieranie części.
+- **Sesja (minuty):** misja z bazy **albo** swobodna eksploracja z zadaniami pojawiającymi się w mieście.
+  Kończy się powrotem z łupem.
+- **Meta (godziny):** ulepszanie arsenału i 4 drzew rozwoju, rozbudowa bazy, rozwój ruchu oporu,
+  odbijanie dzielnic, kolekcja pojazdów.
+- **Bez końca (💡):** systemowe treści generowane przez stan miasta. Losowe zlecenia,
+  kontrataki władzy na odbite dzielnice, rosnący poziom zagrożenia, wydarzenia miejskie,
+  wyzwania ruchowe (wyścigi na linkach), bossowie-maszyny składani z rzadkich części.
 
-## 5. Tryb gry
-- Singleplayer / co-op / PvP: _TBD_
-- Struktura: otwarty świat / huby + misje / extraction / roguelite: _TBD_
+## 4. Świat i fabuła
 
-## 6. Broń i loot
-- Typy broni: _TBD_
-- Rzadkości: _TBD_
-- Affixy / perki / mody: _TBD_
-- Inne kategorie lootu (pancerz, umiejętności, waluta): _TBD_
+✅ Dystopijne miasto rządzone przez władzę zrośniętą z korporacjami. Gracz staje się zalążkiem oporu.
 
-## 7. Przeciwnicy
-_TBD_
+✅ Baza gracza znajduje się w świecie i rozwija się razem z ruchem oporu.
 
-## 8. Progresja postaci
-_TBD_
+💡 **Pionowy podział klasowy** to oś świata, fabuły i rozgrywki jednocześnie:
+- **Dno / Undercity:** slumsy, opór, czarny rynek, mało wrogów, tani łup.
+- **Ulice:** ruch uliczny, pojazdy, patrole, życie miasta.
+- **Poziom średni:** kładki, estakady, dachy. Naturalne środowisko linek.
+- **Szczyty:** czyste korporacyjne wieże, najgroźniejsze maszyny, najlepsze części.
 
-## 9. Sterowanie
-- PC: mysz + klawiatura, gamepad
-- Android (testy): dotyk — wirtualny joystick + przyciski
+💡 **Ruch oporu jako system zarządzania:** przeznaczasz surowce i kredyty na rekrutów, kryjówki,
+sieć informacyjną (odkrywa zlecenia na mapie) i warsztaty (odblokowują ulepszenia).
+Opór przejmuje dzielnice, a władza próbuje je odbić.
 
-## 10. Zakres MVP / vertical slice
-_TBD_
+## 5. Styl wizualny 💡
 
-## 11. Otwarte pytania
-- _TBD_
+**„Stylizowany neobrutalizm przyszłości”**: pomiędzy near future a cyberpunkiem.
+
+- Bryły: brutalistyczny beton, megabloki, estakady, kable i rury między budynkami
+  (dają punkty zaczepienia dla linek!). Proste, czytelne, twarde kształty.
+- Materiały: **prawie bez tekstur**. Płaskie kolory i gradienty z jednej palety (palette texturing),
+  plus **trim sheety** na detale (panele, kratki, paski). Mało UV, mało malowania.
+- Klimat robi **światło, a nie detal geometrii**: gęsta mgła atmosferyczna, wolumetryczne światło,
+  bloom, emisyjne neony i reklamy.
+- Paleta: przygaszony beton (szarości, ciepła ochra) i dwa kolory akcentu:
+  **cyjan** (korporacja/władza) oraz **pomarańcz** (opór/gracz). Kolor niesie informację:
+  cyjan to wróg, a pomarańcz oznacza swojego albo coś interaktywnego.
+- Maszyny: czysty przemysłowy design, panele z widocznymi szwami, świecące „oczy” i rdzenie.
+
+Dlaczego ten styl: najmniejszy koszt modelowania w Blenderze w stosunku do efektu. Modularne kity
+budynków, brak ręcznego malowania tekstur, nierealizm wybacza niedoskonałości. Dobrze skaluje się
+na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przyzwoicie.
+
+## 6. Ruch: dwie linki z hakami ✅
+
+- Dwie niezależne linki: lewa i prawa ręka, każda pod swoim przyciskiem.
+- 💡 Mechaniki: wahadło (swing), przyciąganie (reel-in), napęd gazowy/odrzutowy (boost),
+  zaczepianie o wrogów (przyciągnięcie siebie albo wroga), szarża z linki.
+- 💡 Zasoby: gaz/energia napędu jako ograniczenie, które rozwijamy w drzewie linek.
+- ❓ Ograniczenie zasięgu linki i wymagane powierzchnie (wszędzie czy tylko określone materiały?).
+- 💡 Komfort w FPP: lekki wzrost FOV przy prędkości, efekt pędu, opcja redukcji kołysania kamery.
+
+## 7. Walka i arsenał ✅
+
+- ✅ Gracz **ulepsza broń, którą ma**, zamiast zmieniać ją na lepszą.
+- 💡 **Łup = części i mody, nie bronie.** Z wrogów wypadają moduły (lufy, rdzenie, sensory, płytki)
+  z losowymi cechami. Montujesz je w swojej broni. Zostaje emocja lootu, ale bez mielenia statystyk.
+- 💡 Mały arsenał bazowy (np. pistolet, karabin, strzelba, broń ciężka i broń biała), a każda broń
+  ma drzewko ulepszeń i sloty modów.
+- ❓ Ile broni na starcie i jak je odblokowujemy?
+
+## 8. Rozwój postaci: 4 ścieżki (nie wykluczają się) ✅
+
+| Ścieżka | Przykłady 💡 |
+|---|---|
+| **Strzelanie** | szybsze przeładowanie, celowanie w locie, przebicie pancerza, rykoszety |
+| **Walka wręcz** | ostrze na linkę, szarża z wahadła, rozbijanie pancerza, kontry |
+| **Linki** | zasięg, siła napędu, trzeci tryb (pułapka), zaczepianie wrogów, linka-tyrolka |
+| **Psionika** | 💡 tłumaczona fabularnie neuroimplantem: spowolnienie czasu, telekineza części, hakowanie maszyn, fala uderzeniowa |
+
+💡 Synergie między ścieżkami są najfajniejszą częścią buildów, np. telekineza i linka ciągną wroga
+w powietrze, a strzał w locie go kończy.
+
+## 9. Przeciwnicy ✅
+
+- ✅ Maszyny humanoidalne i niehumanoidalne.
+- ✅ **Składane z modularnego zestawu części** (korpusy, nogi, ramiona, głowy/sensory, broń, pancerz).
+- 💡 Części mają strefy trafień: można odstrzelić broń, nogi albo sensor. Odstrzelone części
+  są łupem, więc sposób walki decyduje o tym, co zdobędziesz.
+- 💡 Archetypy na start: dron latający, pies/czworonóg, humanoid-strażnik, ciężki mech, wieżyczka.
+
+## 10. Żywe miasto i pojazdy ✅
+
+- ✅ Ruch uliczny i przechodnie, kradzież pojazdów, garaż, sprzedaż i rozbiórka na części.
+- 💡 Pojazdy są z modułów, tak jak wrogowie (wspólny system części).
+- ⚠️ Zakres: pojazdy są bardzo kosztowne (fizyka jazdy, AI ruchu, garaże). Linki dają tak dużą
+  mobilność, że pojazdy muszą mieć inną rolę (transport łupu, pościgi, kolekcja).
+  **Propozycja: odłożyć do późniejszego etapu.**
+
+## 11. Sterowanie
+
+- PC: mysz i klawiatura, gamepad.
+- Android (testy): dotyk, czyli wirtualny joystick oraz przyciski strzału i obu linek.
+
+## 12. Plan etapów 💡
+
+1. **Prototyp ruchu (graybox):** kontroler FPP i dwie linki w szarym mieście z bloków.
+   *Najważniejszy test projektu: czy latanie jest frajdą?*
+2. **Prototyp walki:** strzelanie, walka wręcz, jeden wróg z części, odstrzeliwanie części.
+3. **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
+4. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
+   pierwsze poziomy 4 ścieżek.
+5. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.
+
+## 13. Otwarte pytania ❓
+
+- Bohater: konkretna postać z historią czy „nasz” niemy protagonista?
+- Śmierć: co tracimy (część łupu, nic, powrót do bazy)?
+- Cykl dnia i nocy oraz pogoda (deszcz przy neonach wygląda świetnie, ale kosztuje)?
+- Jak duże miasto na start i czy streamowane w kawałkach?
+- Walka wręcz: jaka broń (ostrza na linkach, pałka, rękawice)?
