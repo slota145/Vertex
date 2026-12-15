@@ -44,6 +44,9 @@ func _ready() -> void:
 	_add_button(&"grapple_right", "R", Vector2(1, 1), Vector2(-170, -430), 80.0, true)
 	_add_button(&"jump", "SKOK\nGAZ", Vector2(1, 1), Vector2(-170, -180), 95.0, true)
 	_add_button(&"crouch", "KUC", Vector2(1, 1), Vector2(-390, -110), 55.0, false)
+	_add_button(&"fire", "OGIEŃ", Vector2(1, 1), Vector2(-400, -300), 95.0, true)
+	_add_button(&"aim", "CEL", Vector2(1, 1), Vector2(-620, -310), 55.0, true)
+	_add_button(&"reload", "PRZEŁ.", Vector2(1, 1), Vector2(-600, -130), 50.0, false)
 
 
 func _input(event: InputEvent) -> void:

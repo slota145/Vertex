@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Syntetyczne placeholdery dźwięków broni i trafień (do czasu prawdziwych nagrań).
+
+Użycie: python3 tools/audio/synth_sfx.py  -> zapisuje assets/audio/sfx/*.wav
+Deterministyczne (stałe ziarno), więc ponowne uruchomienie daje te same pliki.
+"""
+import pathlib
+import wave
+
+import numpy as np
+
+SR = 44100
+OUT = pathlib.Path(__file__).resolve().parents[2] / "assets" / "audio" / "sfx"
+rng = np.random.default_rng(1337)
+
+
+def t_axis(seconds: float) -> np.ndarray:
+    return np.arange(int(SR * seconds)) / SR
+
+
+def noise(seconds: float) -> np.ndarray:
+    return rng.uniform(-1.0, 1.0, int(SR * seconds))
+
+
+def env(t: np.ndarray, tau: float, attack: float = 0.0005) -> np.ndarray:
+    a = np.clip(t / attack, 0.0, 1.0)
+    return a * np.exp(-t / tau)
+
+
+def lowpass(x: np.ndarray, cutoff: float) -> np.ndarray:
+    alpha = 1.0 - np.exp(-2.0 * np.pi * cutoff / SR)
+    y = np.zeros_like(x)
+    acc = 0.0
+    for i, v in enumerate(x):
+        acc += alpha * (v - acc)
+        y[i] = acc
+    return y
+
+
+def highpass(x: np.ndarray, cutoff: float) -> np.ndarray:
+    return x - lowpass(x, cutoff)
+
+
+def sweep(t: np.ndarray, f0: float, f1: float, tau: float) -> np.ndarray:
+    freq = f1 + (f0 - f1) * np.exp(-t / tau)
+    phase = 2.0 * np.pi * np.cumsum(freq) / SR
+    return np.sin(phase)
+
+
+def pad(x: np.ndarray, seconds: float) -> np.ndarray:
+    n = int(SR * seconds)
+    return np.pad(x, (0, max(0, n - len(x))))[:n]
+
+
+def save(name: str, x: np.ndarray, peak: float = 0.95) -> None:
+    x = np.tanh(x * 1.2)  # lekkie nasycenie = więcej „mięsa”
+    x = x / max(1e-9, np.max(np.abs(x))) * peak
+    fade = min(len(x), int(SR * 0.01))
+    x[-fade:] *= np.linspace(1.0, 0.0, fade)
+    data = (x * 32767).astype(np.int16)
+    OUT.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(data.tobytes())
+    print("saved", OUT / f"{name}.wav")
+
+
+def rifle_shot() -> np.ndarray:
+    d = 0.55
+    t = t_axis(d)
+    crack = highpass(noise(d), 2500) * env(t, 0.008) * 1.2
+    body = lowpass(noise(d), 1800) * env(t, 0.045) * 1.5
+    thump = sweep(t, 140, 48, 0.03) * env(t, 0.09, 0.002) * 1.6
+    tail = lowpass(noise(d), 600) * env(t, 0.22, 0.01) * 0.35
+    mech = highpass(noise(d), 4000) * env(np.maximum(t - 0.06, 0), 0.006) * (t > 0.06) * 0.25
+    return crack + body + thump + tail + mech
+
+
+def enemy_shot() -> np.ndarray:
+    d = 0.35
+    t = t_axis(d)
+    zap = sweep(t, 2400, 500, 0.04) * env(t, 0.07) * 0.9
+    buzz = np.sign(sweep(t, 900, 300, 0.05)) * env(t, 0.04) * 0.25
+    hiss = highpass(noise(d), 3000) * env(t, 0.03) * 0.5
+    return zap + buzz + hiss
+
+
+def hit_tick() -> np.ndarray:
+    d = 0.08
+    t = t_axis(d)
+    return (np.sin(2 * np.pi * 2900 * t) * 0.8 + np.sin(2 * np.pi * 4300 * t) * 0.4) * env(t, 0.012)
+
+
+def crit_ping() -> np.ndarray:
+    d = 0.25
+    t = t_axis(d)
+    a = np.sin(2 * np.pi * 1760 * t) * env(t, 0.05)
+    b = np.sin(2 * np.pi * 2637 * t) * env(np.maximum(t - 0.04, 0), 0.07) * (t > 0.04)
+    return a * 0.7 + b * 0.8 + hit_tick_pad(d) * 0.6
+
+
+def hit_tick_pad(d: float) -> np.ndarray:
+    return pad(hit_tick(), d)
+
+
+def metal_clang(d: float, base: float, tau: float) -> np.ndarray:
+    t = t_axis(d)
+    ratios = [1.0, 2.76, 5.40, 8.93]
+    x = sum(np.sin(2 * np.pi * base * r * t) * env(t, tau / (1 + i * 0.6)) / (1 + i) for i, r in enumerate(ratios))
+    return x
+
+
+def part_break() -> np.ndarray:
+    d = 0.5
+    t = t_axis(d)
+    crunch = lowpass(noise(d), 3000) * env(t, 0.05) * 1.2
+    return crunch + metal_clang(d, 430, 0.18) * 0.9
+
+
+def kill_boom() -> np.ndarray:
+    d = 1.0
+    t = t_axis(d)
+    boom = sweep(t, 110, 35, 0.08) * env(t, 0.25, 0.003) * 1.8
+    blast = lowpass(noise(d), 1200) * env(t, 0.12) * 1.3
+    debris = highpass(noise(d), 2000) * env(t, 0.3, 0.02) * 0.2
+    return boom + blast + debris + metal_clang(d, 310, 0.35) * 0.6 + pad(crit_ping(), d) * 0.5
+
+
+def click(d: float, at: float, freq: float = 3200.0) -> np.ndarray:
+    t = t_axis(d)
+    shifted = np.maximum(t - at, 0)
+    return (highpass(noise(d), freq) * env(shifted, 0.006) + np.sin(2 * np.pi * 900 * t) * env(shifted, 0.015) * 0.5) * (t >= at)
+
+
+def reload() -> np.ndarray:
+    d = 1.5
+    return click(d, 0.05) + click(d, 0.12, 2000) * 0.7 + click(d, 1.05) + click(d, 1.18, 1500) * 1.2
+
+
+def dry_fire() -> np.ndarray:
+    return click(0.12, 0.0, 2500) * 0.8
+
+
+def player_hurt() -> np.ndarray:
+    d = 0.35
+    t = t_axis(d)
+    return sweep(t, 220, 60, 0.05) * env(t, 0.1, 0.003) * 1.4 + lowpass(noise(d), 900) * env(t, 0.06) * 0.6
+
+
+if __name__ == "__main__":
+    save("rifle_shot", rifle_shot())
+    save("enemy_shot", enemy_shot(), 0.8)
+    save("hit_tick", hit_tick(), 0.7)
+    save("crit_ping", crit_ping(), 0.8)
+    save("part_break", part_break(), 0.9)
+    save("kill_boom", kill_boom())
+    save("reload", reload(), 0.7)
+    save("dry_fire", dry_fire(), 0.6)
+    save("player_hurt", player_hurt(), 0.8)

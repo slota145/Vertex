@@ -8,7 +8,7 @@
 2. Sklonuj repo i otwórz `project.godot` w Godocie.
 3. F5 — uruchomienie.
 
-## Sterowanie (prototyp ruchu)
+## Sterowanie (prototyp)
 
 | Akcja | PC | Pad | Telefon |
 |---|---|---|---|
@@ -17,6 +17,9 @@
 | Lewa / prawa linka (trzymaj) | Q / E | LB / RB | L / R |
 | Skok, w powietrzu gaz | Spacja | A | SKOK/GAZ |
 | Sprint / kucanie | Shift / Ctrl | LS / B | — / KUC |
+| Strzał | LPM | RT | OGIEŃ (przeciąganie też celuje) |
+| Celowanie (ADS) | PPM | LT | CEL |
+| Przeładowanie | R | X | PRZEŁ. |
 | Uwolnij mysz | Esc | | |
 
 Linka leci tam, gdzie wskazuje jej celownik (pomarańczowy = jest punkt zaczepienia w zasięgu).

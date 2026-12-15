@@ -2,6 +2,10 @@ class_name Player
 extends CharacterBody3D
 ## Kontroler gracza FPP z dwiema linkami z bioder (prototyp ruchu).
 ## Origin ciała jest w stopach. Spacja w powietrzu odpala doładowanie gazem.
+## Trzyma broń (`%Weapon`) i zdrowie (`%Health`); odpowiada za odrzut i wstrząsy kamery.
+
+## Gracz dostał obrażenia; `from` to pozycja źródła (dla wskaźnika kierunku w HUD).
+signal damaged(amount: float, from: Vector3)
 
 @export_group("Ground")
 @export var walk_speed: float = 6.0
@@ -37,6 +41,13 @@ extends CharacterBody3D
 @export var fov_min_speed: float = 12.0
 @export var fov_max_speed: float = 45.0
 @export var max_tilt_deg: float = 4.0
+## Mnożnik czułości podczas celowania (ADS).
+@export var ads_sensitivity_mult: float = 0.7
+## Maksymalny kąt wstrząsu kamery przy pełnej traumie (stopnie).
+@export var max_shake_deg: float = 2.5
+@export var trauma_decay: float = 1.8
+## Szybkość powrotu celownika po odrzucie.
+@export var recoil_return_speed: float = 9.0
 
 @export_group("Body")
 @export var stand_height: float = 1.8
@@ -51,12 +62,20 @@ var is_boosting: bool = false
 var _pitch: float = 0.0
 var _boost_armed: bool = false
 var _spawn_transform: Transform3D = Transform3D.IDENTITY
+var _trauma: float = 0.0
+var _tilt: float = 0.0
+var _shake_time: float = 0.0
+## Część odrzutu, która jeszcze ma wrócić (radiany: x = odchylenie, y = pochylenie).
+var _recoil_pending: Vector2 = Vector2.ZERO
+var _look_delta: Vector2 = Vector2.ZERO
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
 @onready var collision: CollisionShape3D = %Collision
 @onready var hook_left: GrappleHook = %HookLeft
 @onready var hook_right: GrappleHook = %HookRight
+@onready var weapon: HitscanWeapon = %Weapon
+@onready var health: HealthComponent = %Health
 @onready var _capsule: CapsuleShape3D = collision.shape as CapsuleShape3D
 
 
@@ -66,6 +85,8 @@ func _ready() -> void:
 	camera.fov = base_fov
 	hook_left.setup(self, camera)
 	hook_right.setup(self, camera)
+	weapon.setup(self, camera)
+	health.died.connect(_on_died)
 	set_spawn(global_transform)
 	if not Platform.is_mobile:
 		_set_mouse_captured(true)
@@ -75,7 +96,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			add_look_input((event as InputEventMouseMotion).relative * mouse_sensitivity)
+			add_look_input((event as InputEventMouseMotion).relative * mouse_sensitivity * _sensitivity_mult())
 	elif event is InputEventMouseButton:
 		if (event as InputEventMouseButton).pressed and not Platform.is_mobile \
 				and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -88,7 +109,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	var look: Vector2 = Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look != Vector2.ZERO:
-		add_look_input(look * gamepad_look_speed * delta)
+		add_look_input(look * gamepad_look_speed * _sensitivity_mult() * delta)
+	weapon.tick(delta)
+	_update_recoil(delta)
 
 	_update_crouch(delta)
 	_update_hook_input(hook_left, &"grapple_left")
@@ -141,9 +164,44 @@ func is_any_hook_attached() -> bool:
 
 ## Obrót kamery w radianach (x = odchylenie, y = pochylenie). Używane przez mysz, pada i dotyk.
 func add_look_input(delta_radians: Vector2) -> void:
-	rotate_y(-delta_radians.x)
-	_pitch = clampf(_pitch - delta_radians.y, deg_to_rad(-89.0), deg_to_rad(89.0))
+	_look_delta += delta_radians
+	_rotate_view(delta_radians)
+
+
+## Ustawia kierunek patrzenia wprost (radiany). Kasuje zaległy powrót odrzutu.
+func set_view_angles(yaw: float, pitch: float) -> void:
+	rotation.y = yaw
+	_pitch = clampf(pitch, deg_to_rad(-89.0), deg_to_rad(89.0))
 	head.rotation.x = _pitch
+	_recoil_pending = Vector2.ZERO
+
+
+## Ruch kamery od ostatniego wywołania (dla bujania broni).
+func consume_look_delta() -> Vector2:
+	var result: Vector2 = _look_delta
+	_look_delta = Vector2.ZERO
+	return result
+
+
+## Podbicie celownika po strzale (stopnie). `recovery` = jaka część wraca sama.
+func apply_recoil(pitch_deg: float, yaw_deg: float, recovery: float) -> void:
+	var kick := Vector2(deg_to_rad(yaw_deg), -deg_to_rad(pitch_deg))
+	_rotate_view(kick)
+	_recoil_pending -= kick * recovery
+
+
+## Wstrząs kamery: trauma 0..1, efekt rośnie z kwadratem.
+func add_trauma(amount: float) -> void:
+	_trauma = minf(1.0, _trauma + amount)
+
+
+func take_damage(amount: float, from: Vector3) -> void:
+	if not health.is_alive():
+		return
+	health.take_damage(amount, from)
+	add_trauma(0.25)
+	Fx.play_sound(Fx.PLAYER_HURT, -4.0, 0.1)
+	damaged.emit(amount, from)
 
 
 func set_spawn(spawn: Transform3D) -> void:
@@ -156,6 +214,32 @@ func respawn() -> void:
 	global_transform = _spawn_transform
 	velocity = Vector3.ZERO
 	gas = gas_max
+	health.reset()
+	_trauma = 0.0
+	_recoil_pending = Vector2.ZERO
+
+
+func _on_died() -> void:
+	EventBus.player_died.emit()
+	respawn()
+
+
+func _rotate_view(delta_radians: Vector2) -> void:
+	rotate_y(-delta_radians.x)
+	_pitch = clampf(_pitch - delta_radians.y, deg_to_rad(-89.0), deg_to_rad(89.0))
+	head.rotation.x = _pitch
+
+
+func _sensitivity_mult() -> float:
+	return ads_sensitivity_mult if weapon.is_aiming else 1.0
+
+
+func _update_recoil(delta: float) -> void:
+	if _recoil_pending.length_squared() < 1e-10:
+		return
+	var step: Vector2 = _recoil_pending * (1.0 - exp(-recoil_return_speed * delta))
+	_recoil_pending -= step
+	_rotate_view(step)
 
 
 func _update_hook_input(hook: GrappleHook, action: StringName) -> void:
@@ -215,10 +299,20 @@ func _update_crouch(delta: float) -> void:
 func _update_camera_effects(delta: float) -> void:
 	var t: float = clampf((velocity.length() - fov_min_speed) / (fov_max_speed - fov_min_speed), 0.0, 1.0)
 	var blend: float = 1.0 - exp(-6.0 * delta)
-	camera.fov = lerpf(camera.fov, lerpf(base_fov, max_fov, t), blend)
+	var target_fov: float = lerpf(base_fov, max_fov, t)
+	if weapon.is_aiming:
+		target_fov *= weapon.data.ads_fov_mult
+		blend = 1.0 - exp(-14.0 * delta)
+	camera.fov = lerpf(camera.fov, target_fov, blend)
 	var lateral: float = velocity.dot(global_basis.x)
 	var tilt: float = -clampf(lateral / 30.0, -1.0, 1.0) * deg_to_rad(max_tilt_deg)
-	camera.rotation.z = lerpf(camera.rotation.z, tilt, blend)
+	_trauma = maxf(0.0, _trauma - trauma_decay * delta)
+	_shake_time += delta * 30.0
+	var shake: float = _trauma * _trauma * deg_to_rad(max_shake_deg)
+	camera.rotation.x = shake * sin(_shake_time * 1.13)
+	camera.rotation.y = shake * sin(_shake_time * 0.91 + 1.7)
+	_tilt = lerpf(_tilt, tilt, blend)
+	camera.rotation.z = _tilt + shake * 0.5 * sin(_shake_time * 1.37 + 3.1)
 
 
 func _set_mouse_captured(captured: bool) -> void:

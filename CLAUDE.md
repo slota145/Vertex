@@ -43,8 +43,9 @@ resources/    .tres — dane: weapons/, items/, loot_tables/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
+              (test_movement — ruch i linki, test_combat — strzelanie, części wroga, AI)
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
-tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), klucz debug Androida
+tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
 build/        wyniki eksportu (gitignored)
 ```
 
@@ -53,7 +54,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: prototyp ruchu (etap 1)
+## Aktualny stan: ruch (etap 1) + prototyp walki karabinem (etap 2)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
@@ -62,6 +63,16 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Linka celuje pod kątem `aim_angle_deg` od środka ekranu, a HUD rzutuje ten kierunek na ekran.
 - HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
   Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
+- Walka: `HitscanWeapon` (`scripts/weapons/hitscan_weapon.gd`) wisi pod kamerą gracza (`%Weapon`),
+  statystyki w `WeaponData` (`resources/weapons/rifle_ar7.tres`). Gracz woła `weapon.tick()` w fizyce;
+  broń woła z powrotem `Player.apply_recoil()` i `add_trauma()` (wstrząs kamery).
+  Promień strzału: maska `world | hitbox`, `collide_with_areas = true`.
+- Wrogowie: `GuardEnemy` (`scripts/enemies/guard_enemy.gd`, scena `scenes/enemies/guard.tscn`) buduje ciało
+  w kodzie z części `EnemyPart` (Area3D na warstwie `hitbox`). Broń woła `EnemyPart.apply_hit()` → `HitResult`.
+  Głowa = krytyk (odstrzelenie zabija), prawe ramię = broń (odstrzelenie rozbraja). Odpadające części → `Fx.debris()`.
+- `Fx` (`scripts/core/fx.gd`): statyczne efekty jednorazowe (dźwięk, smugi, iskry, dziury, łuski, liczby obrażeń,
+  hitstop). Dźwięki generuje `tools/audio/synth_sfx.py` (numpy) do `assets/audio/sfx/`.
+- `HealthComponent` (`scripts/core/health_component.gd`): zdrowie z regeneracją; gracz ma `%Health`.
 
 ## Autoloady
 

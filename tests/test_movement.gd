@@ -14,6 +14,9 @@ func _run() -> void:
 	var level: Node3D = (load("res://scenes/levels/graybox_city.tscn") as PackedScene).instantiate() as Node3D
 	add_child(level)
 	var player := level.get_node("%Player") as Player
+	# Strażnicy nie biorą udziału w teście ruchu.
+	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	await _frames(30)
 
 	_check(player.is_on_floor(), "gracz stoi na dachu startowym")

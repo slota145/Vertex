@@ -1,7 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/grapple_hook.gd" id="2_hook"]
+[ext_resource type="Script" path="res://scripts/core/health_component.gd" id="3_health"]
+[ext_resource type="Script" path="res://scripts/weapons/hitscan_weapon.gd" id="4_weapon"]
+[ext_resource type="Resource" path="res://resources/weapons/rifle_ar7.tres" id="5_rifle"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 resource_local_to_scene = true
@@ -10,7 +13,7 @@ height = 1.8
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 floor_snap_length = 0.2
 script = ExtResource("1_player")
 
@@ -29,6 +32,11 @@ current = true
 near = 0.05
 far = 1500.0
 
+[node name="Weapon" type="Node3D" parent="Head/Camera"]
+unique_name_in_owner = true
+script = ExtResource("4_weapon")
+data = ExtResource("5_rifle")
+
 [node name="HookLeft" type="Node3D" parent="."]
 unique_name_in_owner = true
 script = ExtResource("2_hook")
@@ -38,3 +46,9 @@ side = -1
 unique_name_in_owner = true
 script = ExtResource("2_hook")
 side = 1
+
+[node name="Health" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3_health")
+regen_delay = 4.0
+regen_rate = 25.0

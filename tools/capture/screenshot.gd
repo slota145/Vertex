@@ -18,6 +18,31 @@ func _run() -> void:
 	await _frames(20)
 	await _shot(out_dir + "/shot_spawn.png")
 
+	# Walka: wyceluj w najbliższego strażnika, przyceluj i strzelaj.
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard != null:
+		_aim_at(player, guard.global_position + Vector3(0, 1.3, 0))
+		Input.action_press(&"aim")
+		await _physics_frames(20)
+		_aim_at(player, guard.global_position + Vector3(0, 1.3, 0))
+		await _shot(out_dir + "/shot_ads.png")
+		Input.action_press(&"fire")
+		for i: int in 6:
+			_aim_at(player, guard.global_position + Vector3(0, 1.3, 0))
+			await _physics_frames(1)
+		await _shot(out_dir + "/shot_fire.png")
+		Input.action_release(&"aim")
+		for i: int in 120:
+			if not guard.is_alive():
+				break
+			_aim_at(player, guard.global_position + Vector3(0, 1.67, 0))
+			await _physics_frames(1)
+		Input.action_release(&"fire")
+		await _physics_frames(4)
+		await _shot(out_dir + "/shot_kill.png")
+		player.respawn()
+		await _physics_frames(5)
+
 	# Odwróć się, aż lewa linka złapie cel, zaczep obie i poleć.
 	for step: int in 72:
 		if player.hook_left.has_target and player.hook_right.has_target:
@@ -32,6 +57,21 @@ func _run() -> void:
 	Input.action_release(&"grapple_left")
 	Input.action_release(&"grapple_right")
 	get_tree().quit()
+
+
+func _nearest_guard(player: Player) -> GuardEnemy:
+	var best: GuardEnemy = null
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var guard := node as GuardEnemy
+		if best == null or guard.global_position.distance_to(player.global_position) \
+				< best.global_position.distance_to(player.global_position):
+			best = guard
+	return best
+
+
+func _aim_at(player: Player, point: Vector3) -> void:
+	var dir: Vector3 = point - player.camera.global_position
+	player.set_view_angles(atan2(-dir.x, -dir.z), atan2(dir.y, Vector2(dir.x, dir.z).length()))
 
 
 func _physics_frames(count: int) -> void:

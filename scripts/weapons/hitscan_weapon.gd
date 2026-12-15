@@ -1,0 +1,279 @@
+class_name HitscanWeapon
+extends Node3D
+## Broń z natychmiastowym trafieniem (bez lecącego pocisku), przyczepiona do kamery gracza.
+## Obsługuje ogień, amunicję, przeładowanie, celowanie (ADS), rozrzut i odrzut.
+## Model w dłoni jest na razie złożony z brył (do czasu modelu z Blendera).
+
+signal fired
+signal hit_landed(result: HitResult)
+signal ammo_changed(in_magazine: int, reserve: int)
+
+## Świat + strefy trafień wrogów.
+const SHOT_MASK: int = 1 | 8
+const COLOR_GRAPHITE := Color(0.13, 0.14, 0.15)
+const COLOR_DARK := Color(0.07, 0.07, 0.08)
+const COLOR_ORANGE := Color(1.0, 0.5, 0.12)
+const COLOR_TRACER := Color(1.0, 0.72, 0.35)
+const COLOR_METAL_SPARK := Color(1.0, 0.62, 0.2)
+const COLOR_DUST := Color(0.75, 0.72, 0.68)
+
+@export var data: WeaponData
+@export var hip_position: Vector3 = Vector3(0.17, -0.17, -0.36)
+## Pozycja przy celowaniu: kropka kolimatora (y = 0.1 w modelu) ląduje na środku ekranu.
+@export var ads_position: Vector3 = Vector3(0.0, -0.075, -0.3)
+@export var model_scale: float = 0.75
+
+var ammo_in_magazine: int = 0
+var reserve_ammo: int = 0
+var current_spread_deg: float = 0.0
+var is_reloading: bool = false
+var is_aiming: bool = false
+## 0..1 w trakcie przeładowania.
+var reload_progress: float = 0.0
+
+var _player: Player
+var _camera: Camera3D
+var _cooldown: float = 0.0
+var _reload_left: float = 0.0
+var _base_position: Vector3 = Vector3.ZERO
+var _kick: float = 0.0
+var _sway: Vector2 = Vector2.ZERO
+var _bob_time: float = 0.0
+var _flash_time: float = 0.0
+var _model: Node3D
+var _muzzle: Node3D
+var _ejector: Node3D
+var _flash: MeshInstance3D
+var _flash_light: OmniLight3D
+
+
+func _process(delta: float) -> void:
+	if _model == null:
+		return
+	_update_viewmodel(delta)
+
+
+func setup(player: Player, camera: Camera3D) -> void:
+	_player = player
+	_camera = camera
+	if data == null:
+		data = load("res://resources/weapons/rifle_ar7.tres") as WeaponData
+	ammo_in_magazine = data.magazine_size
+	reserve_ammo = data.reserve_ammo
+	current_spread_deg = data.base_spread_deg
+	_base_position = hip_position
+	_build_model()
+
+
+## Wywoływane z pętli fizyki gracza.
+func tick(delta: float) -> void:
+	_cooldown -= delta
+	is_aiming = Input.is_action_pressed("aim") and not is_reloading
+	current_spread_deg = move_toward(current_spread_deg, data.base_spread_deg, data.spread_recovery_deg * delta)
+
+	if is_reloading:
+		_reload_left -= delta
+		reload_progress = 1.0 - _reload_left / data.reload_time
+		if _reload_left <= 0.0:
+			_finish_reload()
+		return
+
+	if Input.is_action_just_pressed("reload"):
+		start_reload()
+		return
+
+	var wants_fire: bool = Input.is_action_pressed("fire") if data.automatic else Input.is_action_just_pressed("fire")
+	if wants_fire and _cooldown <= 0.0:
+		if ammo_in_magazine > 0:
+			_fire()
+		elif Input.is_action_just_pressed("fire"):
+			Fx.play_sound(Fx.DRY_FIRE, -6.0)
+			start_reload()
+
+
+func get_spread_deg() -> float:
+	return current_spread_deg * (data.ads_spread_mult if is_aiming else 1.0)
+
+
+func start_reload() -> void:
+	if is_reloading or ammo_in_magazine >= data.magazine_size or reserve_ammo <= 0:
+		return
+	is_reloading = true
+	_reload_left = data.reload_time
+	reload_progress = 0.0
+	Fx.play_sound(Fx.RELOAD, -4.0, 0.02)
+
+
+func _finish_reload() -> void:
+	var needed: int = data.magazine_size - ammo_in_magazine
+	var taken: int = mini(needed, reserve_ammo)
+	ammo_in_magazine += taken
+	reserve_ammo -= taken
+	is_reloading = false
+	reload_progress = 0.0
+	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+
+
+func _fire() -> void:
+	ammo_in_magazine -= 1
+	_cooldown = 60.0 / data.fire_rate_rpm
+
+	var from: Vector3 = _camera.global_position
+	var forward: Vector3 = -_camera.global_basis.z
+	var dir: Vector3 = Fx.random_in_cone(forward, deg_to_rad(get_spread_deg()))
+	var end: Vector3 = from + dir * data.max_range
+	var query := PhysicsRayQueryParameters3D.create(from, end, SHOT_MASK, [_player.get_rid()])
+	query.collide_with_areas = true
+	var hit: Dictionary = _player.get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		end = hit["position"] as Vector3
+		var normal: Vector3 = hit["normal"] as Vector3
+		var part := hit["collider"] as EnemyPart
+		if part != null:
+			var result: HitResult = part.apply_hit(data.damage, end, normal, dir, data.impact_force)
+			Fx.sparks(end, normal, COLOR_METAL_SPARK, 16, 8.0)
+			_on_hit_confirmed(result)
+		else:
+			Fx.sparks(end, normal, COLOR_DUST, 8, 5.0, 0.04, 0.3)
+			Fx.bullet_hole(end, normal)
+
+	Fx.tracer(_muzzle.global_position, end, COLOR_TRACER, 0.01, 0.05)
+	Fx.casing(_ejector.global_position, _camera.global_basis)
+	Fx.play_sound(Fx.RIFLE_SHOT, -3.0, 0.07)
+	_show_muzzle_flash()
+
+	current_spread_deg = minf(data.max_spread_deg, current_spread_deg + data.spread_per_shot_deg)
+	var recoil_mult: float = data.ads_recoil_mult if is_aiming else 1.0
+	_player.apply_recoil(data.recoil_pitch_deg * recoil_mult * randf_range(0.85, 1.15),
+			data.recoil_yaw_deg * recoil_mult * randf_range(-1.0, 1.0), data.recoil_recovery)
+	_player.add_trauma(data.shake_per_shot * (0.5 if is_aiming else 1.0))
+	_kick += data.viewmodel_kick * (0.6 if is_aiming else 1.0)
+	fired.emit()
+	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+
+
+func _on_hit_confirmed(result: HitResult) -> void:
+	if result.killed:
+		Fx.play_sound(Fx.CRIT_PING, -2.0, 0.02)
+		_player.add_trauma(0.3)
+		Fx.hitstop(0.07, 0.05)
+	elif result.is_crit:
+		Fx.play_sound(Fx.CRIT_PING, -6.0, 0.04)
+	else:
+		Fx.play_sound(Fx.HIT_TICK, -8.0, 0.08)
+	hit_landed.emit(result)
+
+
+func _show_muzzle_flash() -> void:
+	_flash_time = 0.04
+	_flash.visible = true
+	_flash.rotation.z = randf() * TAU
+	var s: float = randf_range(0.8, 1.25)
+	_flash.scale = Vector3(s, s, s)
+	_flash_light.light_energy = 3.5
+
+
+func _update_viewmodel(delta: float) -> void:
+	_flash_time -= delta
+	if _flash_time <= 0.0:
+		_flash.visible = false
+		_flash_light.light_energy = 0.0
+
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-16.0 * delta))
+	var target: Vector3 = ads_position if is_aiming else hip_position
+	_base_position = _base_position.lerp(target, 1.0 - exp(-14.0 * delta))
+
+	var look: Vector2 = _player.consume_look_delta()
+	var sway_strength: float = 0.25 if is_aiming else 1.0
+	_sway = _sway.lerp((-look * 0.6).limit_length(0.06) * sway_strength, 1.0 - exp(-10.0 * delta))
+
+	var bob := Vector3.ZERO
+	var horizontal_speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
+	if _player.is_on_floor() and horizontal_speed > 1.0:
+		_bob_time += delta * horizontal_speed * 1.4
+		var amount: float = 0.01 * (0.25 if is_aiming else 1.0)
+		bob = Vector3(sin(_bob_time) * amount, -absf(cos(_bob_time)) * amount, 0.0)
+
+	var reload_dip: float = sin(reload_progress * PI) if is_reloading else 0.0
+	_model.position = _base_position + bob + Vector3(_sway.x, _sway.y - reload_dip * 0.08, _kick)
+	_model.rotation = Vector3(_kick * 2.2 - reload_dip * 0.6, _sway.x * 2.0, -_sway.x * 1.5 + reload_dip * 0.5)
+
+
+func _build_model() -> void:
+	_model = Node3D.new()
+	_model.scale = Vector3.ONE * model_scale
+	add_child(_model)
+	var graphite: StandardMaterial3D = _mat(COLOR_GRAPHITE, 0.6)
+	var dark: StandardMaterial3D = _mat(COLOR_DARK, 0.5)
+	var orange: StandardMaterial3D = _mat(COLOR_ORANGE, 0.7)
+	var core := StandardMaterial3D.new()
+	core.albedo_color = COLOR_ORANGE
+	core.emission_enabled = true
+	core.emission = COLOR_ORANGE
+	core.emission_energy_multiplier = 3.0
+
+	_box(Vector3(0.07, 0.1, 0.42), Vector3(0, 0, -0.05), graphite)          # komora
+	_box(Vector3(0.075, 0.08, 0.2), Vector3(0, 0.005, -0.32), graphite)     # łoże
+	_box(Vector3(0.077, 0.014, 0.12), Vector3(0, 0.03, -0.32), orange)      # akcent
+	_box(Vector3(0.032, 0.032, 0.22), Vector3(0, 0.02, -0.5), dark)         # lufa
+	_box(Vector3(0.05, 0.05, 0.05), Vector3(0, 0.02, -0.62), dark)          # hamulec wylotowy
+	_box(Vector3(0.05, 0.16, 0.07), Vector3(0, -0.12, -0.12), dark, Vector3(0.18, 0, 0))   # magazynek
+	_box(Vector3(0.045, 0.12, 0.06), Vector3(0, -0.1, 0.08), dark, Vector3(-0.3, 0, 0))    # chwyt
+	_box(Vector3(0.05, 0.08, 0.18), Vector3(0, -0.03, 0.25), graphite)      # kolba
+	_box(Vector3(0.052, 0.015, 0.1), Vector3(0, -0.06, 0.28), orange)       # akcent kolby
+	# Kolimator: cienka ramka z kropką, przez którą widać cel.
+	_box(Vector3(0.05, 0.012, 0.07), Vector3(0, 0.056, -0.04), dark)        # podstawa
+	_box(Vector3(0.005, 0.05, 0.005), Vector3(-0.026, 0.085, -0.06), dark)  # słupki ramki
+	_box(Vector3(0.005, 0.05, 0.005), Vector3(0.026, 0.085, -0.06), dark)
+	_box(Vector3(0.057, 0.005, 0.005), Vector3(0, 0.11, -0.06), dark)       # górna belka
+	_box(Vector3(0.008, 0.008, 0.002), Vector3(0, 0.1, -0.06), core)        # kropka
+	_box(Vector3(0.074, 0.03, 0.06), Vector3(0, -0.005, 0.02), core)        # rdzeń energii
+
+	_muzzle = Node3D.new()
+	_muzzle.position = Vector3(0, 0.02, -0.66)
+	_model.add_child(_muzzle)
+	_ejector = Node3D.new()
+	_ejector.position = Vector3(0.05, 0.03, -0.06)
+	_model.add_child(_ejector)
+
+	var flash_mat := StandardMaterial3D.new()
+	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	flash_mat.albedo_texture = Fx.get_flash_texture()
+	flash_mat.albedo_color = Color(1.0, 0.75, 0.35)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.28, 0.28)
+	quad.material = flash_mat
+	_flash = MeshInstance3D.new()
+	_flash.mesh = quad
+	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flash.visible = false
+	_muzzle.add_child(_flash)
+
+	_flash_light = OmniLight3D.new()
+	_flash_light.light_color = Color(1.0, 0.65, 0.3)
+	_flash_light.omni_range = 6.0
+	_flash_light.light_energy = 0.0
+	_muzzle.add_child(_flash_light)
+
+
+func _box(size: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = mat
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = pos
+	node.rotation = rot
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.add_child(node)
+
+
+func _mat(color: Color, roughness: float) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = roughness
+	mat.metallic = 0.3
+	return mat
+

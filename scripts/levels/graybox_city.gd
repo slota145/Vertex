@@ -2,9 +2,10 @@ extends Node3D
 ## Szare miasto do testowania ruchu: siatka bloków o losowej wysokości, kładki między
 ## budynkami, belki nad ulicami i proste dachy. Wszystko generowane z ziarna,
 ## więc każdy start wygląda tak samo. Materiały mają siatkę 4 m (triplanar),
-## żeby było widać prędkość i skalę.
+## żeby było widać prędkość i skalę. Na najbliższych niższych dachach stoją strażnicy.
 
 const WORLD_LAYER: int = 1
+const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 
 @export var random_seed: int = 1337
 @export var grid_size: int = 7
@@ -17,6 +18,9 @@ const WORLD_LAYER: int = 1
 @export var start_height: float = 30.0
 @export var bridge_chance: float = 0.35
 @export var beam_chance: float = 0.5
+@export var guard_count: int = 8
+## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
+@export var guard_max_roof: float = 70.0
 
 var _rng := RandomNumberGenerator.new()
 var _grid_texture: Texture2D
@@ -38,6 +42,7 @@ func _ready() -> void:
 	_build_blocks()
 	_build_connections()
 	_place_player()
+	_spawn_guards()
 
 
 func _create_materials() -> void:
@@ -214,6 +219,38 @@ func _place_player() -> void:
 	var spawn := Transform3D(Basis.IDENTITY, _cell_center(mid, mid) + Vector3(0, start_height + 0.1, 0))
 	player.global_transform = spawn
 	player.set_spawn(spawn)
+
+
+func _spawn_guards() -> void:
+	var mid: int = grid_size / 2
+	var start: Vector3 = _cell_center(mid, mid)
+	var candidates: Array[int] = []
+	for index: int in _buildings.size():
+		if index == mid * grid_size + mid or _buildings[index].size.y > guard_max_roof:
+			continue
+		candidates.append(index)
+	candidates.sort_custom(func(a: int, b: int) -> bool:
+		return _buildings[a].get_center().distance_squared_to(start) \
+				< _buildings[b].get_center().distance_squared_to(start))
+	for k: int in mini(guard_count, candidates.size()):
+		var roof: AABB = _buildings[candidates[k]]
+		var center: Vector3 = roof.get_center()
+		var top: float = roof.end.y
+		# Krawędź dachu od strony startu, poza zasięgiem rekwizytów na środku.
+		var to_start := Vector3(start.x - center.x, 0.0, start.z - center.z)
+		var offset := Vector3.ZERO
+		if absf(to_start.x) > absf(to_start.z):
+			offset.x = signf(to_start.x) * roof.size.x * 0.42
+		else:
+			offset.z = signf(to_start.z) * roof.size.z * 0.42
+		var guard := GUARD_SCENE.instantiate() as GuardEnemy
+		guard.position = Vector3(center.x + offset.x, top + 0.05, center.z + offset.z)
+		var look: Vector3 = start - guard.position
+		guard.rotation.y = atan2(-look.x, -look.z)
+		var margin := Vector3(1.5, 0.0, 1.5)
+		guard.patrol_bounds = AABB(Vector3(roof.position.x, top, roof.position.z) + margin,
+				Vector3(roof.size.x, 4.0, roof.size.z) - margin * 2.0)
+		add_child(guard)
 
 
 func _cell_center(i: int, j: int) -> Vector3:

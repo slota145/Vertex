@@ -98,6 +98,14 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - ❓ Ograniczenie zasięgu linki i wymagane powierzchnie (wszędzie czy tylko określone materiały?).
 - 💡 Komfort w FPP: lekki wzrost FOV przy prędkości, efekt pędu, opcja redukcji kołysania kamery.
 
+### Do zrobienia (ruch) 📝
+- **Tryb wahadła:** linka trzyma stałą długość zamiast się zwijać (np. trzymany Ctrl). Czyste bujanie.
+- **Linie prędkości** przy szybkim locie (poczucie pędu).
+- **Kucanie ze sprawdzaniem sufitu**, żeby nie klinować się pod kładkami.
+- **Strojenie siły przyciągania bez gazu** po teście na PC.
+- 💡 **Ulepszenie: jetpack z gazu.** Krótkotrwały ciąg pozwalający wznieść się kawałek w górę, utrzymać
+  wysokość albo wyhamować w locie. Kandydat do drzewa rozwoju linek.
+
 ## 7. Walka i arsenał ✅
 
 - ✅ Gracz **ulepsza broń, którą ma**, zamiast zmieniać ją na lepszą.
@@ -159,7 +167,12 @@ w powietrze, a strzał w locie go kończy.
 
 1. 🚧 **Prototyp ruchu (graybox)** (w toku, pierwsza wersja gotowa): kontroler FPP i dwie linki w szarym mieście z bloków.
    *Najważniejszy test projektu: czy latanie jest frajdą?*
-2. **Prototyp walki:** strzelanie, walka wręcz, jeden wróg z części, odstrzeliwanie części.
+2. 🚧 **Prototyp walki** (w toku): strzelanie, walka wręcz, jeden wróg z części, odstrzeliwanie części.
+   - ✅ Karabin AR-7: hitscan, odrzut z częściowym powrotem, rozrzut rosnący w serii, celowanie przez kolimator,
+     przeładowanie, błysk, smugi, iskry, dziury, łuski, liczby obrażeń, znaczniki trafień, hitstop przy zabiciu.
+   - ✅ Strażnik z modułów: głowa (krytyk ×2,2, odstrzelenie = śmierć), ramię z bronią (odstrzelenie = rozbrojenie),
+     drugie ramię, tułów, nogi. Ostrzega okiem przed serią; trafia gorzej, gdy gracz szybko leci.
+   - ⏳ Katana / ostrza energetyczne (następny krok).
 3. **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
 4. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
