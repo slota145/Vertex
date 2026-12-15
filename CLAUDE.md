@@ -39,11 +39,12 @@ więc nowe wersje instalują się jako aktualizacja. **Nigdy nie używać go do 
 ```
 scenes/       .tscn — main/, levels/, player/, weapons/, enemies/, loot/, ui/
 scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, ui/
-resources/    .tres — dane: weapons/, items/, loot_tables/, enemies/
+resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, items/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — wchodzenie na krawędź, test_combat — walka)
+              (test_movement — ruch i linki, test_mantle — krawędzie, test_combat — walka, test_loot — łup)
+              Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
 build/        wyniki eksportu (gitignored)
@@ -54,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1) + prototyp walki: karabin i katana (etap 2)
+## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
@@ -80,6 +81,14 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 - `Fx` (`scripts/core/fx.gd`): statyczne efekty jednorazowe (dźwięk, smugi, iskry, dziury, łuski, liczby obrażeń,
   hitstop). Dźwięki generuje `tools/audio/synth_sfx.py` (numpy) do `assets/audio/sfx/`.
 - `HealthComponent` (`scripts/core/health_component.gd`): zdrowie z regeneracją; gracz ma `%Health`.
+- Łup (`scripts/loot/`): dane w `resources/loot/loot_catalog.tres` (`LootCatalog`: sloty broni, `AffixData`,
+  `RarityData`) i `resources/loot_tables/guard_loot.tres`. `ModGenerator` (czysty kod) losuje `ModItem`
+  i nakłada cechy na kopię `WeaponData`/`MeleeData` (procenty mnożą wskazane właściwości).
+  `Weapon.apply_mods()` przelicza broń, gdy `Inventory.equipped_changed`.
+  `LootDropper` (węzeł w poziomie) słucha `EventBus.enemy_killed` i rzuca `LootPickup` (RigidBody3D, warstwa `loot`).
+  `ExtractionPoint` (Area3D, warstwa `trigger`) = baza oporu na dachu startowym: dostarcza łup.
+  Warsztat `scenes/ui/workshop.tscn` (zwykłe kontrolki, pauzuje grę, `PROCESS_MODE_ALWAYS`).
+- **Id cech i rzadkości trafiają do zapisu** — nie zmieniaj ich, dodawaj nowe.
 
 ## Autoloady
 
@@ -87,6 +96,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 |------------|-----------------------------------|------|
 | `EventBus` | `scripts/autoload/event_bus.gd`   | Globalne sygnały między systemami (kill, loot drop, pauza…) |
 | `Platform` | `scripts/autoload/platform.gd`    | `Platform.is_mobile` — jedyne miejsce, gdzie sprawdzamy platformę |
+| `Inventory`| `scripts/autoload/inventory.gd`   | Niesiony łup, schowek, zamontowane moduły; zapis `user://save.json` |
 
 Nowe autoloady dodawaj oszczędnie — tylko dla prawdziwie globalnych serwisów (save, ustawienia, audio).
 

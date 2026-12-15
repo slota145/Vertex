@@ -15,6 +15,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# Bez zapisu gracza: testy liczą na bazowe statystyki broni.
+	Inventory.autosave = false
+	Inventory.reset()
 	_build_floor()
 	_player = PLAYER_SCENE.instantiate() as Player
 	add_child(_player)

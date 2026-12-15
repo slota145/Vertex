@@ -12,6 +12,8 @@ func _run() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+	Inventory.autosave = false
+	Inventory.reset()
 	var level: Node3D = (load("res://scenes/levels/graybox_city.tscn") as PackedScene).instantiate() as Node3D
 	add_child(level)
 	var player := level.get_node("%Player") as Player
@@ -40,6 +42,13 @@ func _run() -> void:
 		Input.action_release(&"fire")
 		await _physics_frames(4)
 		await _shot(out_dir + "/shot_kill.png")
+		# Łup spada z wroga na jego dach.
+		var dropper := level.get_node("LootDropper") as LootDropper
+		dropper.drop_at(guard.global_position + Vector3(0, 1.2, 0))
+		await _physics_frames(40)
+		_aim_at(player, guard.global_position + Vector3(0, 0.5, 0))
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_loot.png")
 		player.respawn()
 		await _physics_frames(5)
 
@@ -73,6 +82,20 @@ func _run() -> void:
 	await _shot(out_dir + "/shot_swing.png")
 	Input.action_release(&"grapple_left")
 	Input.action_release(&"grapple_right")
+
+	# Warsztat z przykładowym schowkiem.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i: int in 8:
+		Inventory.stash_mods.append(ModGenerator.roll(rng, Inventory.get_catalog(), &"rifle"))
+	Inventory.equip(Inventory.stash_mods[0])
+	Inventory.set_in_base(true)
+	var workshop := level.get_node("%Workshop") as Control
+	workshop.call("open")
+	await _frames(3)
+	await _shot(out_dir + "/shot_workshop.png")
+	workshop.call("close")
+	Inventory.reset()
 	get_tree().quit()
 
 

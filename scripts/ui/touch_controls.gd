@@ -15,6 +15,11 @@ class TouchButton:
 	var radius: float
 	var look_drag: bool
 	var touch_index: int = -1
+	## Opcjonalny warunek: przycisk jest widoczny i aktywny tylko, gdy zwraca true.
+	var enabled_check: Callable = Callable()
+
+	func is_enabled() -> bool:
+		return not enabled_check.is_valid() or enabled_check.call() as bool
 
 
 const JOY_RADIUS: float = 120.0
@@ -40,6 +45,7 @@ func _ready() -> void:
 	visible = Platform.is_mobile
 	set_process_input(visible)
 	_font = ThemeDB.fallback_font
+	Inventory.base_presence_changed.connect(func(_inside: bool) -> void: queue_redraw())
 	_add_button(&"grapple_left", "L", Vector2(0, 1), Vector2(170, -430), 80.0, true)
 	_add_button(&"grapple_right", "R", Vector2(1, 1), Vector2(-170, -430), 80.0, true)
 	_add_button(&"jump", "SKOK\nGAZ", Vector2(1, 1), Vector2(-170, -180), 95.0, true)
@@ -48,6 +54,14 @@ func _ready() -> void:
 	_add_button(&"aim", "CEL", Vector2(1, 1), Vector2(-620, -310), 55.0, true)
 	_add_button(&"reload", "PRZEŁ.", Vector2(1, 1), Vector2(-600, -130), 50.0, false)
 	_add_button(&"weapon_next", "BROŃ", Vector2(1, 1), Vector2(-620, -480), 50.0, false)
+	var workshop: TouchButton = _add_button(&"interact", "WARSZ-\nTAT", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
+	workshop.enabled_check = func() -> bool: return Inventory.in_base
+
+
+func _notification(what: int) -> void:
+	# Gra zapauzowana (np. warsztat): puszczenia palców nie dotrą, więc zwolnij wszystko od razu.
+	if what == NOTIFICATION_PAUSED:
+		_release_all()
 
 
 func _input(event: InputEvent) -> void:
@@ -71,6 +85,8 @@ func _draw() -> void:
 	draw_circle(joy_center + _joy_vector * JOY_RADIUS, 45.0, COLOR_EDGE)
 
 	for button: TouchButton in _buttons:
+		if not button.is_enabled():
+			continue
 		var center: Vector2 = _button_center(button)
 		var pressed: bool = button.touch_index >= 0
 		draw_circle(center, button.radius, COLOR_PRESSED if pressed else COLOR_BASE)
@@ -85,7 +101,7 @@ func _draw() -> void:
 
 
 func _add_button(action: StringName, label: String, anchor: Vector2, offset: Vector2,
-		radius: float, look_drag: bool) -> void:
+		radius: float, look_drag: bool) -> TouchButton:
 	var button := TouchButton.new()
 	button.action = action
 	button.label = label
@@ -94,6 +110,18 @@ func _add_button(action: StringName, label: String, anchor: Vector2, offset: Vec
 	button.radius = radius
 	button.look_drag = look_drag
 	_buttons.append(button)
+	return button
+
+
+func _release_all() -> void:
+	for button: TouchButton in _buttons:
+		if button.touch_index >= 0:
+			button.touch_index = -1
+			Input.action_release(button.action)
+	_joy_touch = -1
+	_look_touch = -1
+	_set_joystick(Vector2.ZERO)
+	queue_redraw()
 
 
 func _button_center(button: TouchButton) -> Vector2:
@@ -102,7 +130,7 @@ func _button_center(button: TouchButton) -> Vector2:
 
 func _on_touch_down(index: int, pos: Vector2) -> void:
 	for button: TouchButton in _buttons:
-		if button.touch_index < 0 and pos.distance_to(_button_center(button)) <= button.radius * 1.15:
+		if button.touch_index < 0 and button.is_enabled() and pos.distance_to(_button_center(button)) <= button.radius * 1.15:
 			button.touch_index = index
 			Input.action_press(button.action)
 			return

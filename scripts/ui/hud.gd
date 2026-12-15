@@ -16,6 +16,8 @@ const RETICLE_SIZE: float = 15.0
 const HIT_MARKER_TIME: float = 0.16
 const KILL_MARKER_TIME: float = 0.4
 const DAMAGE_ARC_TIME: float = 1.0
+const TOAST_TIME: float = 3.5
+const MAX_TOASTS: int = 6
 
 var _player: Player
 var _font: Font
@@ -26,11 +28,18 @@ var _damage_flash: float = 0.0
 ## Ostatnie źródła obrażeń: pozycja i pozostały czas wyświetlania.
 var _damage_sources: Array[Vector3] = []
 var _damage_times: Array[float] = []
+## Powiadomienia po lewej (łup, dostarczenie, strata): tekst, kolor, pozostały czas.
+var _toast_texts: Array[String] = []
+var _toast_colors: Array[Color] = []
+var _toast_times: Array[float] = []
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeDB.fallback_font
+	Inventory.mod_picked_up.connect(_on_mod_picked_up)
+	Inventory.delivered.connect(_on_delivered)
+	Inventory.carried_lost.connect(_on_carried_lost)
 
 
 func _process(delta: float) -> void:
@@ -43,6 +52,12 @@ func _process(delta: float) -> void:
 	_hit_marker = maxf(0.0, _hit_marker - delta)
 	_kill_marker = maxf(0.0, _kill_marker - delta)
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.6)
+	for i: int in range(_toast_times.size() - 1, -1, -1):
+		_toast_times[i] -= delta
+		if _toast_times[i] <= 0.0:
+			_toast_times.remove_at(i)
+			_toast_texts.remove_at(i)
+			_toast_colors.remove_at(i)
 	for i: int in range(_damage_times.size() - 1, -1, -1):
 		_damage_times[i] -= delta
 		if _damage_times[i] <= 0.0:
@@ -66,6 +81,9 @@ func _draw() -> void:
 	_draw_speed()
 	_draw_ammo()
 	_draw_reload(center)
+	_draw_loot_status()
+	_draw_toasts()
+	_draw_base_prompt(center)
 	_text(Vector2(24, 40), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 			COLOR_TEXT)
 
@@ -81,6 +99,52 @@ func _on_hit_landed(result: HitResult) -> void:
 		_kill_marker = KILL_MARKER_TIME
 	_hit_marker = HIT_MARKER_TIME
 	_hit_marker_crit = result.is_crit
+
+
+func _on_mod_picked_up(mod: ModItem) -> void:
+	_toast("+ " + mod.get_display_name(Inventory.get_catalog()), mod.rarity.color)
+
+
+func _on_delivered(mod_count: int, scrap: int) -> void:
+	_toast("DOSTARCZONO DO BAZY: %d mod. · %d złomu" % [mod_count, scrap], COLOR_ACTIVE)
+
+
+func _on_carried_lost(mod_count: int, scrap: int) -> void:
+	_toast("UTRACONO ŁUP: %d mod. · %d złomu" % [mod_count, scrap], COLOR_KILL)
+
+
+func _toast(text: String, color: Color) -> void:
+	_toast_texts.append(text)
+	_toast_colors.append(color)
+	_toast_times.append(TOAST_TIME)
+	if _toast_texts.size() > MAX_TOASTS:
+		_toast_texts.pop_front()
+		_toast_colors.pop_front()
+		_toast_times.pop_front()
+
+
+func _draw_loot_status() -> void:
+	if not Inventory.has_carried():
+		return
+	var y: float = 200.0 if Platform.is_mobile else size.y - 170.0
+	var text: String = "NIESIESZ: %d mod. · %d złomu — dostarcz do bazy" % [Inventory.carried_mods.size(),
+			Inventory.carried_scrap]
+	_text(Vector2(40, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, COLOR_ACTIVE)
+
+
+func _draw_toasts() -> void:
+	var y: float = 260.0 if Platform.is_mobile else size.y * 0.42
+	for i: int in _toast_texts.size():
+		var alpha: float = clampf(_toast_times[i] / 0.5, 0.0, 1.0)
+		_text(Vector2(40, y + i * 32.0), _toast_texts[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
+				Color(_toast_colors[i], alpha))
+
+
+func _draw_base_prompt(center: Vector2) -> void:
+	if not Inventory.in_base:
+		return
+	var hint: String = "BAZA OPORU — przycisk WARSZTAT" if Platform.is_mobile else "BAZA OPORU — [F] WARSZTAT"
+	_text(center + Vector2(-300, 140), hint, HORIZONTAL_ALIGNMENT_CENTER, 600, 24, COLOR_ACTIVE)
 
 
 func _on_player_damaged(_amount: float, from: Vector3) -> void:

@@ -29,6 +29,7 @@ var is_reloading: bool = false
 ## 0..1 w trakcie przeładowania.
 var reload_progress: float = 0.0
 
+var _base_data: WeaponData
 var _cooldown: float = 0.0
 var _reload_left: float = 0.0
 var _base_position: Vector3 = Vector3.ZERO
@@ -53,6 +54,7 @@ func setup(player: Player, camera: Camera3D) -> void:
 	super.setup(player, camera)
 	if data == null:
 		data = load("res://resources/weapons/rifle_ar7.tres") as WeaponData
+	_base_data = data
 	ammo_in_magazine = data.magazine_size
 	reserve_ammo = data.reserve_ammo
 	current_spread_deg = data.base_spread_deg
@@ -100,6 +102,16 @@ func unequip() -> void:
 
 func get_display_name() -> String:
 	return data.display_name
+
+
+func get_kind() -> StringName:
+	return &"rifle"
+
+
+func apply_mods(mods: Array[ModItem]) -> void:
+	data = ModGenerator.apply_mods(_base_data, mods) as WeaponData
+	ammo_in_magazine = mini(ammo_in_magazine, data.magazine_size)
+	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
 
 
 func get_fov_mult() -> float:

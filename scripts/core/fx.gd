@@ -17,6 +17,9 @@ const KATANA_SWING: AudioStream = preload("res://assets/audio/sfx/katana_swing.w
 const KATANA_HIT: AudioStream = preload("res://assets/audio/sfx/katana_hit.wav")
 const KATANA_BLOCK: AudioStream = preload("res://assets/audio/sfx/katana_block.wav")
 const WEAPON_SWITCH: AudioStream = preload("res://assets/audio/sfx/weapon_switch.wav")
+const LOOT_PICKUP: AudioStream = preload("res://assets/audio/sfx/loot_pickup.wav")
+const SCRAP_PICKUP: AudioStream = preload("res://assets/audio/sfx/scrap_pickup.wav")
+const LOOT_DELIVER: AudioStream = preload("res://assets/audio/sfx/loot_deliver.wav")
 
 const MAX_DECALS: int = 80
 

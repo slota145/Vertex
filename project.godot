@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 
 EventBus="*res://scripts/autoload/event_bus.gd"
 Platform="*res://scripts/autoload/platform.gd"
+Inventory="*res://scripts/autoload/inventory.gd"
 
 [debug]
 

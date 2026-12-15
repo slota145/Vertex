@@ -1,0 +1,191 @@
+[gd_resource type="Resource" script_class="LootCatalog" load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/loot_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://scripts/loot/affix_data.gd" id="2_affix"]
+[ext_resource type="Script" path="res://scripts/loot/rarity_data.gd" id="3_rarity"]
+
+[sub_resource type="Resource" id="rifle_damage"]
+script = ExtResource("2_affix")
+id = &"rifle_damage"
+label = "obrażeń"
+weapon_kind = &"rifle"
+slots = PackedStringArray("barrel", "core")
+properties = PackedStringArray("damage")
+min_percent = 5.0
+max_percent = 15.0
+
+[sub_resource type="Resource" id="rifle_fire_rate"]
+script = ExtResource("2_affix")
+id = &"rifle_fire_rate"
+label = "szybkostrzelności"
+weapon_kind = &"rifle"
+slots = PackedStringArray("core")
+properties = PackedStringArray("fire_rate_rpm")
+min_percent = 5.0
+max_percent = 12.0
+
+[sub_resource type="Resource" id="rifle_recoil"]
+script = ExtResource("2_affix")
+id = &"rifle_recoil"
+label = "odrzutu"
+weapon_kind = &"rifle"
+slots = PackedStringArray("barrel", "sensor")
+properties = PackedStringArray("recoil_pitch_deg", "recoil_yaw_deg")
+min_percent = -8.0
+max_percent = -22.0
+
+[sub_resource type="Resource" id="rifle_spread"]
+script = ExtResource("2_affix")
+id = &"rifle_spread"
+label = "rozrzutu"
+weapon_kind = &"rifle"
+slots = PackedStringArray("barrel", "sensor")
+properties = PackedStringArray("base_spread_deg", "spread_per_shot_deg", "max_spread_deg")
+min_percent = -8.0
+max_percent = -22.0
+
+[sub_resource type="Resource" id="rifle_magazine"]
+script = ExtResource("2_affix")
+id = &"rifle_magazine"
+label = "pojemności magazynka"
+weapon_kind = &"rifle"
+slots = PackedStringArray("core")
+properties = PackedStringArray("magazine_size")
+min_percent = 10.0
+max_percent = 35.0
+
+[sub_resource type="Resource" id="rifle_reload"]
+script = ExtResource("2_affix")
+id = &"rifle_reload"
+label = "czasu przeładowania"
+weapon_kind = &"rifle"
+slots = PackedStringArray("core", "sensor")
+properties = PackedStringArray("reload_time")
+min_percent = -8.0
+max_percent = -22.0
+
+[sub_resource type="Resource" id="rifle_impact"]
+script = ExtResource("2_affix")
+id = &"rifle_impact"
+label = "siły uderzenia"
+weapon_kind = &"rifle"
+slots = PackedStringArray("barrel")
+properties = PackedStringArray("impact_force")
+min_percent = 15.0
+max_percent = 40.0
+
+[sub_resource type="Resource" id="katana_damage"]
+script = ExtResource("2_affix")
+id = &"katana_damage"
+label = "obrażeń"
+weapon_kind = &"katana"
+slots = PackedStringArray("blade", "core")
+properties = PackedStringArray("damage")
+min_percent = 5.0
+max_percent = 15.0
+
+[sub_resource type="Resource" id="katana_speed"]
+script = ExtResource("2_affix")
+id = &"katana_speed"
+label = "czasu cięcia"
+weapon_kind = &"katana"
+slots = PackedStringArray("hilt")
+properties = PackedStringArray("swing_time", "attack_interval")
+min_percent = -5.0
+max_percent = -14.0
+
+[sub_resource type="Resource" id="katana_momentum"]
+script = ExtResource("2_affix")
+id = &"katana_momentum"
+label = "premii za pęd"
+weapon_kind = &"katana"
+slots = PackedStringArray("core", "hilt")
+properties = PackedStringArray("speed_bonus_per_ms", "max_speed_bonus")
+min_percent = 10.0
+max_percent = 30.0
+
+[sub_resource type="Resource" id="katana_lunge"]
+script = ExtResource("2_affix")
+id = &"katana_lunge"
+label = "zasięgu doskoku"
+weapon_kind = &"katana"
+slots = PackedStringArray("hilt", "core")
+properties = PackedStringArray("lunge_range")
+min_percent = 10.0
+max_percent = 30.0
+
+[sub_resource type="Resource" id="katana_block"]
+script = ExtResource("2_affix")
+id = &"katana_block"
+label = "obrażeń przy bloku"
+weapon_kind = &"katana"
+slots = PackedStringArray("blade", "hilt")
+properties = PackedStringArray("block_damage_mult")
+min_percent = -10.0
+max_percent = -30.0
+
+[sub_resource type="Resource" id="katana_cut"]
+script = ExtResource("2_affix")
+id = &"katana_cut"
+label = "cięcia pancerza"
+weapon_kind = &"katana"
+slots = PackedStringArray("blade")
+properties = PackedStringArray("part_damage_mult")
+min_percent = 10.0
+max_percent = 25.0
+
+[sub_resource type="Resource" id="common"]
+script = ExtResource("3_rarity")
+id = &"common"
+display_name = "zwykły"
+color = Color(0.85, 0.86, 0.88, 1)
+affix_count = 1
+weight = 60.0
+quality_min = 0.0
+quality_max = 0.45
+
+[sub_resource type="Resource" id="uncommon"]
+script = ExtResource("3_rarity")
+id = &"uncommon"
+display_name = "niepospolity"
+color = Color(0.35, 0.95, 0.45, 1)
+affix_count = 2
+weight = 28.0
+quality_min = 0.15
+quality_max = 0.6
+
+[sub_resource type="Resource" id="rare"]
+script = ExtResource("3_rarity")
+id = &"rare"
+display_name = "rzadki"
+color = Color(0.65, 0.45, 1, 1)
+affix_count = 2
+weight = 10.0
+quality_min = 0.45
+quality_max = 0.85
+
+[sub_resource type="Resource" id="legendary"]
+script = ExtResource("3_rarity")
+id = &"legendary"
+display_name = "legendarny"
+color = Color(1, 0.72, 0.15, 1)
+affix_count = 3
+weight = 2.0
+quality_min = 0.75
+quality_max = 1.0
+
+[resource]
+script = ExtResource("1_catalog")
+weapon_slots = {
+"katana": PackedStringArray("blade", "hilt", "core"),
+"rifle": PackedStringArray("barrel", "core", "sensor")
+}
+slot_names = {
+"barrel": "Lufa",
+"blade": "Ostrze",
+"core": "Rdzeń",
+"hilt": "Rękojeść",
+"sensor": "Sensor"
+}
+affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut")])
+rarities = Array[ExtResource("3_rarity")]([SubResource("common"), SubResource("uncommon"), SubResource("rare"), SubResource("legendary")])

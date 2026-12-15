@@ -11,6 +11,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# Bez zapisu gracza: testy liczą na bazowe statystyki broni.
+	Inventory.autosave = false
+	Inventory.reset()
 	var level: Node3D = (load("res://scenes/levels/graybox_city.tscn") as PackedScene).instantiate() as Node3D
 	add_child(level)
 	var player := level.get_node("%Player") as Player

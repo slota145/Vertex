@@ -110,6 +110,8 @@ func _ready() -> void:
 		weapon.unequip()
 	current_weapon = rifle
 	rifle.equip()
+	_apply_all_mods()
+	Inventory.equipped_changed.connect(_on_equipped_changed)
 	health.died.connect(_on_died)
 	set_spawn(global_transform)
 	if not Platform.is_mobile:
@@ -364,6 +366,17 @@ func _rotate_view(delta_radians: Vector2) -> void:
 	rotate_y(-delta_radians.x)
 	_pitch = clampf(_pitch - delta_radians.y, deg_to_rad(-89.0), deg_to_rad(89.0))
 	head.rotation.x = _pitch
+
+
+func _apply_all_mods() -> void:
+	for weapon: Weapon in get_weapons():
+		weapon.apply_mods(Inventory.get_equipped_mods(weapon.get_kind()))
+
+
+func _on_equipped_changed(kind: StringName) -> void:
+	for weapon: Weapon in get_weapons():
+		if weapon.get_kind() == kind:
+			weapon.apply_mods(Inventory.get_equipped_mods(kind))
 
 
 func _sensitivity_mult() -> float:

@@ -12,6 +12,7 @@ const COLOR_EDGE := Color(1.0, 0.5, 0.12)
 const COLOR_SPARK := Color(1.0, 0.65, 0.25)
 const WINDUP: float = 0.25
 const TRAIL_FADE: float = 0.18
+const MOBILE_LUNGE_CONE_MULT: float = 1.6
 
 ## Pozy: pozycja dłoni, kierunek ostrza, kierunek, w który patrzy krawędź tnąca.
 const IDLE_POSE: Array[Vector3] = [Vector3(0.3, -0.36, -0.5), Vector3(-0.3, 0.65, -0.7), Vector3(-0.2, 0.0, -1.0)]
@@ -30,6 +31,8 @@ const SLASHES: Array[Dictionary] = [
 
 ## Indeks bieżącego cięcia w kombinacji (0..2).
 var combo_index: int = 0
+
+var _base_data: MeleeData
 
 var _cooldown: float = 0.0
 var _combo_timer: float = 0.0
@@ -53,6 +56,7 @@ func setup(player: Player, camera: Camera3D) -> void:
 	super.setup(player, camera)
 	if data == null:
 		data = load("res://resources/weapons/katana.tres") as MeleeData
+	_base_data = data
 	_build_model()
 	_build_trail()
 
@@ -91,6 +95,14 @@ func unequip() -> void:
 
 func get_display_name() -> String:
 	return data.display_name
+
+
+func get_kind() -> StringName:
+	return &"katana"
+
+
+func apply_mods(mods: Array[ModItem]) -> void:
+	data = ModGenerator.apply_mods(_base_data, mods) as MeleeData
 
 
 func is_swinging() -> bool:
@@ -144,7 +156,9 @@ func _try_lunge() -> void:
 		var dist: float = to_enemy.length()
 		if dist < data.reach * 0.8 or dist > data.lunge_range or dist >= best_dist:
 			continue
-		if rad_to_deg(forward.angle_to(to_enemy)) > data.lunge_cone_deg:
+		# Na telefonie celuje się trudniej, więc stożek doskoku jest szerszy.
+		var cone: float = data.lunge_cone_deg * (MOBILE_LUNGE_CONE_MULT if Platform.is_mobile else 1.0)
+		if rad_to_deg(forward.angle_to(to_enemy)) > cone:
 			continue
 		best_dist = dist
 		best_dir = to_enemy / dist

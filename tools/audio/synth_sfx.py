@@ -179,6 +179,32 @@ def weapon_switch() -> np.ndarray:
     return click(d, 0.0, 2500) * 0.6 + click(d, 0.12, 1800) * 0.8
 
 
+def loot_pickup() -> np.ndarray:
+    d = 0.3
+    t = t_axis(d)
+    a = np.sin(2 * np.pi * 1320 * t) * env(t, 0.06)
+    b = np.sin(2 * np.pi * 1980 * t) * env(np.maximum(t - 0.05, 0), 0.08) * (t > 0.05)
+    return a * 0.7 + b * 0.8
+
+
+def scrap_pickup() -> np.ndarray:
+    d = 0.15
+    t = t_axis(d)
+    return metal_clang(d, 1900, 0.03) * 0.8 + highpass(noise(d), 4000) * env(t, 0.01) * 0.3
+
+
+def loot_deliver() -> np.ndarray:
+    d = 1.2
+    t = t_axis(d)
+    notes = [523.25, 659.25, 783.99, 1046.5]
+    x = np.zeros_like(t)
+    for i, f in enumerate(notes):
+        start = i * 0.08
+        shifted = np.maximum(t - start, 0)
+        x += np.sin(2 * np.pi * f * t) * env(shifted, 0.35, 0.005) * (t >= start) * 0.5
+    return x + sweep(t, 80, 50, 0.2) * env(t, 0.3, 0.01) * 0.6
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -193,3 +219,6 @@ if __name__ == "__main__":
     save("katana_hit", katana_hit(), 0.9)
     save("katana_block", katana_block(), 0.8)
     save("weapon_switch", weapon_switch(), 0.5)
+    save("loot_pickup", loot_pickup(), 0.6)
+    save("scrap_pickup", scrap_pickup(), 0.5)
+    save("loot_deliver", loot_deliver(), 0.8)

@@ -14,6 +14,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# Bez zapisu gracza: testy liczą na bazowe statystyki broni.
+	Inventory.autosave = false
+	Inventory.reset()
 	_add_box(Vector3(0, -0.5, 0), Vector3(80, 1, 80))
 	# Budynek: przednia ściana na z = -4, dach na wysokości ROOF_HEIGHT.
 	_add_box(Vector3(0, ROOF_HEIGHT * 0.5, -14), Vector3(30, ROOF_HEIGHT, 20))

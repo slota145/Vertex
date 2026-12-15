@@ -20,6 +20,7 @@
 | Strzał | LPM | RT | OGIEŃ (przeciąganie też celuje) |
 | Celowanie (ADS) | PPM | LT | CEL |
 | Przeładowanie | R | X | PRZEŁ. |
+| Warsztat (w bazie oporu) | F | Y | WARSZTAT |
 | Zmiana broni (karabin / katana) | 1 / 2, kółko myszy | krzyżak | BROŃ |
 | Katana: cięcie (trzymaj = kombinacja) / blok | LPM / PPM | RT / LT | OGIEŃ / CEL |
 | Uwolnij mysz | Esc | | |

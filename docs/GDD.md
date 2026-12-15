@@ -180,7 +180,14 @@ w powietrze, a strzał w locie go kończy.
      więc cięcie z wahadła jest najmocniejsze), blok z przodu (−80% obrażeń). Przełączanie broni 1/2/kółko.
    - 📝 Do zrobienia (walka wręcz): idealna parada (odbicie pocisku do strzelca), ostrza energetyczne,
      cięcie w locie z linki jako osobny atak, animacje zamachu zależne od kierunku ruchu kamery.
-3. **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
+3. 🚧 **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
+   - ✅ Moduły z maszyn: 4 rzadkości (zwykły, niepospolity, rzadki, legendarny; 1–3 cechy), słup światła
+     w kolorze rzadkości, przyciąganie do gracza. Złom (surowiec) zbierany, na razie bez zastosowania.
+   - ✅ **3 sloty na broń**: karabin — lufa, rdzeń, sensor; katana — ostrze, rękojeść, rdzeń.
+   - ✅ Baza oporu na dachu startowym: wejście dostarcza łup, warsztat [F] do montowania modułów.
+     Śmierć = utrata niesionego łupu. Schowek i zamontowane moduły zapisywane na dysk.
+   - 📝 Do zrobienia: zastosowanie złomu, rozbiórka niepotrzebnych modułów, porównanie statystyk przed montażem,
+     znacznik bazy na HUD, odzyskanie łupu z miejsca śmierci.
 4. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 5. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

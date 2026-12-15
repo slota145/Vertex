@@ -1,0 +1,53 @@
+class_name ModGenerator
+extends RefCounted
+## Losowanie modułów i nakładanie ich na statystyki broni. Czysty kod, bez scen (łatwy do testów).
+
+
+## Losuje moduł. `kind` / `slot` puste = losowe.
+static func roll(rng: RandomNumberGenerator, catalog: LootCatalog, kind: StringName = &"",
+		slot: StringName = &"") -> ModItem:
+	var item := ModItem.new()
+	var kinds: Array = catalog.weapon_slots.keys()
+	item.weapon_kind = kind if kind != &"" else StringName(str(kinds[rng.randi() % kinds.size()]))
+	var slots: PackedStringArray = catalog.get_slots(item.weapon_kind)
+	item.slot = slot if slot != &"" else StringName(slots[rng.randi() % slots.size()])
+	item.rarity = roll_rarity(rng, catalog)
+
+	var pool: Array[AffixData] = catalog.affixes_for(item.weapon_kind, item.slot)
+	for i: int in mini(item.rarity.affix_count, pool.size()):
+		var affix: AffixData = pool.pop_at(rng.randi() % pool.size())
+		var quality: float = rng.randf_range(item.rarity.quality_min, item.rarity.quality_max)
+		var value: float = roundf(lerpf(affix.min_percent, affix.max_percent, quality))
+		item.affixes.append({"affix": affix, "value": value})
+	return item
+
+
+static func roll_rarity(rng: RandomNumberGenerator, catalog: LootCatalog) -> RarityData:
+	var total: float = 0.0
+	for rarity: RarityData in catalog.rarities:
+		total += rarity.weight
+	var pick: float = rng.randf() * total
+	for rarity: RarityData in catalog.rarities:
+		pick -= rarity.weight
+		if pick <= 0.0:
+			return rarity
+	return catalog.rarities.back()
+
+
+## Kopia zasobu broni z nałożonymi modułami. Procenty z tej samej właściwości się sumują.
+static func apply_mods(base: Resource, mods: Array[ModItem]) -> Resource:
+	var result: Resource = base.duplicate()
+	var totals: Dictionary = {}
+	for mod: ModItem in mods:
+		for entry: Dictionary in mod.affixes:
+			var affix := entry["affix"] as AffixData
+			for property: String in affix.properties:
+				totals[property] = (totals.get(property, 0.0) as float) + (entry["value"] as float)
+	for property: String in totals:
+		var current: Variant = result.get(property)
+		var mult: float = maxf(0.05, 1.0 + (totals[property] as float) / 100.0)
+		if current is int:
+			result.set(property, maxi(1, roundi((current as int) * mult)))
+		elif current is float:
+			result.set(property, (current as float) * mult)
+	return result

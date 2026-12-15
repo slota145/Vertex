@@ -37,6 +37,16 @@ func get_display_name() -> String:
 	return ""
 
 
+## Rodzaj broni dla modułów (&"rifle", &"katana").
+func get_kind() -> StringName:
+	return &""
+
+
+## Przelicza statystyki z bazowych danych i zamontowanych modułów.
+func apply_mods(_mods: Array[ModItem]) -> void:
+	pass
+
+
 ## Mnożnik FOV kamery (np. przy celowaniu).
 func get_fov_mult() -> float:
 	return 1.0

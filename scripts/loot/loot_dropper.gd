@@ -1,0 +1,46 @@
+class_name LootDropper
+extends Node
+## Wyrzuca łup z zabitych wrogów (nasłuchuje `EventBus.enemy_killed`).
+
+@export var table: LootTable
+@export var random_seed: int = 0
+
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	if table == null:
+		table = load("res://resources/loot_tables/guard_loot.tres") as LootTable
+	if random_seed != 0:
+		_rng.seed = random_seed
+	else:
+		_rng.randomize()
+	EventBus.enemy_killed.connect(_on_enemy_killed)
+
+
+func drop_at(position: Vector3) -> void:
+	var catalog: LootCatalog = Inventory.get_catalog()
+	if _rng.randf() < table.mod_chance:
+		_spawn(position, ModGenerator.roll(_rng, catalog), 0)
+		if _rng.randf() < table.extra_mod_chance:
+			_spawn(position, ModGenerator.roll(_rng, catalog), 0)
+	var scrap: int = _rng.randi_range(table.scrap_min, table.scrap_max)
+	# Złom w kilku kawałkach, żeby ładnie się rozsypał.
+	var pieces: int = clampi(scrap / 2, 1, 4)
+	for i: int in pieces:
+		var amount: int = scrap / pieces + (1 if i < scrap % pieces else 0)
+		_spawn(position, null, amount)
+
+
+func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:
+	drop_at(enemy.global_position + Vector3(0, 1.2, 0))
+
+
+func _spawn(position: Vector3, mod: ModItem, scrap: int) -> void:
+	var pickup := LootPickup.new()
+	pickup.mod = mod
+	pickup.scrap = scrap
+	var parent: Node = get_parent()
+	parent.add_child(pickup)
+	pickup.global_position = position + Vector3(_rng.randf_range(-0.3, 0.3), 0.0, _rng.randf_range(-0.3, 0.3))
+	pickup.linear_velocity = Vector3(_rng.randf_range(-2.5, 2.5), _rng.randf_range(3.0, 5.5), _rng.randf_range(-2.5, 2.5))

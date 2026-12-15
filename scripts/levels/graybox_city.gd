@@ -3,6 +3,7 @@ extends Node3D
 ## budynkami, belki nad ulicami i proste dachy. Wszystko generowane z ziarna,
 ## więc każdy start wygląda tak samo. Materiały mają siatkę 4 m (triplanar),
 ## żeby było widać prędkość i skalę. Na najbliższych niższych dachach stoją strażnicy.
+## Dach startowy to baza oporu (punkt dostarczania łupu i warsztat).
 
 const WORLD_LAYER: int = 1
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
@@ -43,6 +44,7 @@ func _ready() -> void:
 	_build_connections()
 	_place_player()
 	_spawn_guards()
+	_create_base()
 
 
 func _create_materials() -> void:
@@ -219,6 +221,16 @@ func _place_player() -> void:
 	var spawn := Transform3D(Basis.IDENTITY, _cell_center(mid, mid) + Vector3(0, start_height + 0.1, 0))
 	player.global_transform = spawn
 	player.set_spawn(spawn)
+
+
+func _create_base() -> void:
+	var mid: int = grid_size / 2
+	var base := ExtractionPoint.new()
+	base.position = _cell_center(mid, mid) + Vector3(0, start_height, 0)
+	add_child(base)
+	var dropper := LootDropper.new()
+	dropper.name = "LootDropper"
+	add_child(dropper)
 
 
 func _spawn_guards() -> void:
