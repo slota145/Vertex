@@ -48,6 +48,11 @@ Nazwa **Vertex** pasuje: wierzchołek, pion, szczyt wież.
 
 ✅ Baza gracza znajduje się w świecie i rozwija się razem z ruchem oporu.
 
+Concept arty: `docs/concepts/` (indeks z uwagami w `docs/concepts/README.md`).
+
+⚠️ Emblematy korporacji muszą być abstrakcyjne i **nie mogą przypominać symboli religijnych,
+narodowych ani istniejących marek**.
+
 💡 **Pionowy podział klasowy** to oś świata, fabuły i rozgrywki jednocześnie:
 - **Dno / Undercity:** slumsy, opór, czarny rynek, mało wrogów, tani łup.
 - **Ulice:** ruch uliczny, pojazdy, patrole, życie miasta.
@@ -81,8 +86,12 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 
 - ✅ Dwie niezależne linki: lewa i prawa ręka, każda pod swoim przyciskiem: **Q = lewa, E = prawa**
   (pad: LB / RB). Interakcja jest pod **F**.
+- ✅ **Wyrzutnie linek na biodrach** (po obu stronach pasa), więc **obie ręce są wolne**: broń
+  dwuręczna i katana działają w locie. W FPP linki wystrzeliwują spod dolnych krawędzi ekranu.
+  Sterowanie wyrzutniami fabularnie odbywa się przez implant lub spust przy rękawicy.
 - ✅ **Trzy celowniki na HUD:** główny celownik broni na środku oraz osobny celownik linki po lewej
-  i po prawej. Celownik linki pokazuje, czy w jego linii jest punkt zaczepienia w zasięgu.
+  i po prawej. Celownik linki pokazuje, czy w jego linii jest punkt zaczepienia w zasięgu. 💡 Przy celowniku linki widać odległość
+  do punktu zaczepienia (jak na `docs/concepts/city/A7_fpp_combat.jpg`).
 - 💡 Mechaniki: wahadło (swing), przyciąganie (reel-in), napęd gazowy/odrzutowy (boost),
   zaczepianie o wrogów (przyciągnięcie siebie albo wroga), szarża z linki.
 - 💡 Zasoby: gaz/energia napędu jako ograniczenie, które rozwijamy w drzewie linek.
