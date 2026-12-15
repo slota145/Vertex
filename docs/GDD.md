@@ -98,6 +98,9 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - ❓ Ograniczenie zasięgu linki i wymagane powierzchnie (wszędzie czy tylko określone materiały?).
 - 💡 Komfort w FPP: lekki wzrost FOV przy prędkości, efekt pędu, opcja redukcji kołysania kamery.
 
+- ✅ **Wejście na krawędź:** linka zaczepiona do ~2,5 m pod gzymsem sama wciąga gracza na dach;
+  bez linki — w powietrzu przy ścianie z „do przodu”, gdy krawędź jest w zasięgu rąk (~2 m).
+
 ### Do zrobienia (ruch) 📝
 - **Tryb wahadła:** linka trzyma stałą długość zamiast się zwijać (np. trzymany Ctrl). Czyste bujanie.
 - **Linie prędkości** przy szybkim locie (poczucie pędu).

@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, items/, loot_tables/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_combat — strzelanie, części wroga, AI)
+              (test_movement — ruch i linki, test_mantle — wchodzenie na krawędź, test_combat — walka)
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
 build/        wyniki eksportu (gitignored)
@@ -61,6 +61,9 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 - `GrappleHook` (`scripts/player/grapple_hook.gd`): jedna linka. Stany IDLE → FLYING → ATTACHED → RETRACTING.
   Gracz woła `tick()`, `apply_forces()` i `get_correction()` w swojej pętli fizyki (kolejność ma znaczenie).
   Linka celuje pod kątem `aim_angle_deg` od środka ekranu, a HUD rzutuje ten kierunek na ekran.
+- Wejście na krawędź (mantle, w `Player`): automatyczne, gdy wisimy na lince blisko kotwicy pod gzymsem
+  (`mantle_hook_reach`), albo w powietrzu przy ścianie z „do przodu” (`mantle_reach`). Na czas animacji
+  gracz jest przesuwany wprost (bez fizyki), linki są puszczane.
 - HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
   Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
 - Walka: `HitscanWeapon` (`scripts/weapons/hitscan_weapon.gd`) wisi pod kamerą gracza (`%Weapon`),

@@ -49,6 +49,17 @@ signal damaged(amount: float, from: Vector3)
 ## Szybkość powrotu celownika po odrzucie.
 @export var recoil_return_speed: float = 9.0
 
+@export_group("Mantle")
+## Maks. wysokość krawędzi nad stopami, gdy wisimy na lince blisko niej.
+@export var mantle_hook_reach: float = 5.0
+## Maks. wysokość krawędzi bez linki (w powietrzu, „do przodu” przy ścianie).
+@export var mantle_reach: float = 2.0
+## Kotwica linki musi być tak blisko bioder, żeby linka mogła nas podciągnąć.
+@export var mantle_anchor_distance: float = 4.5
+@export var mantle_duration: float = 0.38
+## Prędkość do przodu po wejściu na krawędź.
+@export var mantle_exit_speed: float = 4.0
+
 @export_group("Body")
 @export var stand_height: float = 1.8
 @export var crouch_height: float = 1.1
@@ -68,6 +79,11 @@ var _shake_time: float = 0.0
 ## Część odrzutu, która jeszcze ma wrócić (radiany: x = odchylenie, y = pochylenie).
 var _recoil_pending: Vector2 = Vector2.ZERO
 var _look_delta: Vector2 = Vector2.ZERO
+var _mantling: bool = false
+var _mantle_t: float = 0.0
+var _mantle_from: Vector3 = Vector3.ZERO
+var _mantle_to: Vector3 = Vector3.ZERO
+var _mantle_dir: Vector3 = Vector3.ZERO
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -112,6 +128,10 @@ func _physics_process(delta: float) -> void:
 		add_look_input(look * gamepad_look_speed * _sensitivity_mult() * delta)
 	weapon.tick(delta)
 	_update_recoil(delta)
+	if _mantling:
+		_update_mantle(delta)
+		_update_camera_effects(delta)
+		return
 
 	_update_crouch(delta)
 	_update_hook_input(hook_left, &"grapple_left")
@@ -149,6 +169,8 @@ func _physics_process(delta: float) -> void:
 		if correction != Vector3.ZERO:
 			move_and_collide(correction)
 
+	if not is_on_floor():
+		_try_mantle(input_dir)
 	_update_camera_effects(delta)
 	if global_position.y < fall_reset_y:
 		respawn()
@@ -160,6 +182,10 @@ func get_hooks() -> Array[GrappleHook]:
 
 func is_any_hook_attached() -> bool:
 	return hook_left.is_attached() or hook_right.is_attached()
+
+
+func is_mantling() -> bool:
+	return _mantling
 
 
 ## Obrót kamery w radianach (x = odchylenie, y = pochylenie). Używane przez mysz, pada i dotyk.
@@ -214,9 +240,78 @@ func respawn() -> void:
 	global_transform = _spawn_transform
 	velocity = Vector3.ZERO
 	gas = gas_max
+	_mantling = false
 	health.reset()
 	_trauma = 0.0
 	_recoil_pending = Vector2.ZERO
+
+
+## Sprawdza, czy można wejść na krawędź: przy lince blisko kotwicy albo przy ścianie z wciśniętym „do przodu”.
+func _try_mantle(input_dir: Vector2) -> void:
+	for hook: GrappleHook in get_hooks():
+		if hook.is_attached() and hook.get_hip_position().distance_to(hook.anchor) <= mantle_anchor_distance:
+			var to_anchor := Vector3(hook.anchor.x - global_position.x, 0.0, hook.anchor.z - global_position.z)
+			if to_anchor.length() > 0.05 and _start_mantle_if_ledge(to_anchor.normalized(), mantle_hook_reach):
+				return
+	if is_on_wall() and input_dir.y < -0.5:
+		var normal: Vector3 = get_wall_normal()
+		var into_wall := Vector3(-normal.x, 0.0, -normal.z)
+		if into_wall.length() > 0.5:
+			_start_mantle_if_ledge(into_wall.normalized(), mantle_reach)
+
+
+func _start_mantle_if_ledge(dir: Vector3, reach: float) -> bool:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var feet: Vector3 = global_position
+	# Najpierw szukamy ściany przed sobą, żeby sondować tuż za jej licem (gracz może wisieć dalej od niej).
+	var probe: Vector3 = feet + dir * (_capsule.radius + 0.9)
+	var wall_query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.9,
+			feet + Vector3.UP * 0.9 + dir * 2.5, 1, [get_rid()])
+	var wall_hit: Dictionary = space.intersect_ray(wall_query)
+	if not wall_hit.is_empty():
+		var wall_point: Vector3 = wall_hit["position"] as Vector3
+		probe = Vector3(wall_point.x, feet.y, wall_point.z) + dir * 0.6
+	var query := PhysicsRayQueryParameters3D.create(probe + Vector3.UP * (reach + 0.1),
+			probe + Vector3.UP * 0.25, 1, [get_rid()])
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
+		return false
+	var top: Vector3 = hit["position"] as Vector3
+	var target := Vector3(probe.x, top.y + 0.05, probe.z)
+	# Czy na krawędzi zmieści się stojący gracz?
+	var shape := PhysicsShapeQueryParameters3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = _capsule.radius
+	capsule.height = stand_height
+	shape.shape = capsule
+	shape.transform = Transform3D(Basis.IDENTITY, target + Vector3.UP * (stand_height * 0.5 + 0.05))
+	shape.collision_mask = 1
+	if not space.intersect_shape(shape, 1).is_empty():
+		return false
+	for hook: GrappleHook in get_hooks():
+		hook.release()
+	_mantling = true
+	_mantle_t = 0.0
+	_mantle_from = feet
+	_mantle_to = target
+	_mantle_dir = dir
+	velocity = Vector3.ZERO
+	add_trauma(0.12)
+	return true
+
+
+func _update_mantle(delta: float) -> void:
+	_mantle_t = minf(1.0, _mantle_t + delta / mantle_duration)
+	# Najpierw w górę, potem do przodu nad krawędź.
+	var up_t: float = smoothstep(0.0, 0.6, _mantle_t)
+	var forward_t: float = smoothstep(0.35, 1.0, _mantle_t)
+	var pos := Vector3(lerpf(_mantle_from.x, _mantle_to.x, forward_t),
+			lerpf(_mantle_from.y, _mantle_to.y, up_t),
+			lerpf(_mantle_from.z, _mantle_to.z, forward_t))
+	global_position = pos
+	if _mantle_t >= 1.0:
+		_mantling = false
+		velocity = _mantle_dir * mantle_exit_speed
 
 
 func _on_died() -> void:
