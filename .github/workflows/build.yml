@@ -1,0 +1,94 @@
+name: Build
+
+# Każdy push: walidacja + buildy Windows / Linux / Android (debug APK).
+# Artefakty do pobrania w zakładce Actions -> konkretny run -> "Artifacts".
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_RELEASE: stable
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}
+
+      - name: Install Godot + export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          TAG="${GODOT_VERSION}-${GODOT_RELEASE}"
+          BASE="https://github.com/godotengine/godot/releases/download/${TAG}"
+          mkdir -p ~/godot ~/.local/share/godot/export_templates
+          curl -sSfL -o /tmp/godot.zip "${BASE}/Godot_v${TAG}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${TAG}_linux.x86_64 ~/godot/godot
+          curl -sSfL -o /tmp/templates.tpz "${BASE}/Godot_v${TAG}_export_templates.tpz"
+          unzip -q /tmp/templates.tpz -d /tmp/tpl
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}
+
+      - name: Validate project
+        run: tools/validate.sh ~/godot/godot
+
+      - name: Configure Android export
+        run: |
+          # Pierwszy start tworzy editor_settings; potem ustawiamy ścieżki SDK/JDK.
+          SETTINGS=~/.config/godot/editor_settings-${GODOT_VERSION%.*}.tres
+          ls "$SETTINGS"
+          sed -i "s|export/android/android_sdk_path = .*|export/android/android_sdk_path = \"${ANDROID_HOME}\"|" "$SETTINGS"
+          sed -i "s|export/android/java_sdk_path = .*|export/android/java_sdk_path = \"${JAVA_HOME_17_X64}\"|" "$SETTINGS"
+          grep "export/android" "$SETTINGS"
+
+      - name: Export Windows
+        run: |
+          mkdir -p build/windows
+          ~/godot/godot --headless --export-debug "Windows" build/windows/Vertex.exe
+          test -f build/windows/Vertex.exe
+
+      - name: Export Linux
+        run: |
+          mkdir -p build/linux
+          ~/godot/godot --headless --export-debug "Linux" build/linux/Vertex.x86_64
+          test -f build/linux/Vertex.x86_64
+
+      - name: Export Android (debug APK)
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/tools/android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build/android
+          ~/godot/godot --headless --export-debug "Android" build/android/Vertex.apk
+          test -f build/android/Vertex.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertex-windows
+          path: build/windows/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertex-linux
+          path: build/linux/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertex-android-apk
+          path: build/android/Vertex.apk

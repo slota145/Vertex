@@ -1,0 +1,25 @@
+# Godot
+.godot/
+.import/
+*.translation
+export_credentials.cfg
+.mono/
+data_*/
+mono_crash.*.json
+
+# Buildy
+build/
+
+# Klucze podpisu Androida - NIGDY nie commitować
+*.keystore
+*.jks
+
+# System / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.tmp
+# Wyjątek: publiczny klucz DEBUG (hasło "android") - żeby kolejne APK z CI
+# instalowały się jako aktualizacja bez odinstalowywania. Nie do releasu!
+!tools/android/debug.keystore
