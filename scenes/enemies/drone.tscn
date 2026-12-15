@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/drone_enemy.gd" id="1_drone"]
+[ext_resource type="Resource" path="res://resources/loot_tables/drone_loot.tres" id="2_loot"]
+
+[node name="Drone" type="CharacterBody3D"]
+script = ExtResource("1_drone")
+max_health = 70.0
+respawn_time = 20.0
+loot_table = ExtResource("2_loot")
+sight_range = 70.0
+reaction_time = 1.0
+shot_damage = 4.0
+shots_per_burst = 4
+shot_interval = 0.09
+telegraph_time = 0.5
+burst_cooldown_min = 1.6
+burst_cooldown_max = 2.8

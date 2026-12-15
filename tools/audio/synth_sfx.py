@@ -52,11 +52,12 @@ def pad(x: np.ndarray, seconds: float) -> np.ndarray:
     return np.pad(x, (0, max(0, n - len(x))))[:n]
 
 
-def save(name: str, x: np.ndarray, peak: float = 0.95) -> None:
+def save(name: str, x: np.ndarray, peak: float = 0.95, fade_out: bool = True) -> None:
     x = np.tanh(x * 1.2)  # lekkie nasycenie = więcej „mięsa”
     x = x / max(1e-9, np.max(np.abs(x))) * peak
-    fade = min(len(x), int(SR * 0.01))
-    x[-fade:] *= np.linspace(1.0, 0.0, fade)
+    if fade_out:  # pętle (fade_out=False) muszą się zszywać bez wyciszenia
+        fade = min(len(x), int(SR * 0.01))
+        x[-fade:] *= np.linspace(1.0, 0.0, fade)
     data = (x * 32767).astype(np.int16)
     OUT.mkdir(parents=True, exist_ok=True)
     with wave.open(str(OUT / f"{name}.wav"), "wb") as w:
@@ -205,6 +206,29 @@ def loot_deliver() -> np.ndarray:
     return x + sweep(t, 80, 50, 0.2) * env(t, 0.3, 0.01) * 0.6
 
 
+def drone_hum() -> np.ndarray:
+    """Pętla 1 s: brzęczenie wirników (pełne okresy, ogon szumu wmieszany w początek)."""
+    d = 1.0
+    xfade = 0.15
+    n = int(SR * d)
+    m = int(SR * xfade)
+    t = np.arange(n + m) / SR
+    blade = sum(np.sin(2 * np.pi * 116 * k * t) / k for k in range(1, 7))
+    flutter = 0.65 + 0.35 * np.sin(2 * np.pi * 29 * t)
+    air = lowpass(rng.uniform(-1.0, 1.0, n + m), 900) * 1.6
+    x = blade * flutter * 0.5 + air + np.sin(2 * np.pi * 58 * t) * 0.3
+    ramp = np.linspace(0.0, 1.0, m)
+    x[:m] = x[:m] * ramp + x[n:n + m] * (1.0 - ramp)
+    return x[:n]
+
+
+def drone_beep() -> np.ndarray:
+    d = 0.12
+    t = t_axis(d)
+    gate = np.clip(t / 0.004, 0, 1) * np.clip((d - t) / 0.02, 0, 1)
+    return (np.sin(2 * np.pi * 1760 * t) + np.sin(2 * np.pi * 2640 * t) * 0.4) * gate
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -222,3 +246,5 @@ if __name__ == "__main__":
     save("loot_pickup", loot_pickup(), 0.6)
     save("scrap_pickup", scrap_pickup(), 0.5)
     save("loot_deliver", loot_deliver(), 0.8)
+    save("drone_hum", drone_hum(), 0.7, fade_out=False)
+    save("drone_beep", drone_beep(), 0.7)

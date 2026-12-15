@@ -149,10 +149,10 @@ func _try_lunge() -> void:
 	var best_dist: float = INF
 	var best_dir := Vector3.ZERO
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
-		var enemy := node as GuardEnemy
+		var enemy := node as Enemy
 		if enemy == null or not enemy.is_alive():
 			continue
-		var to_enemy: Vector3 = enemy.global_position + Vector3(0, 1.2, 0) - origin
+		var to_enemy: Vector3 = enemy.get_aim_point() - origin
 		var dist: float = to_enemy.length()
 		if dist < data.reach * 0.8 or dist > data.lunge_range or dist >= best_dist:
 			continue
@@ -186,7 +186,7 @@ func _do_hit() -> void:
 		var part := hit["collider"] as EnemyPart
 		if part == null or part.destroyed:
 			continue
-		var enemy: GuardEnemy = part.get_enemy()
+		var enemy: Enemy = part.get_enemy()
 		if enemy == null or not enemy.is_alive():
 			continue
 		var to_part: Vector3 = part.global_position - origin

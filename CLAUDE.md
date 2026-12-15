@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, test_combat — walka, test_loot — łup)
+              (test_movement — ruch i linki, test_mantle — krawędzie, test_combat — walka, test_loot — łup, test_drone — dron)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3)
+## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3), dron (etap 4)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
@@ -75,14 +75,20 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 - `MeleeWeapon` (katana, dane `MeleeData` w `resources/weapons/katana.tres`): kombinacja 3 cięć,
   trafienie kulą przed kamerą w część wroga najbliższą celownikowi, doskok (`Player.apply_lunge()`),
   premia za prędkość, blok pod `aim`. Pozy ostrza opisane wektorami (dłoń, kierunek ostrza, krawędź).
-- Wrogowie: `GuardEnemy` (`scripts/enemies/guard_enemy.gd`, scena `scenes/enemies/guard.tscn`) buduje ciało
-  w kodzie z części `EnemyPart` (Area3D na warstwie `hitbox`). Broń woła `EnemyPart.apply_hit()` → `HitResult`.
-  Głowa = krytyk (odstrzelenie zabija), prawe ramię = broń (odstrzelenie rozbraja). Odpadające części → `Fx.debris()`.
+- Wrogowie dziedziczą po `Enemy` (`scripts/enemies/enemy.gd`, CharacterBody3D w grupie `enemies`): części
+  `EnemyPart` (Area3D na warstwie `hitbox`), zdrowie, wzrok, ostrzeżenie okiem + seria, eksplozja przy śmierci
+  (`EventBus.enemy_killed`), odradzanie, własna `loot_table`. Podklasy budują ciało w `_build_body()` (`_add_part`,
+  `_add_mesh`) i nadpisują haczyki `_part_kills`, `_on_part_broken`, `_on_died`, `_on_respawn`, `_can_fire`,
+  `get_aim_point`. Broń woła `EnemyPart.apply_hit()` → `HitResult`; odpadające części → `Fx.debris()`.
+  - `GuardEnemy` (`scenes/enemies/guard.tscn`): głowa = krytyk (odstrzelenie zabija), prawe ramię = broń.
+  - `DroneEnemy` (`scenes/enemies/drone.tscn`): `MOTION_MODE_FLOATING`, tryby PATROL → COMBAT (krąży nad graczem
+    i strzela) → KAMIKAZE (po utracie działka) / CRASHING (po utracie wirnika; wybucha przy uderzeniu).
+    Sensor = krytyk. Brzęczenie wirników to zapętlony `drone_hum.wav` (`loop_mode` w `.import`).
 - `Fx` (`scripts/core/fx.gd`): statyczne efekty jednorazowe (dźwięk, smugi, iskry, dziury, łuski, liczby obrażeń,
   hitstop). Dźwięki generuje `tools/audio/synth_sfx.py` (numpy) do `assets/audio/sfx/`.
 - `HealthComponent` (`scripts/core/health_component.gd`): zdrowie z regeneracją; gracz ma `%Health`.
 - Łup (`scripts/loot/`): dane w `resources/loot/loot_catalog.tres` (`LootCatalog`: sloty broni, `AffixData`,
-  `RarityData`) i `resources/loot_tables/guard_loot.tres`. `ModGenerator` (czysty kod) losuje `ModItem`
+  `RarityData`) i `resources/loot_tables/` (`guard_loot.tres`, `drone_loot.tres`). `ModGenerator` (czysty kod) losuje `ModItem`
   i nakłada cechy na kopię `WeaponData`/`MeleeData` (procenty mnożą wskazane właściwości).
   `Weapon.apply_mods()` przelicza broń, gdy `Inventory.equipped_changed`.
   `LootDropper` (węzeł w poziomie) słucha `EventBus.enemy_killed` i rzuca `LootPickup` (RigidBody3D, warstwa `loot`).

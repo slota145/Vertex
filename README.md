@@ -28,6 +28,12 @@
 Linka leci tam, gdzie wskazuje jej celownik (pomarańczowy = jest punkt zaczepienia w zasięgu).
 Trzymasz przycisk i linka się zwija. Puszczasz i hak wraca. Zaczepienie z boku daje wahadło.
 
+## Wrogowie
+
+- **Strażnik** na dachach: głowa to krytyk, odstrzelone prawe ramię rozbraja.
+- **Dron** między budynkami: krąży nad tobą i strzela z góry. Sensor (oko z przodu) to krytyk.
+  Odstrzel wirnik, a dron spadnie. Odstrzel działko, a dron zanurkuje na ciebie jako kamikaze (słychać pisk).
+
 ## Buildy
 
 Każdy push buduje Windows, Linux i Android APK w GitHub Actions

@@ -52,6 +52,30 @@ func _run() -> void:
 		player.respawn()
 		await _physics_frames(5)
 
+	# Dron: najpierw na swoim miejscu (przybliżenie), potem z bliska.
+	var drone: DroneEnemy = _nearest_drone(player)
+	if drone != null:
+		_aim_at(player, drone.global_position)
+		Input.action_press(&"aim")
+		await _physics_frames(20)
+		_aim_at(player, drone.global_position)
+		await _shot(out_dir + "/shot_drone_far.png")
+		Input.action_release(&"aim")
+		drone.set_physics_process(false)
+		var view: Transform3D = player.camera.global_transform
+		drone.global_position = view.origin - view.basis.z * 6.0 + Vector3(1.2, 1.5, 0)
+		drone.rotation.y = player.rotation.y
+		await _physics_frames(10)
+		_aim_at(player, drone.global_position)
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_drone.png")
+		drone.set_physics_process(true)
+		var rotor: EnemyPart = drone.get_part(&"rotor_1")
+		rotor.apply_hit(40.0, rotor.global_position, Vector3.UP, Vector3.FORWARD, 2.0)
+		await _physics_frames(12)
+		await _shot(out_dir + "/shot_drone_crash.png")
+		await _physics_frames(60)
+
 	# Katana: w spoczynku, w bloku i w trakcie cięcia.
 	player.switch_weapon(1)
 	await _physics_frames(30)
@@ -103,9 +127,23 @@ func _nearest_guard(player: Player) -> GuardEnemy:
 	var best: GuardEnemy = null
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		var guard := node as GuardEnemy
+		if guard == null:
+			continue
 		if best == null or guard.global_position.distance_to(player.global_position) \
 				< best.global_position.distance_to(player.global_position):
 			best = guard
+	return best
+
+
+func _nearest_drone(player: Player) -> DroneEnemy:
+	var best: DroneEnemy = null
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var drone := node as DroneEnemy
+		if drone == null:
+			continue
+		if best == null or drone.global_position.distance_to(player.global_position) \
+				< best.global_position.distance_to(player.global_position):
+			best = drone
 	return best
 
 

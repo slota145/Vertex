@@ -188,9 +188,15 @@ w powietrze, a strzał w locie go kończy.
      Śmierć = utrata niesionego łupu. Schowek i zamontowane moduły zapisywane na dysk.
    - 📝 Do zrobienia: zastosowanie złomu, rozbiórka niepotrzebnych modułów, porównanie statystyk przed montażem,
      znacznik bazy na HUD, odzyskanie łupu z miejsca śmierci.
-4. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
+4. 🚧 **Więcej wrogów i zadania:**
+   - ✅ Dron latający: patroluje między budynkami, krąży 14 m od gracza i ~6 m nad nim, strzela seriami z góry.
+     Części: sensor (krytyk ×2, zniszczenie = śmierć), działko (zniszczenie = atak kamikaze z narastającym piskiem),
+     4 wirniki (odstrzelenie jednego = dron spada, kręcąc się, i wybucha przy uderzeniu), kadłub. Własny łup
+     (więcej złomu). 5 dronów w pierścieniu 60–120 m od bazy.
+   - 📝 Do zrobienia: misje/zlecenia w świecie, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
+5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
-5. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.
+6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.
 
 ## 13. Otwarte pytania ❓
 

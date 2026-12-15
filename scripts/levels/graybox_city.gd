@@ -3,10 +3,11 @@ extends Node3D
 ## budynkami, belki nad ulicami i proste dachy. Wszystko generowane z ziarna,
 ## więc każdy start wygląda tak samo. Materiały mają siatkę 4 m (triplanar),
 ## żeby było widać prędkość i skalę. Na najbliższych niższych dachach stoją strażnicy.
-## Dach startowy to baza oporu (punkt dostarczania łupu i warsztat).
+## Między budynkami patrolują drony. Dach startowy to baza oporu (punkt dostarczania łupu i warsztat).
 
 const WORLD_LAYER: int = 1
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
+const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 
 @export var random_seed: int = 1337
 @export var grid_size: int = 7
@@ -22,6 +23,12 @@ const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 @export var guard_count: int = 8
 ## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
 @export var guard_max_roof: float = 70.0
+@export var drone_count: int = 5
+## Drony patrolują pierścień wokół startu (odległość w poziomie).
+@export var drone_min_distance: float = 60.0
+@export var drone_max_distance: float = 120.0
+@export var drone_min_height: float = 35.0
+@export var drone_max_height: float = 60.0
 
 var _rng := RandomNumberGenerator.new()
 var _grid_texture: Texture2D
@@ -44,6 +51,7 @@ func _ready() -> void:
 	_build_connections()
 	_place_player()
 	_spawn_guards()
+	_spawn_drones()
 	_create_base()
 
 
@@ -263,6 +271,29 @@ func _spawn_guards() -> void:
 		guard.patrol_bounds = AABB(Vector3(roof.position.x, top, roof.position.z) + margin,
 				Vector3(roof.size.x, 4.0, roof.size.z) - margin * 2.0)
 		add_child(guard)
+
+
+func _spawn_drones() -> void:
+	# Osobne ziarno, żeby drony nie zmieniały układu miasta.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 101
+	var mid: int = grid_size / 2
+	var start: Vector3 = _cell_center(mid, mid)
+	for k: int in drone_count:
+		var angle: float = TAU * (float(k) + rng.randf_range(-0.3, 0.3)) / float(drone_count)
+		var dist: float = rng.randf_range(drone_min_distance, drone_max_distance)
+		var pos: Vector3 = start + Vector3(sin(angle), 0.0, cos(angle)) * dist
+		pos.y = rng.randf_range(drone_min_height, drone_max_height)
+		# Nad budynkiem dron wisi ponad dachem, a nie w jego środku.
+		for building: AABB in _buildings:
+			var inside: bool = pos.x > building.position.x - 3.0 and pos.x < building.end.x + 3.0 \
+					and pos.z > building.position.z - 3.0 and pos.z < building.end.z + 3.0
+			if inside and pos.y < building.end.y + 6.0:
+				pos.y = building.end.y + 8.0
+		var drone := DRONE_SCENE.instantiate() as DroneEnemy
+		drone.position = pos
+		drone.rotation.y = atan2(-(start.x - pos.x), -(start.z - pos.z))
+		add_child(drone)
 
 
 func _cell_center(i: int, j: int) -> Vector3:

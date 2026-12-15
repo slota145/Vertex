@@ -1,10 +1,10 @@
 class_name EnemyPart
 extends Area3D
 ## Strefa trafienia jednej części maszyny (warstwa `hitbox`).
-## Trzyma własny pancerz części; obrażenia przekazuje do właściciela (`GuardEnemy`).
+## Trzyma własny pancerz części; obrażenia przekazuje do właściciela (`Enemy`).
 ## Wizualnie część to węzeł `visual`, który przy zniszczeniu odpada jako fizyczny złom.
 
-## Nazwa części: legs, torso, head, arm_l, arm_r.
+## Nazwa części, np. head, arm_r, rotor_0.
 var part_name: StringName = &""
 ## Mnożnik obrażeń przy trafieniu w tę część.
 var damage_mult: float = 1.0
@@ -19,11 +19,11 @@ var box_size: Vector3 = Vector3.ONE
 ## Materiał części, rozbłyskujący na biało przy trafieniu.
 var flash_material: StandardMaterial3D
 
-var _enemy: GuardEnemy
+var _enemy: Enemy
 var _flash_tween: Tween
 
 
-func setup(enemy: GuardEnemy, part: StringName, size: Vector3, mult: float, crit: bool, health: float) -> void:
+func setup(enemy: Enemy, part: StringName, size: Vector3, mult: float, crit: bool, health: float) -> void:
 	_enemy = enemy
 	part_name = part
 	box_size = size
@@ -40,7 +40,7 @@ func setup(enemy: GuardEnemy, part: StringName, size: Vector3, mult: float, crit
 	add_child(shape)
 
 
-func get_enemy() -> GuardEnemy:
+func get_enemy() -> Enemy:
 	return _enemy
 
 
