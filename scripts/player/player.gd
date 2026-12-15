@@ -2,10 +2,12 @@ class_name Player
 extends CharacterBody3D
 ## Kontroler gracza FPP z dwiema linkami z bioder (prototyp ruchu).
 ## Origin ciała jest w stopach. Spacja w powietrzu odpala doładowanie gazem.
-## Trzyma broń (`%Weapon`) i zdrowie (`%Health`); odpowiada za odrzut i wstrząsy kamery.
+## Trzyma bronie (`%Rifle`, `%Katana`; aktywna jest jedna) i zdrowie (`%Health`).
+## Odpowiada za odrzut, wstrząsy kamery i doskok przy cięciu.
 
 ## Gracz dostał obrażenia; `from` to pozycja źródła (dla wskaźnika kierunku w HUD).
 signal damaged(amount: float, from: Vector3)
+signal weapon_switched(weapon: Weapon)
 
 @export_group("Ground")
 @export var walk_speed: float = 6.0
@@ -41,8 +43,6 @@ signal damaged(amount: float, from: Vector3)
 @export var fov_min_speed: float = 12.0
 @export var fov_max_speed: float = 45.0
 @export var max_tilt_deg: float = 4.0
-## Mnożnik czułości podczas celowania (ADS).
-@export var ads_sensitivity_mult: float = 0.7
 ## Maksymalny kąt wstrząsu kamery przy pełnej traumie (stopnie).
 @export var max_shake_deg: float = 2.5
 @export var trauma_decay: float = 1.8
@@ -79,6 +79,9 @@ var _shake_time: float = 0.0
 ## Część odrzutu, która jeszcze ma wrócić (radiany: x = odchylenie, y = pochylenie).
 var _recoil_pending: Vector2 = Vector2.ZERO
 var _look_delta: Vector2 = Vector2.ZERO
+var current_weapon: Weapon
+var _lunge_time: float = 0.0
+var _lunge_velocity: Vector3 = Vector3.ZERO
 var _mantling: bool = false
 var _mantle_t: float = 0.0
 var _mantle_from: Vector3 = Vector3.ZERO
@@ -90,7 +93,8 @@ var _mantle_dir: Vector3 = Vector3.ZERO
 @onready var collision: CollisionShape3D = %Collision
 @onready var hook_left: GrappleHook = %HookLeft
 @onready var hook_right: GrappleHook = %HookRight
-@onready var weapon: HitscanWeapon = %Weapon
+@onready var rifle: HitscanWeapon = %Rifle
+@onready var katana: MeleeWeapon = %Katana
 @onready var health: HealthComponent = %Health
 @onready var _capsule: CapsuleShape3D = collision.shape as CapsuleShape3D
 
@@ -101,7 +105,11 @@ func _ready() -> void:
 	camera.fov = base_fov
 	hook_left.setup(self, camera)
 	hook_right.setup(self, camera)
-	weapon.setup(self, camera)
+	for weapon: Weapon in get_weapons():
+		weapon.setup(self, camera)
+		weapon.unequip()
+	current_weapon = rifle
+	rifle.equip()
 	health.died.connect(_on_died)
 	set_spawn(global_transform)
 	if not Platform.is_mobile:
@@ -126,7 +134,8 @@ func _physics_process(delta: float) -> void:
 	var look: Vector2 = Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look != Vector2.ZERO:
 		add_look_input(look * gamepad_look_speed * _sensitivity_mult() * delta)
-	weapon.tick(delta)
+	_update_weapon_switch()
+	current_weapon.tick(delta)
 	_update_recoil(delta)
 	if _mantling:
 		_update_mantle(delta)
@@ -144,12 +153,17 @@ func _physics_process(delta: float) -> void:
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var wish: Vector3 = global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
 
-	if on_floor and not attached:
+	if _lunge_time > 0.0:
+		_lunge_time -= delta
+		velocity = _lunge_velocity
+		if _lunge_time <= 0.0:
+			velocity *= 0.35
+	elif on_floor and not attached:
 		_move_ground(wish, delta)
 	else:
 		_move_air(wish, attached, delta)
 
-	if not on_floor:
+	if not on_floor and _lunge_time <= 0.0:
 		velocity.y -= gravity * delta
 	if on_floor and Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
@@ -221,11 +235,37 @@ func add_trauma(amount: float) -> void:
 	_trauma = minf(1.0, _trauma + amount)
 
 
+func get_weapons() -> Array[Weapon]:
+	return [rifle, katana]
+
+
+func switch_weapon(index: int) -> void:
+	var weapons: Array[Weapon] = get_weapons()
+	var next: Weapon = weapons[posmod(index, weapons.size())]
+	if next == current_weapon:
+		return
+	current_weapon.unequip()
+	current_weapon = next
+	current_weapon.equip()
+	Fx.play_sound(Fx.WEAPON_SWITCH, -6.0, 0.05)
+	weapon_switched.emit(current_weapon)
+
+
+## Doskok (np. cięcie katany do wroga): stała prędkość przez `duration` sekund.
+func apply_lunge(lunge_velocity: Vector3, duration: float) -> void:
+	_lunge_velocity = lunge_velocity
+	_lunge_time = clampf(duration, 0.05, 0.4)
+	for hook: GrappleHook in get_hooks():
+		hook.release()
+
+
 func take_damage(amount: float, from: Vector3) -> void:
 	if not health.is_alive():
 		return
+	var original: float = amount
+	amount = current_weapon.filter_damage(amount, from)
 	health.take_damage(amount, from)
-	add_trauma(0.25)
+	add_trauma(0.25 * amount / original)
 	Fx.play_sound(Fx.PLAYER_HURT, -4.0, 0.1)
 	damaged.emit(amount, from)
 
@@ -241,6 +281,7 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 	gas = gas_max
 	_mantling = false
+	_lunge_time = 0.0
 	health.reset()
 	_trauma = 0.0
 	_recoil_pending = Vector2.ZERO
@@ -326,7 +367,19 @@ func _rotate_view(delta_radians: Vector2) -> void:
 
 
 func _sensitivity_mult() -> float:
-	return ads_sensitivity_mult if weapon.is_aiming else 1.0
+	return current_weapon.get_sensitivity_mult()
+
+
+func _update_weapon_switch() -> void:
+	var index: int = get_weapons().find(current_weapon)
+	if Input.is_action_just_pressed("weapon_slot_1"):
+		switch_weapon(0)
+	elif Input.is_action_just_pressed("weapon_slot_2"):
+		switch_weapon(1)
+	elif Input.is_action_just_pressed("weapon_next"):
+		switch_weapon(index + 1)
+	elif Input.is_action_just_pressed("weapon_prev"):
+		switch_weapon(index - 1)
 
 
 func _update_recoil(delta: float) -> void:
@@ -345,7 +398,7 @@ func _update_hook_input(hook: GrappleHook, action: StringName) -> void:
 
 
 func _move_ground(wish: Vector3, delta: float) -> void:
-	var target_speed: float = walk_speed
+	var target_speed: float = walk_speed * current_weapon.get_move_speed_mult()
 	if Input.is_action_pressed("crouch"):
 		target_speed = crouch_speed
 	elif Input.is_action_pressed("sprint"):
@@ -395,8 +448,8 @@ func _update_camera_effects(delta: float) -> void:
 	var t: float = clampf((velocity.length() - fov_min_speed) / (fov_max_speed - fov_min_speed), 0.0, 1.0)
 	var blend: float = 1.0 - exp(-6.0 * delta)
 	var target_fov: float = lerpf(base_fov, max_fov, t)
-	if weapon.is_aiming:
-		target_fov *= weapon.data.ads_fov_mult
+	if current_weapon.is_aiming:
+		target_fov *= current_weapon.get_fov_mult()
 		blend = 1.0 - exp(-14.0 * delta)
 	camera.fov = lerpf(camera.fov, target_fov, blend)
 	var lateral: float = velocity.dot(global_basis.x)

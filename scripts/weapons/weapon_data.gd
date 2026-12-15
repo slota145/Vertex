@@ -31,3 +31,5 @@ extends Resource
 @export_group("Feel")
 @export var shake_per_shot: float = 0.09
 @export var ads_fov_mult: float = 0.72
+## Mnożnik czułości rozglądania podczas celowania.
+@export var ads_sensitivity_mult: float = 0.7

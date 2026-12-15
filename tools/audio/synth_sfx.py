@@ -149,6 +149,36 @@ def player_hurt() -> np.ndarray:
     return sweep(t, 220, 60, 0.05) * env(t, 0.1, 0.003) * 1.4 + lowpass(noise(d), 900) * env(t, 0.06) * 0.6
 
 
+def katana_swing() -> np.ndarray:
+    d = 0.32
+    t = t_axis(d)
+    swell = np.sin(np.pi * np.clip(t / 0.22, 0, 1)) ** 2
+    whoosh = highpass(lowpass(noise(d), 3500), 500) * swell
+    whistle = sweep(t, 900, 1500, 0.1) * swell * 0.12
+    return whoosh * 1.4 + whistle
+
+
+def katana_hit() -> np.ndarray:
+    d = 0.6
+    t = t_axis(d)
+    slice_ = highpass(noise(d), 3000) * env(t, 0.03) * 1.2
+    thud = sweep(t, 180, 60, 0.03) * env(t, 0.07, 0.002) * 1.3
+    crunch = lowpass(noise(d), 2500) * env(t, 0.05) * 0.9
+    return slice_ + thud + crunch + metal_clang(d, 820, 0.2) * 0.7
+
+
+def katana_block() -> np.ndarray:
+    d = 0.7
+    t = t_axis(d)
+    hiss = highpass(noise(d), 5000) * env(t, 0.04) * 0.6
+    return metal_clang(d, 1240, 0.3) * 1.2 + metal_clang(d, 610, 0.2) * 0.5 + hiss
+
+
+def weapon_switch() -> np.ndarray:
+    d = 0.3
+    return click(d, 0.0, 2500) * 0.6 + click(d, 0.12, 1800) * 0.8
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -159,3 +189,7 @@ if __name__ == "__main__":
     save("reload", reload(), 0.7)
     save("dry_fire", dry_fire(), 0.6)
     save("player_hurt", player_hurt(), 0.8)
+    save("katana_swing", katana_swing(), 0.6)
+    save("katana_hit", katana_hit(), 0.9)
+    save("katana_block", katana_block(), 0.8)
+    save("weapon_switch", weapon_switch(), 0.5)

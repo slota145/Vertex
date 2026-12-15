@@ -1,11 +1,10 @@
 class_name HitscanWeapon
-extends Node3D
+extends Weapon
 ## Broń z natychmiastowym trafieniem (bez lecącego pocisku), przyczepiona do kamery gracza.
 ## Obsługuje ogień, amunicję, przeładowanie, celowanie (ADS), rozrzut i odrzut.
 ## Model w dłoni jest na razie złożony z brył (do czasu modelu z Blendera).
 
 signal fired
-signal hit_landed(result: HitResult)
 signal ammo_changed(in_magazine: int, reserve: int)
 
 ## Świat + strefy trafień wrogów.
@@ -27,12 +26,9 @@ var ammo_in_magazine: int = 0
 var reserve_ammo: int = 0
 var current_spread_deg: float = 0.0
 var is_reloading: bool = false
-var is_aiming: bool = false
 ## 0..1 w trakcie przeładowania.
 var reload_progress: float = 0.0
 
-var _player: Player
-var _camera: Camera3D
 var _cooldown: float = 0.0
 var _reload_left: float = 0.0
 var _base_position: Vector3 = Vector3.ZERO
@@ -54,8 +50,7 @@ func _process(delta: float) -> void:
 
 
 func setup(player: Player, camera: Camera3D) -> void:
-	_player = player
-	_camera = camera
+	super.setup(player, camera)
 	if data == null:
 		data = load("res://resources/weapons/rifle_ar7.tres") as WeaponData
 	ammo_in_magazine = data.magazine_size
@@ -89,6 +84,30 @@ func tick(delta: float) -> void:
 		elif Input.is_action_just_pressed("fire"):
 			Fx.play_sound(Fx.DRY_FIRE, -6.0)
 			start_reload()
+
+
+func equip() -> void:
+	super.equip()
+	# Broń wjeżdża od dołu ekranu.
+	_base_position = hip_position + Vector3(0.0, -0.35, 0.1)
+
+
+func unequip() -> void:
+	super.unequip()
+	is_reloading = false
+	reload_progress = 0.0
+
+
+func get_display_name() -> String:
+	return data.display_name
+
+
+func get_fov_mult() -> float:
+	return data.ads_fov_mult if is_aiming else 1.0
+
+
+func get_sensitivity_mult() -> float:
+	return data.ads_sensitivity_mult if is_aiming else 1.0
 
 
 func get_spread_deg() -> float:

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MeleeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/melee_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "KATANA"
+damage = 40.0
+swing_time = 0.2
+hit_moment = 0.5
+attack_interval = 0.34
+combo_window = 0.45
+combo_finisher_mult = 1.5
+reach = 2.8
+arc_deg = 100.0
+impact_force = 7.0
+part_damage_mult = 1.6
+lunge_range = 8.0
+lunge_cone_deg = 25.0
+lunge_speed = 17.0
+speed_bonus_per_ms = 0.04
+max_speed_bonus = 1.5
+block_damage_mult = 0.2
+block_arc_deg = 130.0
+block_move_mult = 0.6
+hitstop = 0.06
+shake_on_hit = 0.3

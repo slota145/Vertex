@@ -20,6 +20,8 @@
 | Strzał | LPM | RT | OGIEŃ (przeciąganie też celuje) |
 | Celowanie (ADS) | PPM | LT | CEL |
 | Przeładowanie | R | X | PRZEŁ. |
+| Zmiana broni (karabin / katana) | 1 / 2, kółko myszy | krzyżak | BROŃ |
+| Katana: cięcie (trzymaj = kombinacja) / blok | LPM / PPM | RT / LT | OGIEŃ / CEL |
 | Uwolnij mysz | Esc | | |
 
 Linka leci tam, gdzie wskazuje jej celownik (pomarańczowy = jest punkt zaczepienia w zasięgu).

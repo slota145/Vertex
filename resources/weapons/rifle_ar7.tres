@@ -25,3 +25,4 @@ viewmodel_kick = 0.045
 ads_recoil_mult = 0.6
 shake_per_shot = 0.09
 ads_fov_mult = 0.72
+ads_sensitivity_mult = 0.7

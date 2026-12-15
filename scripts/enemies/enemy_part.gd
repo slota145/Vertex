@@ -45,7 +45,9 @@ func get_enemy() -> GuardEnemy:
 
 
 ## Wołane przez broń. Zwraca opis trafienia dla HUD-u i efektów.
-func apply_hit(damage: float, position: Vector3, normal: Vector3, direction: Vector3, force: float) -> HitResult:
+## `part_mult` zwiększa tylko obrażenia pancerza części (ostrza łatwiej odcinają kończyny).
+func apply_hit(damage: float, position: Vector3, normal: Vector3, direction: Vector3, force: float,
+		part_mult: float = 1.0) -> HitResult:
 	var result := HitResult.new()
 	result.position = position
 	if destroyed or _enemy == null or not _enemy.is_alive():
@@ -54,7 +56,7 @@ func apply_hit(damage: float, position: Vector3, normal: Vector3, direction: Vec
 	result.is_crit = is_crit_zone
 	flash()
 	if part_health > 0.0:
-		part_health -= result.damage
+		part_health -= result.damage * part_mult
 		if part_health <= 0.0:
 			result.part_destroyed = true
 	_enemy.on_part_hit(self, result, normal, direction * force)

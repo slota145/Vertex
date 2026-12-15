@@ -43,6 +43,23 @@ func _run() -> void:
 		player.respawn()
 		await _physics_frames(5)
 
+	# Katana: w spoczynku, w bloku i w trakcie cięcia.
+	player.switch_weapon(1)
+	await _physics_frames(30)
+	await _shot(out_dir + "/shot_katana.png")
+	Input.action_press(&"aim")
+	await _physics_frames(15)
+	await _shot(out_dir + "/shot_block.png")
+	Input.action_release(&"aim")
+	await _physics_frames(15)
+	Input.action_press(&"fire")
+	await _physics_frames(8)
+	await _shot(out_dir + "/shot_slash.png")
+	Input.action_release(&"fire")
+	await _physics_frames(30)
+	player.switch_weapon(0)
+	await _physics_frames(5)
+
 	# Odwróć się, aż lewa linka złapie cel, zaczep obie i poleć.
 	for step: int in 72:
 		if player.hook_left.has_target and player.hook_right.has_target:

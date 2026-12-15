@@ -37,7 +37,8 @@ func _process(delta: float) -> void:
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player") as Player
 		if _player != null:
-			_player.weapon.hit_landed.connect(_on_hit_landed)
+			for weapon: Weapon in _player.get_weapons():
+				weapon.hit_landed.connect(_on_hit_landed)
 			_player.damaged.connect(_on_player_damaged)
 	_hit_marker = maxf(0.0, _hit_marker - delta)
 	_kill_marker = maxf(0.0, _kill_marker - delta)
@@ -89,7 +90,11 @@ func _on_player_damaged(_amount: float, from: Vector3) -> void:
 
 
 func _draw_crosshair(center: Vector2) -> void:
-	var weapon: HitscanWeapon = _player.weapon
+	var katana := _player.current_weapon as MeleeWeapon
+	if katana != null:
+		_draw_melee_crosshair(center, katana)
+		return
+	var weapon: HitscanWeapon = _player.rifle
 	var half_fov: float = deg_to_rad(_player.camera.fov * 0.5)
 	var spread_px: float = tan(deg_to_rad(weapon.get_spread_deg())) / tan(half_fov) * size.y * 0.5
 	var gap: float = 4.0 + spread_px
@@ -201,9 +206,28 @@ func _draw_health_bar() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
 
 
+func _draw_melee_crosshair(center: Vector2, katana: MeleeWeapon) -> void:
+	# Łuki po bokach; przy bloku rozsuwają się i robią pomarańczowe.
+	var radius: float = 22.0 if katana.is_aiming else 14.0
+	var color: Color = COLOR_ACTIVE if katana.is_aiming else COLOR_TEXT
+	for side: float in [0.0, PI]:
+		draw_arc(center, radius, side - 0.6, side + 0.6, 12, COLOR_OUTLINE, 4.0, true)
+		draw_arc(center, radius, side - 0.6, side + 0.6, 12, color, 2.0, true)
+	draw_circle(center, 2.0, COLOR_TEXT)
+
+
 func _draw_ammo() -> void:
-	var weapon: HitscanWeapon = _player.weapon
 	var pos := Vector2(size.x - 240, 70.0 if Platform.is_mobile else size.y - 44.0)
+	var katana := _player.current_weapon as MeleeWeapon
+	if katana != null:
+		_text(pos, katana.get_display_name(), HORIZONTAL_ALIGNMENT_RIGHT, 220, 36, COLOR_TEXT)
+		var mult: float = katana.get_speed_mult()
+		if mult > 1.05:
+			# Premia za prędkość: cięcie z rozpędu boli bardziej.
+			var bonus_color: Color = COLOR_CRIT if mult > 1.5 else COLOR_TEXT
+			_text(pos + Vector2(0, -50), "PĘD ×%.1f" % mult, HORIZONTAL_ALIGNMENT_RIGHT, 220, 22, bonus_color)
+		return
+	var weapon: HitscanWeapon = _player.rifle
 	var empty: bool = weapon.ammo_in_magazine == 0
 	var low: bool = weapon.ammo_in_magazine <= weapon.data.magazine_size / 4
 	var color: Color = COLOR_KILL if empty else (COLOR_CRIT if low else COLOR_TEXT)
@@ -213,7 +237,9 @@ func _draw_ammo() -> void:
 
 
 func _draw_reload(center: Vector2) -> void:
-	var weapon: HitscanWeapon = _player.weapon
+	var weapon := _player.current_weapon as HitscanWeapon
+	if weapon == null:
+		return
 	if weapon.is_reloading:
 		var rect := Rect2(center + Vector2(-60, 46), Vector2(120, 5))
 		draw_rect(rect, COLOR_BAR_BG)

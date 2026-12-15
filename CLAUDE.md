@@ -54,7 +54,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1) + prototyp walki karabinem (etap 2)
+## Aktualny stan: ruch (etap 1) + prototyp walki: karabin i katana (etap 2)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
@@ -66,10 +66,14 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   gracz jest przesuwany wprost (bez fizyki), linki są puszczane.
 - HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
   Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
-- Walka: `HitscanWeapon` (`scripts/weapons/hitscan_weapon.gd`) wisi pod kamerą gracza (`%Weapon`),
-  statystyki w `WeaponData` (`resources/weapons/rifle_ar7.tres`). Gracz woła `weapon.tick()` w fizyce;
-  broń woła z powrotem `Player.apply_recoil()` i `add_trauma()` (wstrząs kamery).
-  Promień strzału: maska `world | hitbox`, `collide_with_areas = true`.
+- Bronie dziedziczą po `Weapon` (`scripts/weapons/weapon.gd`) i wiszą pod kamerą (`%Rifle`, `%Katana`).
+  Aktywna jest jedna (`Player.current_weapon`, przełączanie 1/2/kółko); tylko ona dostaje `tick()` w fizyce.
+  Wirtualne: `get_fov_mult`, `get_sensitivity_mult`, `get_move_speed_mult`, `filter_damage` (blok).
+- `HitscanWeapon` (karabin, dane `WeaponData` w `resources/weapons/rifle_ar7.tres`) woła `Player.apply_recoil()`
+  i `add_trauma()`. Promień strzału: maska `world | hitbox`, `collide_with_areas = true`.
+- `MeleeWeapon` (katana, dane `MeleeData` w `resources/weapons/katana.tres`): kombinacja 3 cięć,
+  trafienie kulą przed kamerą w część wroga najbliższą celownikowi, doskok (`Player.apply_lunge()`),
+  premia za prędkość, blok pod `aim`. Pozy ostrza opisane wektorami (dłoń, kierunek ostrza, krawędź).
 - Wrogowie: `GuardEnemy` (`scripts/enemies/guard_enemy.gd`, scena `scenes/enemies/guard.tscn`) buduje ciało
   w kodzie z części `EnemyPart` (Area3D na warstwie `hitbox`). Broń woła `EnemyPart.apply_hit()` → `HitResult`.
   Głowa = krytyk (odstrzelenie zabija), prawe ramię = broń (odstrzelenie rozbraja). Odpadające części → `Fx.debris()`.

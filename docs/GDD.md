@@ -175,7 +175,11 @@ w powietrze, a strzał w locie go kończy.
      przeładowanie, błysk, smugi, iskry, dziury, łuski, liczby obrażeń, znaczniki trafień, hitstop przy zabiciu.
    - ✅ Strażnik z modułów: głowa (krytyk ×2,2, odstrzelenie = śmierć), ramię z bronią (odstrzelenie = rozbrojenie),
      drugie ramię, tułów, nogi. Ostrzega okiem przed serią; trafia gorzej, gdy gracz szybko leci.
-   - ⏳ Katana / ostrza energetyczne (następny krok).
+   - ✅ Katana: kombinacja 3 cięć (trzecie ×1,5), cięcie trafia w część pod celownikiem (głowa = zabicie,
+     ramiona odpadają od jednego cięcia), doskok do wroga do 8 m, premia za pęd (do ×2,5 przy ~37 m/s,
+     więc cięcie z wahadła jest najmocniejsze), blok z przodu (−80% obrażeń). Przełączanie broni 1/2/kółko.
+   - 📝 Do zrobienia (walka wręcz): idealna parada (odbicie pocisku do strzelca), ostrza energetyczne,
+     cięcie w locie z linki jako osobny atak, animacje zamachu zależne od kierunku ruchu kamery.
 3. **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
 4. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.

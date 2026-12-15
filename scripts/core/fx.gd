@@ -13,6 +13,10 @@ const KILL_BOOM: AudioStream = preload("res://assets/audio/sfx/kill_boom.wav")
 const RELOAD: AudioStream = preload("res://assets/audio/sfx/reload.wav")
 const DRY_FIRE: AudioStream = preload("res://assets/audio/sfx/dry_fire.wav")
 const PLAYER_HURT: AudioStream = preload("res://assets/audio/sfx/player_hurt.wav")
+const KATANA_SWING: AudioStream = preload("res://assets/audio/sfx/katana_swing.wav")
+const KATANA_HIT: AudioStream = preload("res://assets/audio/sfx/katana_hit.wav")
+const KATANA_BLOCK: AudioStream = preload("res://assets/audio/sfx/katana_block.wav")
+const WEAPON_SWITCH: AudioStream = preload("res://assets/audio/sfx/weapon_switch.wav")
 
 const MAX_DECALS: int = 80
 
