@@ -12,7 +12,7 @@ const WORLD_MASK: int = 1
 ## -1 = lewa linka, 1 = prawa.
 @export_range(-1, 1, 2) var side: int = -1
 ## O ile stopni od środka ekranu celuje linka (lewa w lewo, prawa w prawo).
-@export var aim_angle_deg: float = 9.0
+@export var aim_angle_deg: float = 15.0
 @export var max_range: float = 70.0
 @export var hook_speed: float = 220.0
 @export var retract_speed: float = 260.0
