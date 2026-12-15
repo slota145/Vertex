@@ -44,6 +44,8 @@ Nazwa **Vertex** pasuje: wierzchołek, pion, szczyt wież.
 
 ✅ Dystopijne miasto rządzone przez władzę zrośniętą z korporacjami. Gracz staje się zalążkiem oporu.
 
+✅ **Niemy protagonista** (bez dialogów bohatera, twarz zasłonięta maską).
+
 ✅ Baza gracza znajduje się w świecie i rozwija się razem z ruchem oporu.
 
 💡 **Pionowy podział klasowy** to oś świata, fabuły i rozgrywki jednocześnie:
@@ -77,7 +79,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 
 ## 6. Ruch: dwie linki z hakami ✅
 
-- Dwie niezależne linki: lewa i prawa ręka, każda pod swoim przyciskiem.
+- ✅ Dwie niezależne linki: lewa i prawa ręka, każda pod swoim przyciskiem: **Q = lewa, E = prawa**
+  (pad: LB / RB). Interakcja jest pod **F**.
+- ✅ **Trzy celowniki na HUD:** główny celownik broni na środku oraz osobny celownik linki po lewej
+  i po prawej. Celownik linki pokazuje, czy w jego linii jest punkt zaczepienia w zasięgu.
 - 💡 Mechaniki: wahadło (swing), przyciąganie (reel-in), napęd gazowy/odrzutowy (boost),
   zaczepianie o wrogów (przyciągnięcie siebie albo wroga), szarża z linki.
 - 💡 Zasoby: gaz/energia napędu jako ograniczenie, które rozwijamy w drzewie linek.
@@ -91,7 +96,16 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   z losowymi cechami. Montujesz je w swojej broni. Zostaje emocja lootu, ale bez mielenia statystyk.
 - 💡 Mały arsenał bazowy (np. pistolet, karabin, strzelba, broń ciężka i broń biała), a każda broń
   ma drzewko ulepszeń i sloty modów.
+- ✅ Kilka broni białych. Na pewno **katana** i **ostrza energetyczne**.
 - ❓ Ile broni na starcie i jak je odblokowujemy?
+
+### Śmierć i ekstrakcja ✅
+- **Wyposażenie zostaje**: bronie, zamontowane mody i sprzęt.
+- **Tracisz wszystko, co niesiesz**: surowce, kredyty, nowe moduły i modyfikatory.
+- Łup liczy się dopiero po **dostarczeniu do bazy**. Każda wyprawa ma klimat extraction.
+- 💡 Rozszerzenia: odzyskanie zgubionego łupu z miejsca śmierci (jedna szansa), kryjówki ruchu oporu
+  w mieście jako dodatkowe punkty zdania łupu (odblokowywane wraz z rozwojem oporu),
+  rosnące ryzyko: im więcej niesiesz, tym bardziej polują na ciebie maszyny.
 
 ## 8. Rozwój postaci: 4 ścieżki (nie wykluczają się) ✅
 
@@ -117,9 +131,15 @@ w powietrze, a strzał w locie go kończy.
 
 - ✅ Ruch uliczny i przechodnie, kradzież pojazdów, garaż, sprzedaż i rozbiórka na części.
 - 💡 Pojazdy są z modułów, tak jak wrogowie (wspólny system części).
+- ✅ **Odłożone na później** (po vertical slice).
 - ⚠️ Zakres: pojazdy są bardzo kosztowne (fizyka jazdy, AI ruchu, garaże). Linki dają tak dużą
   mobilność, że pojazdy muszą mieć inną rolę (transport łupu, pościgi, kolekcja).
   **Propozycja: odłożyć do późniejszego etapu.**
+
+## 10a. Pora dnia i pogoda ✅
+- Pełny **cykl dnia i nocy** oraz **pogoda** (deszcz, mgła, smog, burza).
+- 💡 Wpływ na rozgrywkę: w nocy więcej patroli i lepszy łup, deszcz ogranicza widoczność sensorów maszyn.
+- Technicznie: dynamiczne słońce i niebo, mgła wolumetryczna na PC; na telefonie wersja uproszczona.
 
 ## 11. Sterowanie
 
@@ -138,8 +158,5 @@ w powietrze, a strzał w locie go kończy.
 
 ## 13. Otwarte pytania ❓
 
-- Bohater: konkretna postać z historią czy „nasz” niemy protagonista?
-- Śmierć: co tracimy (część łupu, nic, powrót do bazy)?
-- Cykl dnia i nocy oraz pogoda (deszcz przy neonach wygląda świetnie, ale kosztuje)?
 - Jak duże miasto na start i czy streamowane w kawałkach?
-- Walka wręcz: jaka broń (ostrza na linkach, pałka, rękawice)?
+- Pozostałe bronie białe poza kataną i ostrzami energetycznymi?

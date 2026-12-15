@@ -98,7 +98,7 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 ## Input (zdefiniowane w `project.godot`)
 
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
-`fire`, `aim`, `reload`, `interact`, `weapon_next/prev`, `weapon_slot_1..3`, `inventory`, `pause`.
+`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3`, `inventory`, `pause`.
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).
 Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.
 
