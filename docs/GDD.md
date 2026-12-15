@@ -157,7 +157,7 @@ w powietrze, a strzał w locie go kończy.
 
 ## 12. Plan etapów 💡
 
-1. **Prototyp ruchu (graybox):** kontroler FPP i dwie linki w szarym mieście z bloków.
+1. 🚧 **Prototyp ruchu (graybox)** (w toku, pierwsza wersja gotowa): kontroler FPP i dwie linki w szarym mieście z bloków.
    *Najważniejszy test projektu: czy latanie jest frajdą?*
 2. **Prototyp walki:** strzelanie, walka wręcz, jeden wróg z części, odstrzeliwanie części.
 3. **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).

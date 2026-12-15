@@ -14,9 +14,14 @@ Komentarze w kodzie i docstringi: po polsku lub angielsku, byle spójnie w obrę
 
 ```bash
 tools/validate.sh                 # import + parsowanie skryptów + rozruch 60 klatek; MUSI przejść przed commitem
+tools/run_tests.sh                # testy-sceny tests/test_*.tscn (headless); MUSZĄ przejść przed commitem
 godot --headless --import         # sam import zasobów (generuje .godot/ i *.import)
 godot --headless --quit-after 60  # szybki rozruch bez okna
-godot -- --mobile                 # odpal na PC w trybie mobilnym (Platform.is_mobile = true)
+godot -- --mobile                 # odpal na PC w trybie mobilnym (Platform.is_mobile = true, mysz udaje dotyk)
+
+# Zrzuty ekranu bez edytora (software rendering, wolne, ale działa w kontenerze):
+xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --resolution 1920x1080 \
+    res://tools/capture/screenshot.tscn -- --out=/katalog [--mobile]
 
 # Eksport (szablony 4.7.2 muszą być zainstalowane)
 godot --headless --export-debug "Windows" build/windows/Vertex.exe
@@ -24,7 +29,7 @@ godot --headless --export-debug "Linux"   build/linux/Vertex.x86_64
 godot --headless --export-debug "Android" build/android/Vertex.apk   # wymaga Android SDK w Editor Settings
 ```
 
-CI (`.github/workflows/build.yml`) na każdym pushu: walidacja + build Windows, Linux i **debug APK**.
+CI (`.github/workflows/build.yml`) na każdym pushu: walidacja, testy, build Windows, Linux i **debug APK**.
 APK pobiera się z GitHub → Actions → run → Artifacts → `Vertex-android-apk`.
 APK jest podpisany stałym kluczem debug (`tools/android/debug.keystore`, hasło `android`),
 więc nowe wersje instalują się jako aktualizacja. **Nigdy nie używać go do wydań.**
@@ -33,17 +38,30 @@ więc nowe wersje instalują się jako aktualizacja. **Nigdy nie używać go do 
 
 ```
 scenes/       .tscn — main/, levels/, player/, weapons/, enemies/, loot/, ui/
-scripts/      .gd   — autoload/, core/, player/, weapons/, enemies/, loot/, ui/
+scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, ui/
 resources/    .tres — dane: weapons/, items/, loot_tables/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
-tests/        testy (framework do ustalenia — np. GUT/gdUnit4)
-docs/         GDD.md i inna dokumentacja designu
-tools/        skrypty pomocnicze, klucz debug Androida
+tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
+docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
+tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), klucz debug Androida
 build/        wyniki eksportu (gitignored)
 ```
 
 Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` ↔ `scripts/player/player.gd`.
+
+**Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
+uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
+
+## Aktualny stan: prototyp ruchu (etap 1)
+
+- Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
+- `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
+- `GrappleHook` (`scripts/player/grapple_hook.gd`): jedna linka. Stany IDLE → FLYING → ATTACHED → RETRACTING.
+  Gracz woła `tick()`, `apply_forces()` i `get_correction()` w swojej pętli fizyki (kolejność ma znaczenie).
+  Linka celuje pod kątem `aim_angle_deg` od środka ekranu, a HUD rzutuje ten kierunek na ekran.
+- HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
+  Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
 
 ## Autoloady
 
@@ -100,6 +118,7 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
 `fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3`, `inventory`, `pause`.
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).
+`jump` w powietrzu = doładowanie gazem (w kierunku patrzenia, przyspiesza zwijanie linek).
 Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.
 
 ## Mobile (Android — tylko testy)
@@ -115,7 +134,7 @@ Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.
 ## Workflow
 
 1. Przed implementacją większej funkcji — sprawdź GDD i krótko przedstaw plan.
-2. Po zmianach: `tools/validate.sh` musi zwrócić ✅.
+2. Po zmianach: `tools/validate.sh` i `tools/run_tests.sh` muszą zwrócić ✅.
 3. Małe, opisowe commity po angielsku (`Add weapon spread system`).
 4. Nie dodawaj zależności/addonów bez uzgodnienia.
 5. Aktualizuj ten plik, gdy zmienia się architektura, konwencje lub komendy.

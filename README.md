@@ -8,6 +8,20 @@
 2. Sklonuj repo i otwórz `project.godot` w Godocie.
 3. F5 — uruchomienie.
 
+## Sterowanie (prototyp ruchu)
+
+| Akcja | PC | Pad | Telefon |
+|---|---|---|---|
+| Ruch | WASD | lewa gałka | joystick po lewej (pełne wychylenie = sprint) |
+| Rozglądanie | mysz | prawa gałka | przeciąganie po prawej stronie (także na przyciskach L/R/SKOK) |
+| Lewa / prawa linka (trzymaj) | Q / E | LB / RB | L / R |
+| Skok, w powietrzu gaz | Spacja | A | SKOK/GAZ |
+| Sprint / kucanie | Shift / Ctrl | LS / B | — / KUC |
+| Uwolnij mysz | Esc | | |
+
+Linka leci tam, gdzie wskazuje jej celownik (pomarańczowy = jest punkt zaczepienia w zasięgu).
+Trzymasz przycisk i linka się zwija. Puszczasz i hak wraca. Zaczepienie z boku daje wahadło.
+
 ## Buildy
 
 Każdy push buduje Windows, Linux i Android APK w GitHub Actions

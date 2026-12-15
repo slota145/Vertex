@@ -1,0 +1,210 @@
+class_name GrappleHook
+extends Node3D
+## Jedna linka z hakiem zamontowana na biodrze gracza.
+## Gracz woła `tick()`, `apply_forces()` i `get_correction()` ze swojej pętli fizyki,
+## żeby kolejność obliczeń była pod jego kontrolą.
+
+enum State { IDLE, FLYING, ATTACHED, RETRACTING }
+
+## Warstwa kolizji `world`: hak łapie się tylko geometrii poziomu.
+const WORLD_MASK: int = 1
+
+## -1 = lewa linka, 1 = prawa.
+@export_range(-1, 1, 2) var side: int = -1
+## O ile stopni od środka ekranu celuje linka (lewa w lewo, prawa w prawo).
+@export var aim_angle_deg: float = 9.0
+@export var max_range: float = 70.0
+@export var hook_speed: float = 220.0
+@export var retract_speed: float = 260.0
+## Prędkość zwijania linki (m/s), czyli jak mocno linka przyciąga gracza.
+@export var reel_speed: float = 5.0
+## Dodatkowe przyspieszenie w stronę haka (m/s²).
+@export var pull_accel: float = 16.0
+@export var min_rope_length: float = 1.5
+## Pozycja wyrzutni względem stóp gracza (x jest mnożone przez `side`).
+@export var hip_offset: Vector3 = Vector3(0.28, 0.95, -0.05)
+@export var rope_color: Color = Color(1.0, 0.45, 0.1)
+
+var state: State = State.IDLE
+var anchor: Vector3 = Vector3.ZERO
+var rope_length: float = 0.0
+var has_target: bool = false
+var target_point: Vector3 = Vector3.ZERO
+var target_distance: float = 0.0
+
+var _body: CharacterBody3D
+var _camera: Camera3D
+var _hook_pos: Vector3 = Vector3.ZERO
+var _goal: Vector3 = Vector3.ZERO
+var _will_attach: bool = false
+var _rope: MeshInstance3D
+var _head: MeshInstance3D
+
+
+func _process(_delta: float) -> void:
+	_update_visuals()
+
+
+func setup(body: CharacterBody3D, camera: Camera3D) -> void:
+	_body = body
+	_camera = camera
+	_build_visuals()
+
+
+func is_attached() -> bool:
+	return state == State.ATTACHED
+
+
+func get_hip_position() -> Vector3:
+	return _body.global_transform * Vector3(hip_offset.x * side, hip_offset.y, hip_offset.z)
+
+
+## Kierunek celowania linki: przód kamery obrócony w bok o `aim_angle_deg`.
+func get_aim_direction() -> Vector3:
+	var local_dir: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(aim_angle_deg) * -side)
+	return (_camera.global_basis * local_dir).normalized()
+
+
+## Aktualna odległość: do zaczepienia, gdy linka jest zaczepiona, w przeciwnym razie do celu.
+func get_display_distance() -> float:
+	if state == State.ATTACHED:
+		return get_hip_position().distance_to(anchor)
+	return target_distance
+
+
+func fire() -> void:
+	if state == State.FLYING or state == State.ATTACHED:
+		return
+	if state == State.IDLE:
+		_hook_pos = get_hip_position()
+	if has_target:
+		_goal = target_point
+		_will_attach = true
+	else:
+		_goal = _camera.global_position + get_aim_direction() * max_range
+		_will_attach = false
+	state = State.FLYING
+
+
+func release() -> void:
+	if state == State.FLYING or state == State.ATTACHED:
+		state = State.RETRACTING
+
+
+func tick(delta: float) -> void:
+	_update_targeting()
+	match state:
+		State.FLYING:
+			_hook_pos = _hook_pos.move_toward(_goal, hook_speed * delta)
+			if _hook_pos.distance_to(_goal) < 0.01:
+				if _will_attach:
+					state = State.ATTACHED
+					anchor = _goal
+					rope_length = get_hip_position().distance_to(anchor)
+				else:
+					state = State.RETRACTING
+		State.ATTACHED:
+			_hook_pos = anchor
+			if get_hip_position().distance_to(anchor) > max_range * 1.5:
+				release()
+		State.RETRACTING:
+			var hip: Vector3 = get_hip_position()
+			_hook_pos = _hook_pos.move_toward(hip, retract_speed * delta)
+			if _hook_pos.distance_to(hip) < 0.3:
+				state = State.IDLE
+
+
+## Zwija linkę, przyciąga gracza i usuwa prędkość „od haka”, gdy linka jest napięta.
+func apply_forces(velocity: Vector3, delta: float, reel_mult: float) -> Vector3:
+	if state != State.ATTACHED:
+		return velocity
+	rope_length = maxf(min_rope_length, rope_length - reel_speed * reel_mult * delta)
+	var to_anchor: Vector3 = anchor - get_hip_position()
+	var dist: float = to_anchor.length()
+	if dist < 0.01:
+		return velocity
+	var dir: Vector3 = to_anchor / dist
+	velocity += dir * pull_accel * reel_mult * delta
+	if dist >= rope_length:
+		var radial: float = velocity.dot(dir)
+		if radial < 0.0:
+			velocity -= dir * radial
+	return velocity
+
+
+## Przesunięcie potrzebne, żeby gracz nie był dalej od haka niż długość linki.
+func get_correction() -> Vector3:
+	if state != State.ATTACHED:
+		return Vector3.ZERO
+	var to_anchor: Vector3 = anchor - get_hip_position()
+	var dist: float = to_anchor.length()
+	if dist <= rope_length or dist < 0.01:
+		return Vector3.ZERO
+	return to_anchor / dist * (dist - rope_length)
+
+
+func _update_targeting() -> void:
+	var from: Vector3 = _camera.global_position
+	var to: Vector3 = from + get_aim_direction() * max_range
+	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK, [_body.get_rid()])
+	var hit: Dictionary = _body.get_world_3d().direct_space_state.intersect_ray(query)
+	has_target = not hit.is_empty()
+	if has_target:
+		target_point = hit["position"] as Vector3
+		target_distance = from.distance_to(target_point)
+	else:
+		target_distance = 0.0
+
+
+func _build_visuals() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = rope_color
+	mat.emission_enabled = true
+	mat.emission = rope_color
+	mat.emission_energy_multiplier = 2.0
+
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = 0.02
+	cylinder.bottom_radius = 0.02
+	cylinder.height = 1.0
+	cylinder.radial_segments = 6
+	cylinder.rings = 1
+	cylinder.material = mat
+	_rope = MeshInstance3D.new()
+	_rope.mesh = cylinder
+	_rope.top_level = true
+	_rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rope)
+
+	var box := BoxMesh.new()
+	box.size = Vector3(0.18, 0.18, 0.18)
+	box.material = mat
+	_head = MeshInstance3D.new()
+	_head.mesh = box
+	_head.top_level = true
+	_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_head)
+	_update_visuals()
+
+
+func _update_visuals() -> void:
+	if _rope == null:
+		return
+	var shown: bool = state != State.IDLE
+	_rope.visible = shown
+	_head.visible = shown
+	if not shown:
+		return
+	var a: Vector3 = get_hip_position()
+	var b: Vector3 = _hook_pos
+	var length: float = a.distance_to(b)
+	if length < 0.01:
+		_rope.visible = false
+		return
+	var y: Vector3 = (b - a) / length
+	var helper: Vector3 = Vector3.UP if absf(y.dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+	var x: Vector3 = y.cross(helper).normalized()
+	var z: Vector3 = x.cross(y)
+	_rope.global_transform = Transform3D(Basis(x, y * length, z), (a + b) * 0.5)
+	_head.global_position = b

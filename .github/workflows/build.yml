@@ -49,6 +49,9 @@ jobs:
       - name: Validate project
         run: tools/validate.sh ~/godot/godot
 
+      - name: Run tests
+        run: tools/run_tests.sh ~/godot/godot
+
       - name: Configure Android export
         run: |
           # Pierwszy start tworzy editor_settings; potem ustawiamy ścieżki SDK/JDK.

@@ -14,6 +14,9 @@ func _ready() -> void:
 		# Na telefonie trzymamy stałe 60 FPS i nie wygaszamy ekranu podczas gry.
 		Engine.max_fps = 60
 		DisplayServer.screen_set_keep_on(true)
+		# Tryb mobilny na PC: mysz udaje dotyk, żeby dało się klikać przyciski dotykowe.
+		if not OS.has_feature("mobile"):
+			Input.emulate_touch_from_mouse = true
 	print("[Platform] OS=%s mobile=%s renderer=%s" % [
 		OS.get_name(),
 		is_mobile,

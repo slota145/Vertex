@@ -1,0 +1,160 @@
+extends Control
+## Sterowanie dotykowe (tylko gdy `Platform.is_mobile`).
+## Lewa strona: pływający joystick ruchu (pełne wychylenie = sprint).
+## Prawa strona: przeciąganie obraca kamerę. Przyciski naciskają akcje inputu,
+## więc logika gracza nie wie o dotyku. Przyciski z `look_drag` też obracają kamerę
+## przy przeciąganiu, dzięki czemu można trzymać linkę i jednocześnie celować.
+
+
+class TouchButton:
+	var action: StringName
+	var label: String
+	## Róg ekranu (0..1), od którego liczymy `offset`.
+	var anchor: Vector2
+	var offset: Vector2
+	var radius: float
+	var look_drag: bool
+	var touch_index: int = -1
+
+
+const JOY_RADIUS: float = 120.0
+const JOY_ZONE_WIDTH: float = 0.4
+const SPRINT_THRESHOLD: float = 0.92
+const COLOR_BASE := Color(1, 1, 1, 0.12)
+const COLOR_EDGE := Color(1, 1, 1, 0.35)
+const COLOR_PRESSED := Color(1.0, 0.55, 0.15, 0.45)
+
+## Radiany obrotu na piksel przeciągnięcia (w jednostkach bazowej rozdzielczości 1920x1080).
+@export var look_sensitivity: float = 0.0045
+
+var _buttons: Array[TouchButton] = []
+var _joy_touch: int = -1
+var _joy_origin: Vector2 = Vector2.ZERO
+var _joy_vector: Vector2 = Vector2.ZERO
+var _look_touch: int = -1
+var _font: Font
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = Platform.is_mobile
+	set_process_input(visible)
+	_font = ThemeDB.fallback_font
+	_add_button(&"grapple_left", "L", Vector2(0, 1), Vector2(170, -430), 80.0, true)
+	_add_button(&"grapple_right", "R", Vector2(1, 1), Vector2(-170, -430), 80.0, true)
+	_add_button(&"jump", "SKOK\nGAZ", Vector2(1, 1), Vector2(-170, -180), 95.0, true)
+	_add_button(&"crouch", "KUC", Vector2(1, 1), Vector2(-390, -110), 55.0, false)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			_on_touch_down(touch.index, touch.position)
+		else:
+			_on_touch_up(touch.index)
+		queue_redraw()
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		_on_drag(drag.index, drag.position, drag.relative)
+		queue_redraw()
+
+
+func _draw() -> void:
+	var joy_center: Vector2 = _joy_origin if _joy_touch >= 0 else Vector2(240, size.y - 220)
+	draw_circle(joy_center, JOY_RADIUS, COLOR_BASE)
+	draw_arc(joy_center, JOY_RADIUS, 0, TAU, 48, COLOR_EDGE, 2.0, true)
+	draw_circle(joy_center + _joy_vector * JOY_RADIUS, 45.0, COLOR_EDGE)
+
+	for button: TouchButton in _buttons:
+		var center: Vector2 = _button_center(button)
+		var pressed: bool = button.touch_index >= 0
+		draw_circle(center, button.radius, COLOR_PRESSED if pressed else COLOR_BASE)
+		draw_arc(center, button.radius, 0, TAU, 48, COLOR_EDGE, 2.0, true)
+		var lines: PackedStringArray = button.label.split("\n")
+		var line_height: float = 26.0
+		var y: float = center.y - (lines.size() - 1) * line_height * 0.5 + 8.0
+		for line: String in lines:
+			draw_string(_font, Vector2(center.x - button.radius, y), line,
+					HORIZONTAL_ALIGNMENT_CENTER, button.radius * 2.0, 24, Color.WHITE)
+			y += line_height
+
+
+func _add_button(action: StringName, label: String, anchor: Vector2, offset: Vector2,
+		radius: float, look_drag: bool) -> void:
+	var button := TouchButton.new()
+	button.action = action
+	button.label = label
+	button.anchor = anchor
+	button.offset = offset
+	button.radius = radius
+	button.look_drag = look_drag
+	_buttons.append(button)
+
+
+func _button_center(button: TouchButton) -> Vector2:
+	return size * button.anchor + button.offset
+
+
+func _on_touch_down(index: int, pos: Vector2) -> void:
+	for button: TouchButton in _buttons:
+		if button.touch_index < 0 and pos.distance_to(_button_center(button)) <= button.radius * 1.15:
+			button.touch_index = index
+			Input.action_press(button.action)
+			return
+	if pos.x < size.x * JOY_ZONE_WIDTH:
+		if _joy_touch < 0:
+			_joy_touch = index
+			_joy_origin = pos
+			_set_joystick(Vector2.ZERO)
+	elif _look_touch < 0:
+		_look_touch = index
+
+
+func _on_touch_up(index: int) -> void:
+	for button: TouchButton in _buttons:
+		if button.touch_index == index:
+			button.touch_index = -1
+			Input.action_release(button.action)
+			return
+	if index == _joy_touch:
+		_joy_touch = -1
+		_set_joystick(Vector2.ZERO)
+	elif index == _look_touch:
+		_look_touch = -1
+
+
+func _on_drag(index: int, pos: Vector2, relative: Vector2) -> void:
+	if index == _joy_touch:
+		_set_joystick(((pos - _joy_origin) / JOY_RADIUS).limit_length(1.0))
+		return
+	var is_look: bool = index == _look_touch
+	for button: TouchButton in _buttons:
+		if button.touch_index == index and button.look_drag:
+			is_look = true
+	if is_look:
+		var player := get_tree().get_first_node_in_group("player") as Player
+		if player != null:
+			player.add_look_input(relative * look_sensitivity)
+
+
+func _set_joystick(vector: Vector2) -> void:
+	_joy_vector = vector
+	_set_axis(&"move_left", &"move_right", vector.x)
+	_set_axis(&"move_forward", &"move_back", vector.y)
+	if vector.length() >= SPRINT_THRESHOLD:
+		Input.action_press(&"sprint")
+	else:
+		Input.action_release(&"sprint")
+
+
+func _set_axis(negative: StringName, positive: StringName, value: float) -> void:
+	if value < 0.0:
+		Input.action_press(negative, -value)
+		Input.action_release(positive)
+	elif value > 0.0:
+		Input.action_press(positive, value)
+		Input.action_release(negative)
+	else:
+		Input.action_release(negative)
+		Input.action_release(positive)
