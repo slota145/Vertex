@@ -1,3 +1,4 @@
+class_name GrayboxCity
 extends Node3D
 ## Szare miasto do testowania ruchu: siatka bloków (`CityBlock`) o zróżnicowanej wysokości. Wokół bazy
 ## pierścienie dachów „średniego poziomu” (koncepty A3, F1–F6): kilka dużych dachów scalonych nad ulicą,
@@ -7,7 +8,10 @@ extends Node3D
 ## dużo wyższy, kładka wchodzi drzwiami do jego wnętrza: pomieszczenia (`InteriorKit`) albo tunele na wylot.
 ## Baza oporu jest ukryta w budynku w środku miasta (`BaseKit`, koncepty G1–G3): jedyne wejście to kładka
 ## z sąsiedniego dachu do bramy. Wszystko generowane z ziarna. Geometria scalana przez `CityMeshBuilder`.
-## Na najbliższych niższych dachach stoją strażnicy, między budynkami patrolują drony.
+## Strażnicy patrolują dachy po `PatrolNetwork` (także przez kładki i schody) i walczą zza osłon,
+## między budynkami patrolują drony. Wokół bazy jest strefa bez wrogów (`enemy_safe_radius`).
+
+signal patrol_network_ready
 
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
@@ -73,6 +77,8 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var guard_count: int = 8
 ## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
 @export var guard_max_roof: float = 70.0
+## Promień (poziomy, od środka bazy) strefy bez wrogów: nie ma tu strażników ani punktów ich patrolu.
+@export var enemy_safe_radius: float = 55.0
 @export var drone_count: int = 5
 @export var contract_max_roof: float = 100.0
 ## Drony patrolują pierścień wokół startu (odległość w poziomie).
@@ -84,6 +90,8 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 ## Kładki: {"from": blok, "to": blok, "start": Vector3, "end": Vector3, "kind": "roof"/"door",
 ## "from_box": AABB, "to_box": AABB} — `start` leży na `from_box` (dach albo bryła z drzwiami), `end` na `to_box`.
 var walkways: Array[Dictionary] = []
+## Sieć patrolowa strażników; null do pierwszych klatek fizyki (potem `patrol_network_ready`).
+var patrol_network: PatrolNetwork
 
 var _rng := RandomNumberGenerator.new()
 var _grid_texture: Texture2D
@@ -136,6 +144,8 @@ func _ready() -> void:
 	_create_base()
 	_spawn_guards()
 	_spawn_drones()
+	add_to_group("city")
+	_setup_patrols()
 
 
 ## Wszystkie dachy (bryły, tarasy w wycięciach i przybudówki) poza bazą: prostokąty na pewno pod nogami.
@@ -1414,14 +1424,16 @@ func _create_base() -> void:
 	var contracts := ContractManager.new()
 	contracts.name = "Contracts"
 	add_child(contracts)
-	contracts.setup(get_roofs(contract_max_roof), base.position)
+	var contract_roofs: Array[AABB] = []
+	for area: RoofArea in _enemy_areas(contract_max_roof):
+		contract_roofs.append(area.walk)
+	contracts.setup(contract_roofs, base.position)
 
 
 ## Strażnicy na najbliższych niższych dachach, na wolnym miejscu przy krawędzi od strony bazy.
 func _spawn_guards() -> void:
-	var mid: int = grid_size / 2
-	var start: Vector3 = _cell_center(mid, mid)
-	var candidates: Array[RoofArea] = _roof_areas(guard_max_roof)
+	var start: Vector3 = _base_center()
+	var candidates: Array[RoofArea] = _enemy_areas(guard_max_roof)
 	candidates.sort_custom(func(a: RoofArea, b: RoofArea) -> bool:
 		return a.walk.get_center().distance_squared_to(start) < b.walk.get_center().distance_squared_to(start))
 	var placed: int = 0
@@ -1429,7 +1441,7 @@ func _spawn_guards() -> void:
 		if placed >= guard_count:
 			break
 		var spot: Vector3 = _guard_spot(area, start)
-		if not spot.is_finite():
+		if not spot.is_finite() or in_safe_zone(spot):
 			continue
 		var roof: AABB = area.walk
 		var guard := GUARD_SCENE.instantiate() as GuardEnemy
@@ -1441,6 +1453,105 @@ func _spawn_guards() -> void:
 				Vector3(roof.size.x, 4.0, roof.size.z) - margin * 2.0)
 		add_child(guard)
 		placed += 1
+
+
+func _base_center() -> Vector3:
+	var mid: int = grid_size / 2
+	return _cell_center(mid, mid)
+
+
+## Punkt leży w strefie bez wrogów wokół bazy.
+func in_safe_zone(pos: Vector3) -> bool:
+	var base: Vector3 = _base_center()
+	return Vector2(pos.x - base.x, pos.z - base.z).length() < enemy_safe_radius
+
+
+## Dachy dla wrogów: bez bazy, dachu przed bramą i dachów, których środek leży w strefie bez wrogów.
+func _enemy_areas(max_top: float) -> Array[RoofArea]:
+	var gate_roofs: Array[AABB] = []
+	for area: RoofArea in _block_areas(_blocks[_gate_block]):
+		gate_roofs.append(area.walk)
+	var result: Array[RoofArea] = []
+	for area: RoofArea in _roof_areas(max_top):
+		if gate_roofs.has(area.walk) or in_safe_zone(area.walk.get_center()):
+			continue
+		result.append(area)
+	return result
+
+
+func _block_areas(block: CityBlock) -> Array[RoofArea]:
+	var areas: Array[RoofArea] = [block.area()]
+	for k: int in block.notches.size():
+		areas.append(block.notch_area(k))
+	for wing: BuildingWing in block.wings:
+		areas.append(wing.area())
+	return areas
+
+
+## Sieć patrolowa powstaje po dwóch klatkach fizyki (kształty miasta muszą już być w przestrzeni).
+func _setup_patrols() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		return
+	var started: int = Time.get_ticks_msec()
+	var network := PatrolNetwork.new(get_world_3d().direct_space_state)
+	network.set_safe_zone(_base_center(), enemy_safe_radius)
+	for area: RoofArea in _enemy_areas(walkway_max_roof):
+		network.add_roof(area.walk)
+	var links: int = 0
+	for walk: Dictionary in walkways:
+		if walk["kind"] == "roof" and network.add_link(_walkway_route(walk)):
+			links += 1
+	for block: CityBlock in _blocks:
+		for plan: Dictionary in block.wing_stairs + block.notch_stairs:
+			if network.add_link(_stairs_route(plan)):
+				links += 1
+	patrol_network = network
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var guard := node as GuardEnemy
+		if guard != null and guard.network == null:
+			guard.set_network(network)
+	print("Sieć patrolowa: %d punktów, %d łączy, %d ms" % [network.point_count(), links,
+			Time.get_ticks_msec() - started])
+	patrol_network_ready.emit()
+
+
+## Trasa po kładce dach–dach: z dachu (u stóp schodów) na pomost, przez pomost i na drugi dach.
+func _walkway_route(walk: Dictionary) -> PackedVector3Array:
+	var start: Vector3 = walk["start"] as Vector3
+	var end: Vector3 = walk["end"] as Vector3
+	var along: Vector3 = (end - start).normalized()
+	var route := PackedVector3Array()
+	var from_run: float = walk["from_run"] as float
+	var to_run: float = walk["to_run"] as float
+	route.append(_landing(start, -along, from_run, walk["from_y"] as float))
+	if from_run > 0.0:
+		route.append(start - along * 0.3)
+	route.append(start + along * 0.5)
+	route.append(end - along * 0.5)
+	if to_run > 0.0:
+		route.append(end + along * 0.3)
+	route.append(_landing(end, along, to_run, walk["to_y"] as float))
+	return route
+
+
+## Punkt na dachu za końcem kładki: u stóp schodów albo tuż za krawędzią.
+func _landing(edge_point: Vector3, inward: Vector3, run: float, level: float) -> Vector3:
+	var p: Vector3 = edge_point + inward * (run + 0.9 if run > 0.0 else 1.2)
+	p.y = level
+	return p
+
+
+## Trasa po schodach między poziomami dachu (skrzydła, taras w wycięciu korony).
+func _stairs_route(plan: Dictionary) -> PackedVector3Array:
+	var top: Vector3 = plan["top"] as Vector3
+	var inward: Vector3 = plan["inward"] as Vector3
+	var rise: float = plan["rise"] as float
+	var run: float = RooftopKit.stairs_run(rise)
+	var foot: Vector3 = top + inward * (run + 0.9)
+	foot.y = top.y - rise
+	return PackedVector3Array([top - inward * 1.2, top + inward * 0.3, foot])
 
 
 ## Wolne miejsce na strażnika: najpierw krawędź od strony bazy, potem pozostałe; Vector3.INF = brak.

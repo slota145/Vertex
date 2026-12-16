@@ -19,6 +19,7 @@ func _run() -> void:
 	var player := level.get_node("%Player") as Player
 	await _frames(20)
 	await _shot(out_dir + "/shot_spawn.png")
+	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
 
 	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
@@ -328,6 +329,57 @@ func _run() -> void:
 	contracts.abandon()
 	Inventory.reset()
 	get_tree().quit()
+
+
+## Strażnik za niską osłoną: kuca, potem wychyla się do serii (gracz kilkanaście metrów dalej).
+func _guard_cover_shots(city: GrayboxCity, player: Player, out_dir: String) -> void:
+	if city.patrol_network == null:
+		await city.patrol_network_ready
+	var network: PatrolNetwork = city.patrol_network
+	var guard: GuardEnemy = _nearest_guard(player)
+	var space: PhysicsDirectSpaceState3D = city.get_world_3d().direct_space_state
+	var spot: Array[Vector3] = []
+	for id: int in network.point_count():
+		if not spot.is_empty():
+			break
+		if network.is_link(id) or not network.has_cover(id):
+			continue
+		var p: Vector3 = network.get_point(id)
+		for other: int in network.points_near(p, 16.0):
+			var q: Vector3 = network.get_point(other)
+			var d: float = Vector2(q.x - p.x, q.z - p.z).length()
+			if network.is_link(other) or d < 11.0 or absf(q.y - p.y) > 0.5:
+				continue
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.6,
+					q + Vector3.UP * 1.6, 1)).is_empty():
+				continue
+			if network.cover_from(id, q - p) == PatrolNetwork.Cover.LOW:
+				spot = [p, q]
+				break
+	if spot.is_empty() or guard == null:
+		return
+	player.health.max_health = 100000.0
+	player.health.reset()
+	guard.global_position = spot[0] + Vector3.UP * 0.05
+	guard.set_network(network)
+	var crouched: bool = false
+	var peeked: bool = false
+	for t: int in 60 * 12:
+		player.global_position = spot[1] + Vector3.UP * 0.1
+		player.velocity = Vector3.ZERO
+		_aim_at(player, guard.global_position + Vector3.UP * 1.0)
+		await get_tree().physics_frame
+		if not crouched and guard.state == GuardEnemy.State.HIDE and guard.is_crouching():
+			crouched = true
+			await _shot(out_dir + "/shot_guard_hide.png")
+		if not peeked and guard.state == GuardEnemy.State.PEEK and not guard.is_crouching() and guard.get("_telegraph_left") as float > 0.0:
+			peeked = true
+			await _shot(out_dir + "/shot_guard_peek.png")
+		if crouched and peeked:
+			break
+	player.health.max_health = 100.0
+	player.respawn()
+	await _physics_frames(2)
 
 
 func _nearest_guard(player: Player) -> GuardEnemy:

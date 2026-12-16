@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -130,6 +130,16 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `get_aim_point`, `_on_calm`. Wzrok: `sight_range` (wykrycie), `track_range` (zaalarmowany), `forget_time`;
   `_player_safe()` (gracz w bazie albo martwy) → `_calm()`, więc baza jest bezpieczną strefą. Broń woła `EnemyPart.apply_hit()` → `HitResult`; odpadające części → `Fx.debris()`.
   - `GuardEnemy` (`scenes/enemies/guard.tscn`): głowa = krytyk (odstrzelenie zabija), prawe ramię = broń.
+    Stany `State`: PATROL (chodzi po sieci do losowych punktów w `patrol_radius`, także kładkami i schodami) →
+    po wykryciu MOVE_TO_COVER → HIDE (za niską osłoną kuca, `crouch_depth`) → PEEK (wstaje albo wychodzi na
+    sąsiedni punkt z widokiem, seria) → HIDE…; bez osłony EXPOSED. Bez sieci: stary ruch w `patrol_bounds`.
+  - `PatrolNetwork` (`scripts/enemies/patrol_network.gd`): siatka punktów co 2,5 m na dachach dla wrogów
+    (fizyka: podłoga, miejsce na kapsułę, wolne przejście `cast_motion`), łącza po kładkach dach–dach i schodach
+    (`add_link`), `AStar3D`, osłony w 8 kierunkach (LOW = zasłania na 0,9 m, HIGH = też na 1,55 m), rezerwacja
+    osłon (`claim`). Buduje ją `GrayboxCity._setup_patrols()` po 2 klatkach fizyki (`patrol_network_ready`) i
+    daje strażnikom (`GuardEnemy.set_network`); strażnicy ze zleceń biorą ją z miasta (grupa `city`).
+  - **Strefa bez wrogów**: `GrayboxCity.enemy_safe_radius` (55 m od środka bazy, `in_safe_zone()`) + dach przed
+    bramą — bez spawnu strażników, punktów sieci i celów zleceń (`_enemy_areas()`).
   - `DroneEnemy` (`scenes/enemies/drone.tscn`): `MOTION_MODE_FLOATING`, tryby PATROL → COMBAT (krąży nad graczem
     i strzela) → KAMIKAZE (po utracie działka) / CRASHING (po utracie wirnika; wybucha przy uderzeniu).
     Sensor = krytyk. Brzęczenie wirników to zapętlony `drone_hum.wav` (`loop_mode` w `.import`).

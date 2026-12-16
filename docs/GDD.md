@@ -254,7 +254,9 @@ w powietrze, a strzał w locie go kończy.
        z 2–4 niższymi skrzydłami na różnych wysokościach i piętrami na skrzydłach. Warstwy łączą schody,
        z dachów skrzydeł drzwi prowadzą do wieży (tunel na wylot do kładki albo balkonu), kładki z różnych
        skrzydeł do sąsiadów — każdy węzeł to mini‑poziom FPS z kilkoma piętrami walki.
-     - 📝 Wrogowie muszą umieć z tego korzystać (chodzenie po kładkach, chowanie się za zasłonami).
+     - ✅ **Strażnicy korzystają z dachów:** patrolują po sieci punktów (kładki, schody między poziomami),
+       w walce biegną do osłony od strony gracza, kucają za attyką/skrzyniami i wstają do serii, zza wyższych
+       przeszkód wychylają się w bok. Wokół bazy strefa bez wrogów (~55 m i dach przed bramą).
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.
