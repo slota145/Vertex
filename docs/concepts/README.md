@@ -27,6 +27,12 @@ Wygenerowane w Gemini z promptów z `docs/art_prompts.md`. To **referencje kieru
 | enemies/E1_humanoid_ortho | Robot-strażnik (ortho) | ✅ Gotowe do modelowania. |
 | enemies/E2_dog_ortho | Robot-pies (ortho) | ✅ Gotowe do modelowania. |
 | environment_kit/D1_building_kit | Kit budynków | ✅ Wzorzec modułów na siatce. |
+| city/F1_district_v1..v4 | Dzielnica dachów z lotu ptaka | ✅ **Wzorzec układu średniego poziomu.** Płaskie kładki, wejścia w fasady, nadbudówki i tarasy na każdym dachu. v3: baza jako pierścień z dziedzińcem. v4: wieża-węzeł z kładkami na kilku piętrach. |
+| city/F2_roof_shapes | Katalog 12 dachów | ✅ Moduły dachów: tarasy schodkowe, maszynownia ze schodami, shed, billboard z pomostem, lądowisko, szklarnia, chłodnie, anteny, dwa poziomy z drabiną, kopuła, budowa, bar. |
+| city/F3_connections | Rodzaje połączeń | ✅ Kładki zawsze poziome; różnicę wysokości pokonują schody przy dachu, wieża schodowa w środku albo wejście w fasadę. |
+| city/F4_terrace_fpp | Taras FPP | ✅ Wzorzec skali: szerokie schody, murki do pasa, kładka do tunelu w fasadzie. |
+| city/F5_annex_tunnels | Przybudówki i tunele | ✅ Przybudówki jak schody, portale w fasadzie, balkony na wyższych piętrach. |
+| city/F6_roof_plan | Plan dachów z góry | ✅ Dachy w kształcie L/T/U ze ściętymi narożnikami, kilka poziomów, schody między nimi. |
 | environment_kit/D2_trim_sheet | Trim sheet | ✅ Może posłużyć jako wstępna tekstura trim sheet. |
 
 Ilustracje (A) są malarskie i realistyczne, a arkusze (B–E) bardziej komiksowe, z konturem.
