@@ -8,6 +8,8 @@ cd "$(dirname "$0")/.."
 log=$(mktemp)
 echo "== Import =="
 "$GODOT" --headless --import >"$log" 2>&1
+echo "== Parsowanie wszystkich skryptów (także tools/ i tests/) =="
+"$GODOT" --headless res://tools/check_scripts.tscn >>"$log" 2>&1
 echo "== Rozruch (60 klatek) =="
 "$GODOT" --headless --quit-after 60 >>"$log" 2>&1
 

@@ -79,7 +79,10 @@ func _run() -> void:
 		player.add_look_input(Vector2(deg_to_rad(5.0), 0.0))
 		await _frames(1)
 	Input.action_press(&"grapple_left")
-	await _frames(15)
+	for i: int in 30:
+		if hook.is_attached():
+			break
+		await _frames(1)
 	_check(hook.is_attached(), "linka zaczepiona przed lotem po prostej")
 	Input.action_press(&"jump")
 	await _frames(2)
@@ -91,8 +94,11 @@ func _run() -> void:
 	var to_anchor: Vector3 = (hook.anchor - hook.get_hip_position()).normalized()
 	var along: float = player.velocity.normalized().dot(to_anchor)
 	var zip_speed: float = player.velocity.length()
-	_check(along > 0.95 and zip_speed > 15.0,
-			"gaz + linka = lot po prostej do kotwicy (%.0f m/s, zgodność %.2f)" % [zip_speed, along])
+	var remaining: float = hook.get_hip_position().distance_to(hook.anchor)
+	# Tuż przed kotwicą lot hamuje (prędkość ≤ 4 × odległość).
+	_check(along > 0.95 and zip_speed > minf(15.0, remaining * 3.0),
+			"gaz + linka = lot po prostej do kotwicy (%.0f m/s, %.0f m do kotwicy, zgodność %.2f)" % [
+			zip_speed, remaining, along])
 	Input.action_release(&"jump")
 	Input.action_release(&"grapple_left")
 	await _frames(10)

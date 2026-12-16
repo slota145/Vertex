@@ -13,7 +13,7 @@ Komentarze w kodzie i docstringi: po polsku lub angielsku, byle spójnie w obrę
 ## Komendy
 
 ```bash
-tools/validate.sh                 # import + parsowanie skryptów + rozruch 60 klatek; MUSI przejść przed commitem
+tools/validate.sh                 # import + parsowanie WSZYSTKICH skryptów (tools/check_scripts.tscn) + rozruch 60 klatek; MUSI przejść przed commitem
 tools/run_tests.sh                # testy-sceny tests/test_*.tscn (headless); MUSZĄ przejść przed commitem
 godot --headless --import         # sam import zasobów (generuje .godot/ i *.import)
 godot --headless --quit-after 60  # szybki rozruch bez okna
@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki i dachy)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -58,12 +58,21 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 ## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3), dron, zlecenia i handlarz (etap 4)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
+  Wokół bazy `mid_rings` pierścieni dachów „średniego poziomu” (wysokości `start_height` + `mid_tiers`),
+  połączonych kładkami na poziomie dachów (`walkways`, pochylnie do `walkway_max_rise`). Klocki wg konceptów A3/D1
+  w `RooftopKit` (`scripts/levels/rooftop_kit.gd`): kładka kratownicowa, attyka z przerwami na kładki,
+  rekwizyty w narożnikach dachów (środek i środki krawędzi wolne dla celów zleceń i strażników), wystające
+  belki, kable, dźwigi. Rekwizyty mają osobne ziarno (`random_seed + 202`).
+  **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`, na końcu `build()`):
+  scalone siatki na materiał i kawałek mapy (90 m) + jedno `StaticBody3D` z kształtami na kawałek (budżet telefonu).
+  Nie dodawaj geometrii miasta jako osobnych węzłów.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
 - `GrappleHook` (`scripts/player/grapple_hook.gd`): jedna linka. Stany IDLE → FLYING → ATTACHED → RETRACTING.
   Gracz woła `tick()`, `apply_forces()` i `get_correction()` w swojej pętli fizyki (kolejność ma znaczenie).
   Linka celuje pod kątem `aim_angle_deg` od środka ekranu, a HUD rzutuje ten kierunek na ekran.
 - Wejście na krawędź (mantle, w `Player`): automatyczne, gdy wisimy na lince blisko kotwicy pod gzymsem
-  (`mantle_hook_reach`), albo w powietrzu przy ścianie z „do przodu” (`mantle_reach`). Na czas animacji
+  (`mantle_hook_reach`), albo w powietrzu przy ścianie z „do przodu” (`mantle_reach`). Sonda sprawdza punkt
+  0,95 m za licem ściany (za attyką), potem 0,6 m (wąskie belki). Na czas animacji
   gracz jest przesuwany wprost (bez fizyki), linki są puszczane.
 - Bieg po ścianie (`Player._update_wall_run`): zaczepiona linka z kotwicą wyżej, ściana przed graczem, „do przodu”.
   Prędkość ustawiana wprost, bez grawitacji; linka skracana `GrappleHook.snap_rope()` zamiast `apply_forces()`.

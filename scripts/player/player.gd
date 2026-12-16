@@ -378,29 +378,20 @@ func _start_mantle_if_ledge(dir: Vector3, reach: float) -> bool:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var feet: Vector3 = global_position
 	# Najpierw szukamy ściany przed sobą, żeby sondować tuż za jej licem (gracz może wisieć dalej od niej).
-	var probe: Vector3 = feet + dir * (_capsule.radius + 0.9)
 	var wall_query := PhysicsRayQueryParameters3D.create(feet + Vector3.UP * 0.9,
 			feet + Vector3.UP * 0.9 + dir * 2.5, 1, [get_rid()])
 	var wall_hit: Dictionary = space.intersect_ray(wall_query)
-	if not wall_hit.is_empty():
-		var wall_point: Vector3 = wall_hit["position"] as Vector3
-		probe = Vector3(wall_point.x, feet.y, wall_point.z) + dir * 0.6
-	var query := PhysicsRayQueryParameters3D.create(probe + Vector3.UP * (reach + 0.1),
-			probe + Vector3.UP * 0.25, 1, [get_rid()])
-	var hit: Dictionary = space.intersect_ray(query)
-	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
-		return false
-	var top: Vector3 = hit["position"] as Vector3
-	var target := Vector3(probe.x, top.y + 0.05, probe.z)
-	# Czy na krawędzi zmieści się stojący gracz?
-	var shape := PhysicsShapeQueryParameters3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = _capsule.radius
-	capsule.height = stand_height
-	shape.shape = capsule
-	shape.transform = Transform3D(Basis.IDENTITY, target + Vector3.UP * (stand_height * 0.5 + 0.05))
-	shape.collision_mask = 1
-	if not space.intersect_shape(shape, 1).is_empty():
+	var target: Vector3 = Vector3.INF
+	# Za licem ściany sondujemy głębiej (za attyką), potem płycej (wąska belka, kładka).
+	for depth: float in [0.95, 0.6]:
+		var probe: Vector3 = feet + dir * (_capsule.radius + depth)
+		if not wall_hit.is_empty():
+			var wall_point: Vector3 = wall_hit["position"] as Vector3
+			probe = Vector3(wall_point.x, feet.y, wall_point.z) + dir * depth
+		target = _ledge_target(space, probe, reach)
+		if target != Vector3.INF:
+			break
+	if target == Vector3.INF:
 		return false
 	for hook: GrappleHook in get_hooks():
 		hook.release()
@@ -412,6 +403,27 @@ func _start_mantle_if_ledge(dir: Vector3, reach: float) -> bool:
 	velocity = Vector3.ZERO
 	add_trauma(0.12)
 	return true
+
+
+## Punkt stania na krawędzi nad `probe` albo Vector3.INF (brak półki lub gracz się nie zmieści).
+func _ledge_target(space: PhysicsDirectSpaceState3D, probe: Vector3, reach: float) -> Vector3:
+	var query := PhysicsRayQueryParameters3D.create(probe + Vector3.UP * (reach + 0.1),
+			probe + Vector3.UP * 0.25, 1, [get_rid()])
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
+		return Vector3.INF
+	var top: Vector3 = hit["position"] as Vector3
+	var target := Vector3(probe.x, top.y + 0.05, probe.z)
+	var shape := PhysicsShapeQueryParameters3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = _capsule.radius
+	capsule.height = stand_height
+	shape.shape = capsule
+	shape.transform = Transform3D(Basis.IDENTITY, target + Vector3.UP * (stand_height * 0.5 + 0.05))
+	shape.collision_mask = 1
+	if not space.intersect_shape(shape, 1).is_empty():
+		return Vector3.INF
+	return target
 
 
 func _update_mantle(delta: float) -> void:

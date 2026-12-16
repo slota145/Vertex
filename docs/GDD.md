@@ -226,10 +226,16 @@ w powietrze, a strzał w locie go kończy.
      15–30 naboi (magnes jak złom, trafia od razu do zapasu, nie przepada po śmierci).
    - 📝 Do zrobienia: wydawanie kredytów na ruch oporu, więcej rodzajów zleceń (eskorta, obrona kryjówki),
      poziomy trudności, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
-   - 📝 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
-     jak w zwykłego FPS-a (jeśli gracz chce): połączone dachy, kładki między dachami, tunele/przejścia
-     przez budynki i kilka pomieszczeń w środku (nie wszystkie budynki), dużo więcej zasłon
-     (murki, skrzynie, klimatyzatory, kominy). Wrogowie muszą umieć z tego korzystać.
+   - 🚧 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
+     jak w zwykłego FPS-a (jeśli gracz chce):
+     - ✅ Pierścień dachów „średniego poziomu” wokół bazy (wysokości 24–42 m, jak w koncepcie A3), połączonych
+       **kładkami kratownicowymi na poziomie dachów** (pochylnie przy różnicy do 12 m; baza ma kładki do sąsiadów).
+     - ✅ **Attyki** (murki 1 m) na krawędziach dachów z przerwami na kładki: zasłona i krawędź do wejścia.
+     - ✅ **Zasłony na dachach** w narożnikach: zbiorniki na wodę na nóżkach, klimatyzatory, wyjścia z klatek
+       schodowych, rury, skrzynie, anteny. Wystające dwuteowniki nad ulicę, zwisające kable, 2 dźwigi
+       z wiszącą platformą (punkty zaczepienia).
+     - 📝 Tunele/przejścia przez budynki i kilka pomieszczeń w środku (nie wszystkie budynki).
+     - 📝 Wrogowie muszą umieć z tego korzystać (chodzenie po kładkach, chowanie się za zasłonami).
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

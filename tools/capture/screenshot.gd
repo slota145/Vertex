@@ -20,6 +20,38 @@ func _run() -> void:
 	await _frames(20)
 	await _shot(out_dir + "/shot_spawn.png")
 
+	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
+	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	var base_pos: Vector3 = player.global_position
+	player.global_position = base_pos + Vector3(-34, 26, 30)
+	player.velocity = Vector3.ZERO
+	_aim_at(player, base_pos + Vector3(10, 0, -10))
+	await _frames(1)
+	await _shot(out_dir + "/shot_city_overview.png")
+	var walkways: Array[Dictionary] = level.get("walkways") as Array[Dictionary]
+	var featured: Dictionary = walkways[0]
+	for walkway: Dictionary in walkways:
+		if absf((walkway["start"] as Vector3).y - (walkway["end"] as Vector3).y) > 4.0 \
+				and (walkway["start"] as Vector3).distance_to(base_pos) < 60.0:
+			featured = walkway
+			break
+	var w_start: Vector3 = featured["start"] as Vector3
+	var w_end: Vector3 = featured["end"] as Vector3
+	var w_dir := Vector3(w_end.x - w_start.x, 0.0, w_end.z - w_start.z).normalized()
+	player.respawn()
+	await _physics_frames(2)
+	player.global_position = w_start - w_dir * 5.0 + Vector3(0, 0.1, 1.2)
+	player.velocity = Vector3.ZERO
+	await _physics_frames(3)
+	_aim_at(player, w_end + w_dir * 6.0 + Vector3.UP * 2.0)
+	await _physics_frames(2)
+	await _shot(out_dir + "/shot_walkway.png")
+	player.respawn()
+	await _physics_frames(3)
+	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
+		enemy.process_mode = Node.PROCESS_MODE_INHERIT
+
 	# Walka: wyceluj w najbliższego strażnika, przyceluj i strzelaj.
 	var guard: GuardEnemy = _nearest_guard(player)
 	if guard != null:

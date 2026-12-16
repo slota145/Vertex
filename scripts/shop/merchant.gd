@@ -8,7 +8,7 @@ const COLOR_SCREEN := Color(1.0, 0.55, 0.15)
 const COLOR_AWNING := Color(0.85, 0.32, 0.12)
 
 ## Z jakiej odległości `interact` otwiera sklep (a nie warsztat).
-@export var interact_range: float = 3.5
+@export var interact_range: float = 2.6
 
 var _head: Node3D
 var _face_mat: StandardMaterial3D

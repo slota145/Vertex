@@ -1,11 +1,12 @@
 extends Node3D
-## Szare miasto do testowania ruchu: siatka bloków o losowej wysokości, kładki między
-## budynkami, belki nad ulicami i proste dachy. Wszystko generowane z ziarna,
-## więc każdy start wygląda tak samo. Materiały mają siatkę 4 m (triplanar),
-## żeby było widać prędkość i skalę. Na najbliższych niższych dachach stoją strażnicy.
-## Między budynkami patrolują drony. Dach startowy to baza oporu (punkt dostarczania łupu i warsztat).
+## Szare miasto do testowania ruchu: siatka bloków o losowej wysokości. Wokół bazy pierścień dachów
+## „średniego poziomu” (koncept A3) o zbliżonych wysokościach, połączonych kładkami kratownicowymi
+## na poziomie dachów (pochylnie przy różnicy wysokości). Dachy mają attyki, rekwizyty-zasłony
+## (`RooftopKit`), wystające belki i kable; dalej wyższe budynki, wieże, dźwigi, kładki i belki nad ulicami.
+## Wszystko generowane z ziarna, więc każdy start wygląda tak samo. Geometria scalana przez `CityMeshBuilder`.
+## Materiały mają siatkę 4 m (triplanar), żeby było widać prędkość i skalę. Na najbliższych niższych
+## dachach stoją strażnicy, między budynkami patrolują drony. Dach startowy to baza oporu.
 
-const WORLD_LAYER: int = 1
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 
@@ -20,6 +21,20 @@ const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 @export var start_height: float = 30.0
 @export var bridge_chance: float = 0.35
 @export var beam_chance: float = 0.5
+@export_group("Mid level")
+## Pierścienie wokół bazy (w komórkach) z dachami na zbliżonych wysokościach.
+@export var mid_rings: int = 2
+## Możliwe przesunięcia wysokości dachów pierścieni względem `start_height` (m).
+@export var mid_tiers: PackedFloat32Array = PackedFloat32Array([-6.0, 0.0, 0.0, 6.0, 12.0])
+## Największa różnica wysokości dachów połączonych kładką (dalej = pochylnia za stroma).
+@export var walkway_max_rise: float = 12.0
+@export var walkway_max_roof: float = 80.0
+@export var walkway_chance_mid: float = 0.8
+@export var walkway_chance_outer: float = 0.3
+@export var prop_chance: float = 0.45
+@export var cantilever_chance: float = 0.3
+@export var crane_count: int = 2
+@export_group("Enemies")
 @export var guard_count: int = 8
 ## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
 @export var guard_max_roof: float = 70.0
@@ -39,6 +54,12 @@ var _cyan: StandardMaterial3D
 var _orange: StandardMaterial3D
 ## Dane budynków: indeks = i * grid_size + j, wartość = AABB.
 var _buildings: Array[AABB] = []
+## Kładki na poziomie dachów: {"from": indeks, "to": indeks, "start": Vector3, "end": Vector3}.
+var walkways: Array[Dictionary] = []
+var _builder := CityMeshBuilder.new()
+var _kit: RooftopKit
+## Przerwy w attykach: indeks budynku -> Array[Vector3] (krawędź, środek, szerokość).
+var _gaps: Dictionary = {}
 
 @onready var player: Player = %Player
 
@@ -47,9 +68,16 @@ func _ready() -> void:
 	_rng.seed = random_seed
 	_create_materials()
 	_create_environment()
+	# Osobne ziarno dla rekwizytów, żeby nie przesuwały układu budynków.
+	var kit_rng := RandomNumberGenerator.new()
+	kit_rng.seed = random_seed + 202
+	_kit = RooftopKit.new(_builder, kit_rng, _materials[0], _materials[1], _orange)
 	_build_ground()
 	_build_blocks()
+	_build_walkways()
 	_build_connections()
+	_build_roofs()
+	_builder.build(self)
 	_place_player()
 	_spawn_guards()
 	_spawn_drones()
@@ -139,8 +167,12 @@ func _build_blocks() -> void:
 		for j: int in grid_size:
 			var center: Vector3 = _cell_center(i, j)
 			var height: float
+			var ring: int = maxi(absi(i - mid), absi(j - mid))
 			if i == mid and j == mid:
 				height = start_height
+			elif ring <= mid_rings:
+				# Średni poziom wokół bazy: dachy blisko siebie wysokością, do chodzenia po kładkach.
+				height = start_height + mid_tiers[_rng.randi() % mid_tiers.size()]
 			elif _rng.randf() < tower_chance:
 				height = tower_height * _rng.randf_range(0.8, 1.1)
 			else:
@@ -154,22 +186,109 @@ func _build_blocks() -> void:
 				_decorate_building(center, box_size, mat)
 
 
+## Kładki na poziomie dachów między sąsiadami o zbliżonej wysokości.
+func _build_walkways() -> void:
+	var mid: int = grid_size / 2
+	for i: int in grid_size:
+		for j: int in grid_size:
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var bi: int = i + step.x
+				var bj: int = j + step.y
+				if bi >= grid_size or bj >= grid_size:
+					continue
+				var ring: int = maxi(maxi(absi(i - mid), absi(j - mid)), maxi(absi(bi - mid), absi(bj - mid)))
+				var touches_base: bool = (i == mid and j == mid) or (bi == mid and bj == mid)
+				var chance: float = walkway_chance_mid if ring <= mid_rings else walkway_chance_outer
+				if touches_base:
+					chance = 1.0
+				if _kit.rng.randf() < chance:
+					_try_walkway(i * grid_size + j, bi * grid_size + bj, step.x == 1)
+
+
+func _try_walkway(a_index: int, b_index: int, along_x: bool) -> void:
+	var a: AABB = _buildings[a_index]
+	var b: AABB = _buildings[b_index]
+	if absf(a.end.y - b.end.y) > walkway_max_rise or maxf(a.end.y, b.end.y) > walkway_max_roof:
+		return
+	# Kładka w środkowej części wspólnego odcinka ścian (narożniki zostają dla rekwizytów).
+	var lo: float = maxf(a.position.z, b.position.z) if along_x else maxf(a.position.x, b.position.x)
+	var hi: float = minf(a.end.z, b.end.z) if along_x else minf(a.end.x, b.end.x)
+	if hi - lo < RooftopKit.WALKWAY_WIDTH * 3.0:
+		return
+	var c: float = (lo + hi) * 0.5 + _kit.rng.randf_range(-0.2, 0.2) * (hi - lo)
+	var start: Vector3
+	var end: Vector3
+	if along_x:
+		start = Vector3(a.end.x, a.end.y, c)
+		end = Vector3(b.position.x, b.end.y, c)
+	else:
+		start = Vector3(c, a.end.y, a.end.z)
+		end = Vector3(c, b.end.y, b.position.z)
+	_kit.walkway(start, end)
+	# Pod kładką zwisa kabel (wygląd z konceptu A3).
+	if _kit.rng.randf() < 0.6:
+		var drop := Vector3.DOWN * _kit.rng.randf_range(2.0, 5.0)
+		var shift: Vector3 = (Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)) * _kit.rng.randf_range(-6.0, 6.0)
+		_kit.sagging_cable(start + drop + shift, end + drop + shift, _kit.rng.randf_range(1.5, 4.0))
+	var gap_width: float = RooftopKit.WALKWAY_WIDTH + 0.6
+	_add_gap(a_index, RooftopKit.Edge.MAX_X if along_x else RooftopKit.Edge.MAX_Z, c, gap_width)
+	_add_gap(b_index, RooftopKit.Edge.MIN_X if along_x else RooftopKit.Edge.MIN_Z, c, gap_width)
+	walkways.append({"from": a_index, "to": b_index, "start": start, "end": end})
+
+
+func _add_gap(index: int, edge: int, center: float, width: float) -> void:
+	if not _gaps.has(index):
+		_gaps[index] = []
+	(_gaps[index] as Array).append(Vector3(edge, center, width))
+
+
+## Attyki, rekwizyty, wystające belki i dźwigi.
+func _build_roofs() -> void:
+	var mid: int = grid_size / 2
+	var base_index: int = mid * grid_size + mid
+	var cranes_left: int = crane_count
+	for index: int in _buildings.size():
+		var roof: AABB = _buildings[index]
+		var gaps: Array = _gaps.get(index, []) as Array
+		_kit.parapet(roof, gaps)
+		if index == base_index:
+			continue
+		var free: Array[Vector2] = _kit.roof_props(roof, prop_chance)
+		var i: int = index / grid_size
+		var j: int = index % grid_size
+		var ring: int = maxi(absi(i - mid), absi(j - mid))
+		# Dźwig na wolnym narożniku średnio wysokiego budynku w zewnętrznym pierścieniu.
+		if cranes_left > 0 and ring == mid_rings + 1 and not free.is_empty() and roof.end.y > 35.0 \
+				and roof.end.y < 80.0 and _kit.rng.randf() < 0.35:
+			var corner: Vector2 = free[0]
+			var center: Vector3 = roof.get_center()
+			var base := Vector3(center.x + corner.x * (roof.size.x * 0.5 - 2.0), roof.end.y,
+					center.z + corner.y * (roof.size.z * 0.5 - 2.0))
+			var toward: Vector3 = _cell_center(mid, mid) - base
+			_kit.crane(base, toward)
+			cranes_left -= 1
+		# Dwuteownik wystający nad ulicę z krawędzi bez kładki.
+		if _kit.rng.randf() < cantilever_chance:
+			var edge: int = _kit.rng.randi() % 4
+			var used: bool = false
+			for gap: Vector3 in gaps:
+				used = used or int(gap.x) == edge
+			if not used:
+				var center: Vector3 = roof.get_center()
+				var outward: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][edge]
+				var half: float = roof.size.x * 0.5 if edge <= RooftopKit.Edge.MAX_X else roof.size.z * 0.5
+				var lateral: Vector3 = Vector3(outward.z, 0.0, outward.x) * _kit.rng.randf_range(-3.0, 3.0)
+				var base: Vector3 = center + outward * half + lateral
+				base.y = roof.end.y - 0.4
+				_kit.cantilever(base, outward, _kit.rng.randf_range(4.0, 7.0))
+
+
 func _decorate_building(center: Vector3, box_size: Vector3, mat: StandardMaterial3D) -> void:
 	var top: float = box_size.y
 	# Wąska „korona” na wysokich budynkach.
 	if box_size.y > 70.0:
 		var crown := Vector3(box_size.x * 0.55, _rng.randf_range(8.0, 20.0), box_size.z * 0.55)
 		_add_box(center + Vector3(0, top + crown.y * 0.5, 0), crown, mat)
-	# Zbiornik na wodę lub skrzynia klimatyzacji na dachu.
-	if _rng.randf() < 0.6:
-		var prop := Vector3(3.0, 3.5, 3.0)
-		var offset := Vector3(_rng.randf_range(-0.3, 0.3) * box_size.x, 0, _rng.randf_range(-0.3, 0.3) * box_size.z)
-		_add_box(center + offset + Vector3(0, top + prop.y * 0.5, 0), prop, _materials[1])
-	# Antena: cienki, wysoki punkt zaczepienia.
-	if _rng.randf() < 0.4:
-		var antenna := Vector3(0.4, _rng.randf_range(6.0, 14.0), 0.4)
-		var corner := Vector3(box_size.x * 0.4, 0, -box_size.z * 0.4)
-		_add_box(center + corner + Vector3(0, top + antenna.y * 0.5, 0), antenna, _materials[1])
 	# Świecący pas na fasadzie (cyjan = korporacja, pomarańcz = opór).
 	if _rng.randf() < 0.35:
 		var band_y: float = _rng.randf_range(0.3, 0.9) * top
@@ -198,23 +317,13 @@ func _maybe_connect(ai: int, aj: int, bi: int, bj: int, axis: int) -> void:
 	mid_point[axis] = (start + finish) * 0.5
 
 	if max_y > 14.0 and _rng.randf() < bridge_chance:
+		# Kładka między ścianami w połowie wysokości (do czasu wnętrz budynków — punkt zaczepienia i półka).
 		var y: float = _rng.randf_range(8.0, max_y - 4.0)
-		var bridge := Vector3(4.0, 2.0, 4.0)
-		bridge[axis] = length + 1.0
-		var pos := Vector3(mid_point.x, y, mid_point.z)
-		_add_box(pos, bridge, _materials[1])
-		# Barierki: dodatkowe krawędzie do zaczepiania.
-		var rail := Vector3(0.2, 1.0, 0.2)
-		rail[axis] = length + 1.0
-		var side_axis: int = Vector3.AXIS_Z if axis == Vector3.AXIS_X else Vector3.AXIS_X
-		var rail_a: Vector3 = pos
-		var rail_b: Vector3 = pos
-		rail_a[side_axis] += 1.9
-		rail_b[side_axis] -= 1.9
-		rail_a.y += 1.5
-		rail_b.y += 1.5
-		_add_box(rail_a, rail, _materials[1])
-		_add_box(rail_b, rail, _materials[1])
+		var from := Vector3(mid_point.x, y, mid_point.z)
+		var to := Vector3(mid_point.x, y, mid_point.z)
+		from[axis] = start - 0.5
+		to[axis] = finish + 0.5
+		_kit.walkway(from, to, 4.0)
 
 	if max_y > 20.0 and _rng.randf() < beam_chance:
 		var beam_y: float = _rng.randf_range(15.0, max_y - 2.0)
@@ -318,30 +427,8 @@ func _cell_center(i: int, j: int) -> Vector3:
 
 
 func _add_box(pos: Vector3, box_size: Vector3, mat: StandardMaterial3D) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = WORLD_LAYER
-	body.collision_mask = 0
-	body.position = pos
-	var shape := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-	box_shape.size = box_size
-	shape.shape = box_shape
-	body.add_child(shape)
-	body.add_child(_make_mesh(box_size, mat))
-	add_child(body)
+	_builder.add_box(Transform3D(Basis.IDENTITY, pos), box_size, mat)
 
 
 func _add_visual_box(pos: Vector3, box_size: Vector3, mat: StandardMaterial3D) -> void:
-	var mesh: MeshInstance3D = _make_mesh(box_size, mat)
-	mesh.position = pos
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mesh)
-
-
-func _make_mesh(box_size: Vector3, mat: StandardMaterial3D) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = box_size
-	box.material = mat
-	var mesh := MeshInstance3D.new()
-	mesh.mesh = box
-	return mesh
+	_builder.add_box(Transform3D(Basis.IDENTITY, pos), box_size, mat, false, false)
