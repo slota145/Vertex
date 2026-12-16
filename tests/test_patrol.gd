@@ -57,14 +57,25 @@ func _run() -> void:
 	# Wieżyczki i psy: są w mieście, dalej od bazy niż strefa bez wrogów.
 	var turrets: int = 0
 	var hounds: int = 0
+	var mechs: int = 0
+	var mechs_on_arena: int = 0
 	var heavy_near: int = 0
 	var hounds_on_network: int = 0
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
-		if not (enemy is TurretEnemy or enemy is HoundEnemy):
+		if not (enemy is TurretEnemy or enemy is HoundEnemy or enemy is MechEnemy):
 			continue
 		if enemy is TurretEnemy:
 			turrets += 1
+		elif enemy is MechEnemy:
+			mechs += 1
+			var mech := enemy as MechEnemy
+			var arena: AABB = mech.arena
+			var p: Vector3 = mech.global_position
+			if mech.network == network and p.x > arena.position.x and p.x < arena.end.x \
+					and p.z > arena.position.z and p.z < arena.end.z and absf(p.y - arena.end.y) < 0.5 \
+					and arena.size.x >= _city.mech_min_roof and arena.size.z >= _city.mech_min_roof:
+				mechs_on_arena += 1
 		else:
 			hounds += 1
 			if (enemy as HoundEnemy).network == network and network.nearest(enemy.global_position, 2.0) >= 0:
@@ -76,6 +87,8 @@ func _run() -> void:
 	_check(turrets >= 4 and hounds >= 4 and heavy_near == 0,
 			"wieżyczki (%d) i psy (%d) z dala od bazy" % [turrets, hounds])
 	_check(hounds_on_network == hounds, "psy stoją na sieci patrolowej")
+	_check(mechs == _city.mech_count and mechs_on_arena == mechs,
+			"ciężkie mechy (%d) stoją na swoich dużych dachach z dala od bazy" % mechs)
 	for guard: GuardEnemy in guards:
 		_check(guard.network == network, "strażnik %s dostał sieć" % guard.name)
 		guard.queue_free()

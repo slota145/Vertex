@@ -14,6 +14,7 @@ const COLOR_HEALTH := Color(0.92, 0.94, 0.95)
 const COLOR_DAMAGE := Color(0.9, 0.08, 0.05)
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_BASE := Color(1.0, 0.5, 0.12)
+const COLOR_ELITE := Color(1.0, 0.78, 0.2)
 const COLOR_CACHE := LootCache.COLOR_CACHE
 const RETICLE_SIZE: float = 15.0
 const HIT_MARKER_TIME: float = 0.16
@@ -100,6 +101,7 @@ func _draw() -> void:
 	_draw_base_prompt(center)
 	_draw_contract()
 	_draw_base_markers()
+	_draw_boss_bar()
 	_text(Vector2(24, 40), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 			COLOR_TEXT)
 
@@ -131,6 +133,42 @@ func _on_carried_lost(mod_count: int, scrap: int, credits: int) -> void:
 
 func _on_recovered(mod_count: int, scrap: int, credits: int) -> void:
 	_toast("ODZYSKANO ŁUP: " + _loot_text(mod_count, scrap, credits), COLOR_CACHE)
+
+
+## Pasek zdrowia najbliższego ciężkiego mecha, który walczy z graczem.
+func _draw_boss_bar() -> void:
+	var boss: MechEnemy
+	var best: float = 90.0
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var mech := node as MechEnemy
+		if mech == null or not mech.is_alive() or not mech.is_alert:
+			continue
+		var dist: float = mech.global_position.distance_to(_player.global_position)
+		if dist < best:
+			best = dist
+			boss = mech
+	if boss == null:
+		return
+	var top: float = 250.0 if Platform.is_mobile else 140.0
+	var rect := Rect2(Vector2(size.x * 0.5 - 300, top), Vector2(600, 14))
+	draw_rect(rect, COLOR_BAR_BG)
+	var fill: Rect2 = rect
+	fill.size.x *= boss.get_health_ratio()
+	draw_rect(fill, COLOR_ELITE if boss.is_elite else COLOR_KILL)
+	draw_rect(rect, COLOR_IDLE, false, 1.0)
+	var label: String = "CIĘŻKI MECH"
+	var lost := PackedStringArray()
+	if boss.blind:
+		lost.append("ślepy")
+	if not boss.has_rockets:
+		lost.append("bez rakiet")
+	if not boss.is_armed:
+		lost.append("bez karabinu")
+	if boss.crippled:
+		lost.append("unieruchomiony")
+	if not lost.is_empty():
+		label += " · " + ", ".join(lost)
+	_text(Vector2(rect.position.x, top - 8), label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, COLOR_TEXT)
 
 
 ## Znacznik bazy (poza bazą; jaśniejszy, gdy niesiesz łup) i skrzynki z łupem po śmierci.

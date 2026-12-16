@@ -5,6 +5,8 @@ extends Resource
 @export var mod_chance: float = 0.6
 ## Szansa na drugi moduł (po pierwszym).
 @export var extra_mod_chance: float = 0.15
+## Najniższa rzadkość modułów z tej tabeli (id z katalogu; puste = losowa wg wag).
+@export var min_rarity: StringName = &""
 @export var scrap_min: int = 3
 @export var scrap_max: int = 7
 ## Szansa na paczkę amunicji (trafia prosto do zapasu, nie przepada po śmierci).

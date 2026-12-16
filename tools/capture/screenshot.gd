@@ -23,6 +23,7 @@ func _run() -> void:
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
+	await _mech_shots(level as GrayboxCity, player, out_dir)
 
 	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
@@ -383,7 +384,7 @@ func _guard_cover_shots(city: GrayboxCity, player: Player, out_dir: String) -> v
 		if not crouched and guard.state == GuardEnemy.State.HIDE and guard.is_crouching():
 			crouched = true
 			await _shot(out_dir + "/shot_guard_hide.png")
-		if not peeked and guard.state == GuardEnemy.State.PEEK and not guard.is_crouching() and guard.get("_telegraph_left") as float > 0.0:
+		if not peeked and guard.state == GuardEnemy.State.PEEK and not guard.is_crouching() and (guard.get("_telegraph_left") as float) > 0.0:
 			peeked = true
 			await _shot(out_dir + "/shot_guard_peek.png")
 		if crouched and peeked:
@@ -420,7 +421,7 @@ func _turret_hound_shots(city: GrayboxCity, player: Player, out_dir: String) -> 
 				player.velocity = Vector3.ZERO
 				_aim_at(player, turret.get_aim_point())
 				await get_tree().physics_frame
-				if turret.get("_telegraph_left") as float > turret.telegraph_time * 0.4:
+				if (turret.get("_telegraph_left") as float) > turret.telegraph_time * 0.4:
 					await _shot(out_dir + "/shot_turret.png")
 					break
 	if hound != null:
@@ -439,6 +440,56 @@ func _turret_hound_shots(city: GrayboxCity, player: Player, out_dir: String) -> 
 				if hound.state == HoundEnemy.State.LEAP and hound.get("_state_time") as float > 0.12:
 					await _shot(out_dir + "/shot_hound.png")
 					break
+	player.health.max_health = 100.0
+	player.respawn()
+	await _physics_frames(2)
+
+
+## Ciężki mech: ładowanie rakiet (kręgi na ziemi) i salwa w locie; pasek zdrowia na HUD.
+func _mech_shots(city: GrayboxCity, player: Player, out_dir: String) -> void:
+	var mech: MechEnemy = null
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		if node is MechEnemy:
+			mech = node as MechEnemy
+			break
+	if mech == null:
+		return
+	var network: PatrolNetwork = city.patrol_network
+	mech.set_physics_process(false)
+	var spot: Vector3 = Vector3.INF
+	for id: int in network.points_near(mech.global_position, 18.0):
+		var p: Vector3 = network.get_point(id)
+		var to: Vector3 = p - mech.global_position
+		var d: float = Vector2(to.x, to.z).length()
+		if absf(to.y) < 0.4 and d > 11.0 and d < 15.0:
+			spot = p
+			break
+	if not spot.is_finite():
+		mech.set_physics_process(true)
+		return
+	# Mech przodem do gracza (zrzut z frontu).
+	mech.rotation.y = atan2(-(spot.x - mech.global_position.x), -(spot.z - mech.global_position.z))
+	player.health.max_health = 100000.0
+	player.health.reset()
+	player.global_position = spot + Vector3.UP * 0.1
+	mech.set_physics_process(true)
+	mech.alert()
+	mech.set("_rocket_timer", 1.5)
+	var charged: bool = false
+	for t: int in 60 * 15:
+		player.global_position = spot + Vector3.UP * 0.1
+		player.velocity = Vector3.ZERO
+		_aim_at(player, mech.get_aim_point().lerp(spot, 0.3) + Vector3.UP * 0.4)
+		await get_tree().physics_frame
+		if not charged and mech.is_charging_rockets() \
+				and (mech.get("_rocket_charge") as float) < mech.rocket_charge_time * 0.45:
+			charged = true
+			await _shot(out_dir + "/shot_mech_rockets.png")
+			await _physics_frames(1)
+		elif charged and not mech.is_charging_rockets():
+			await _physics_frames(20)
+			await _shot(out_dir + "/shot_mech.png")
+			break
 	player.health.max_health = 100.0
 	player.respawn()
 	await _physics_frames(2)
@@ -512,7 +563,7 @@ func _interior_guard_shot(city: GrayboxCity, player: Player, out_dir: String) ->
 			player.velocity = Vector3.ZERO
 			_aim_at(player, guard.global_position + Vector3.UP * 1.0)
 			await get_tree().physics_frame
-			if guard.state == GuardEnemy.State.PEEK and guard.get("_telegraph_left") as float > 0.0:
+			if guard.state == GuardEnemy.State.PEEK and (guard.get("_telegraph_left") as float) > 0.0:
 				await _shot(out_dir + "/shot_interior_guard.png")
 				taken = true
 				break

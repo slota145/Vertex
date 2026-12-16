@@ -17,6 +17,7 @@ const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 const TURRET_SCENE: PackedScene = preload("res://scenes/enemies/turret.tscn")
 const HOUND_SCENE: PackedScene = preload("res://scenes/enemies/hound.tscn")
+const MECH_SCENE: PackedScene = preload("res://scenes/enemies/mech.tscn")
 const NOTCH_STAIR_WIDTH: float = 2.4
 
 @export var random_seed: int = 1337
@@ -88,6 +89,11 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var hound_packs: int = 3
 @export var hound_pack_size: int = 2
 @export var hound_pack_spacing: float = 45.0
+## Ciężkie mechy pilnują największych dachów (każdy swojego), daleko od bazy i od siebie.
+@export var mech_count: int = 2
+@export var mech_spacing: float = 70.0
+## Najmniejszy dach mecha (oba wymiary, m).
+@export var mech_min_roof: float = 18.0
 ## Promień (poziomy, od środka bazy) strefy bez wrogów: nie ma tu strażników ani punktów ich patrolu.
 @export var enemy_safe_radius: float = 55.0
 @export var drone_count: int = 5
@@ -1569,7 +1575,7 @@ func _spawn_hounds(network: PatrolNetwork) -> void:
 	var base: Vector3 = _base_center()
 	var others: Array[Vector3] = []
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
-		if node is GuardEnemy or node is TurretEnemy:
+		if node is GuardEnemy or node is TurretEnemy or node is MechEnemy:
 			others.append((node as Node3D).global_position)
 	var ids: Array[int] = []
 	for id: int in network.point_count():
@@ -1606,6 +1612,64 @@ func _spawn_hounds(network: PatrolNetwork) -> void:
 			hound.rotation.y = rng.randf() * TAU
 			add_child(hound)
 			hound.set_network(network)
+
+
+## Mechy: największe dachy poza strefą (z zapasem jak wieżyczki), z dużą liczbą punktów sieci.
+## Ziarno `random_seed + 1010` miesza kolejność wśród podobnie dużych dachów.
+func _spawn_mechs(network: PatrolNetwork) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1010
+	var base: Vector3 = _base_center()
+	var turrets: Array[Vector3] = []
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		if node is TurretEnemy:
+			turrets.append((node as Node3D).global_position)
+	var roofs: Array[AABB] = []
+	var scores: Dictionary = {}
+	for area: RoofArea in _enemy_areas(walkway_max_roof):
+		var roof: AABB = area.walk
+		var center: Vector3 = roof.get_center()
+		var dist: float = Vector2(center.x - base.x, center.z - base.z).length()
+		if roof.size.x >= mech_min_roof and roof.size.z >= mech_min_roof \
+				and dist > enemy_safe_radius + heavy_enemy_margin + 10.0:
+			roofs.append(roof)
+			scores[roofs.size() - 1] = roof.size.x * roof.size.z * rng.randf_range(0.8, 1.2)
+	var order: Array = scores.keys()
+	order.sort_custom(func(a: Variant, b: Variant) -> bool: return (scores[a] as float) > (scores[b] as float))
+	var sorted: Array[AABB] = []
+	for index: Variant in order:
+		sorted.append(roofs[index as int])
+	roofs = sorted
+	var placed: Array[Vector3] = []
+	for roof: AABB in roofs:
+		if placed.size() >= mech_count:
+			break
+		var center := Vector3(roof.get_center().x, roof.end.y, roof.get_center().z)
+		var spot: int = network.nearest(center, 6.0, 1.0)
+		if spot < 0:
+			continue
+		var p: Vector3 = network.get_point(spot)
+		var crowded: bool = false
+		for other: Vector3 in placed:
+			crowded = crowded or other.distance_to(p) < mech_spacing
+		for turret: Vector3 in turrets:
+			crowded = crowded or turret.distance_to(p) < 10.0
+		if crowded:
+			continue
+		var points: int = 0
+		for id: int in network.points_near(center, maxf(roof.size.x, roof.size.z)):
+			var point: Vector3 = network.get_point(id)
+			if absf(point.y - roof.end.y) < 0.6 and _inside_xz(point, roof):
+				points += 1
+		if points < 30:
+			continue
+		placed.append(p)
+		var mech := MECH_SCENE.instantiate() as MechEnemy
+		mech.position = p + Vector3.UP * 0.05
+		# Przodem do bazy: gracz zwykle nadlatuje od tej strony.
+		mech.rotation.y = atan2(-(base.x - p.x), -(base.z - p.z))
+		add_child(mech)
+		mech.set_network(network, roof)
 
 
 func _base_center() -> Vector3:
@@ -1684,6 +1748,7 @@ func _setup_patrols() -> void:
 		if guard != null and guard.network == null:
 			guard.set_network(network)
 	_spawn_interior_guards(network)
+	_spawn_mechs(network)
 	_spawn_hounds(network)
 	print("Sieć patrolowa: %d punktów, %d łączy, %d ms" % [network.point_count(), links,
 			Time.get_ticks_msec() - started])

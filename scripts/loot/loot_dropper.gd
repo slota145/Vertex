@@ -24,9 +24,9 @@ func drop_at(position: Vector3, source: LootTable = null) -> void:
 	var catalog: LootCatalog = Inventory.get_catalog()
 	var used: LootTable = source if source != null else table
 	if _rng.randf() < used.mod_chance:
-		_spawn(position, ModGenerator.roll(_rng, catalog), 0)
+		_spawn(position, _roll_mod(catalog, used), 0)
 		if _rng.randf() < used.extra_mod_chance:
-			_spawn(position, ModGenerator.roll(_rng, catalog), 0)
+			_spawn(position, _roll_mod(catalog, used), 0)
 	var scrap: int = _rng.randi_range(used.scrap_min, used.scrap_max)
 	# Złom w kilku kawałkach, żeby ładnie się rozsypał.
 	var pieces: int = clampi(scrap / 2, 1, 4)
@@ -36,6 +36,13 @@ func drop_at(position: Vector3, source: LootTable = null) -> void:
 	# Amunicja losowana na końcu, żeby nie zmieniać wcześniejszych losowań.
 	if _rng.randf() < used.ammo_chance:
 		_spawn(position, null, 0, _rng.randi_range(used.ammo_min, used.ammo_max))
+
+
+func _roll_mod(catalog: LootCatalog, used: LootTable) -> ModItem:
+	if used.min_rarity == &"":
+		return ModGenerator.roll(_rng, catalog)
+	var rarity: RarityData = ModGenerator.roll_rarity_at_least(_rng, catalog, used.min_rarity)
+	return ModGenerator.roll(_rng, catalog, &"", &"", rarity)
 
 
 func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:

@@ -177,7 +177,7 @@ w powietrze, a strzał w locie go kończy.
 - ✅ **Składane z modularnego zestawu części** (korpusy, nogi, ramiona, głowy/sensory, broń, pancerz).
 - 💡 Części mają strefy trafień: można odstrzelić broń, nogi albo sensor. Odstrzelone części
   są łupem, więc sposób walki decyduje o tym, co zdobędziesz.
-- 💡 Archetypy na start: dron latający, pies/czworonóg, humanoid-strażnik, ciężki mech, wieżyczka.
+- ✅ Archetypy na start: dron latający, pies/czworonóg, humanoid-strażnik, ciężki mech, wieżyczka.
 - ✅ **Wzrok:** spokojny wróg wykrywa gracza z 40 m (dron 45 m), zaalarmowany śledzi do 65 m (dron 70 m)
   i odpuszcza po 10 s bez kontaktu wzrokowego.
 - ✅ **Baza oporu to bezpieczna strefa:** maszyny nie widzą gracza w bazie ani martwego, przerywają walkę.
@@ -255,8 +255,15 @@ w powietrze, a strzał w locie go kończy.
      lufa rozbraja.
    - ✅ **Czworonóg (pies):** stada po 2, biegają po dachach, kładkach i schodach, z bliska przysiadają i skaczą
      z ugryzieniem. Odstrzelone nogi spowalniają (bez dwóch nie skacze), głowa to krytyk.
+   - ✅ **Ciężki mech:** dwunożny kolos (~3,2 m) pilnujący jednego dużego dachu, 2 na mapę, daleko od bazy.
+     Korpus obraca się powoli (da się go obejść). Ciężki karabin w ramieniu (długie serie w stożku przed sobą),
+     wyrzutnia rakiet na barku: czerwone kręgi na ziemi pokazują, gdzie spadną 3 rakiety (wybuch obszarowy),
+     tupnięcie z odrzutem, gdy gracz podejdzie. Przednie płyty pancerza (30% obrażeń) zasłaniają rdzeń
+     (krytyk, zabija); radiator z tyłu to krytyk ×2 dla flankujących; zniszczony sensor = mech prawie ślepy;
+     wyrzutnia trafiona podczas ładowania wybucha i rani mecha; bez nogi mech klęka i stoi.
+     Łup: moduł co najmniej rzadki (60% szans na drugi), 25–45 złomu, amunicja. Pasek zdrowia na HUD.
    - 📝 Do zrobienia: wydawanie kredytów na ruch oporu, więcej rodzajów zleceń (eskorta, obrona kryjówki),
-     poziomy trudności, kolejne archetypy (ciężki mech).
+     poziomy trudności.
    - 🚧 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
      jak w zwykłego FPS-a (jeśli gracz chce):
      - ✅ Pierścienie dachów „średniego poziomu” wokół bazy (koncept A3), wysokości od 18 do 75 m, kilka
