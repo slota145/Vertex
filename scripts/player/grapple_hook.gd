@@ -17,9 +17,9 @@ const WORLD_MASK: int = 1
 @export var hook_speed: float = 220.0
 @export var retract_speed: float = 260.0
 ## Prędkość zwijania linki (m/s), czyli jak mocno linka przyciąga gracza.
-@export var reel_speed: float = 5.0
+@export var reel_speed: float = 9.0
 ## Dodatkowe przyspieszenie w stronę haka (m/s²).
-@export var pull_accel: float = 16.0
+@export var pull_accel: float = 34.0
 @export var min_rope_length: float = 1.5
 ## Pozycja wyrzutni względem stóp gracza (x jest mnożone przez `side`).
 @export var hip_offset: Vector3 = Vector3(0.28, 0.95, -0.05)

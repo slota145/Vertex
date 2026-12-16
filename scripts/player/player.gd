@@ -37,6 +37,10 @@ signal weapon_switched(weapon: Weapon)
 @export var boost_cost: float = 25.0
 ## Mnożnik zwijania linek podczas doładowania.
 @export var boost_reel_mult: float = 2.5
+## Gaz przy zaczepionej lince: lot po prostej do kotwicy z tą prędkością (m/s).
+@export var zip_speed: float = 40.0
+## Jak szybko prędkość dochodzi do toru lotu po prostej (m/s²).
+@export var zip_accel: float = 140.0
 @export var gas_regen_ground: float = 40.0
 @export var gas_regen_air: float = 5.0
 
@@ -198,15 +202,19 @@ func _physics_process(delta: float) -> void:
 	else:
 		_move_air(wish, attached, delta)
 
-	if not on_floor and _lunge_time <= 0.0 and not _wall_running:
+	var zipping: bool = attached and not _wall_running and _lunge_time <= 0.0 and _wants_boost(on_floor)
+	if not on_floor and _lunge_time <= 0.0 and not _wall_running and not zipping:
 		velocity.y -= gravity * delta
 	if on_floor and Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
 
-	_update_boost(on_floor, delta)
+	_update_boost(on_floor, delta, zipping)
+	zipping = zipping and is_boosting
+	if zipping:
+		_update_zip(delta)
 	var reel_mult: float = boost_reel_mult if is_boosting else 1.0
 	for hook: GrappleHook in get_hooks():
-		if _wall_running:
+		if _wall_running or zipping:
 			hook.snap_rope()
 		else:
 			velocity = hook.apply_forces(velocity, delta, reel_mult)
@@ -526,6 +534,26 @@ func _move_air(wish: Vector3, attached: bool, delta: float) -> void:
 		velocity += wish * minf(air_accel * delta, add)
 
 
+## Gaz z zaczepioną linką: lot po prostej do kotwicy (przy dwóch linkach do punktu między nimi),
+## bez grawitacji i wahadła. Hamuje tuż przed celem, żeby wejście na krawędź mogło przejąć.
+func _update_zip(delta: float) -> void:
+	var sum := Vector3.ZERO
+	var count: int = 0
+	for hook: GrappleHook in get_hooks():
+		if hook.is_attached():
+			sum += hook.anchor
+			count += 1
+	if count == 0:
+		return
+	var hip: Vector3 = global_position + Vector3(0, 0.95, 0)
+	var to_target: Vector3 = sum / count - hip
+	var dist: float = to_target.length()
+	if dist < 0.05:
+		return
+	var speed: float = minf(zip_speed, dist * 4.0)
+	velocity = velocity.move_toward(to_target / dist * speed, zip_accel * delta)
+
+
 ## Średni kierunek od bioder do zaczepionych kotwic.
 func _get_rope_direction() -> Vector3:
 	var sum := Vector3.ZERO
@@ -587,15 +615,22 @@ func _update_wall_run(input_dir: Vector2, delta: float) -> bool:
 	return true
 
 
-func _update_boost(on_floor: bool, delta: float) -> void:
+## Czy gracz trzyma gaz w powietrzu (skok wciśnięty w locie) i ma czym lecieć.
+func _wants_boost(on_floor: bool) -> bool:
+	var armed: bool = _boost_armed or (Input.is_action_just_pressed("jump") and not on_floor)
+	return armed and Input.is_action_pressed("jump") and gas > 0.0
+
+
+func _update_boost(on_floor: bool, delta: float, zipping: bool = false) -> void:
 	if Input.is_action_just_pressed("jump") and not on_floor:
 		_boost_armed = true
 	if not Input.is_action_pressed("jump"):
 		_boost_armed = false
 	is_boosting = _boost_armed and gas > 0.0
 	if is_boosting:
-		var forward: Vector3 = -camera.global_basis.z
-		velocity += forward * boost_accel * delta
+		if not zipping:
+			var forward: Vector3 = -camera.global_basis.z
+			velocity += forward * boost_accel * delta
 		gas = maxf(0.0, gas - boost_cost * delta)
 	elif on_floor:
 		gas = minf(gas_max, gas + gas_regen_ground * delta)

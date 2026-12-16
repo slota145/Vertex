@@ -20,7 +20,12 @@ const COLOR_FIRE := Color(1.0, 0.6, 0.2)
 @export var loot_table: LootTable
 
 @export_group("AI")
-@export var sight_range: float = 65.0
+## Zasięg wykrycia spokojnego wroga.
+@export var sight_range: float = 40.0
+## Zaalarmowany wróg śledzi gracza dalej.
+@export var track_range: float = 65.0
+## Po tylu sekundach bez widzenia gracza wróg się uspokaja.
+@export var forget_time: float = 10.0
 ## Czas reakcji po pierwszym zauważeniu gracza.
 @export var reaction_time: float = 1.2
 
@@ -55,6 +60,7 @@ var _burst_left: int = 0
 var _shot_timer: float = 0.0
 var _sees_player: bool = false
 var _sight_timer: float = 0.0
+var _unseen_time: float = 0.0
 var _part_health_mult: float = 1.0
 var _eye_color: Color = COLOR_CYAN
 
@@ -157,9 +163,29 @@ func _find_player() -> bool:
 
 
 func _alert() -> void:
+	_unseen_time = 0.0
 	if not is_alert:
 		is_alert = true
 		_fire_cooldown = maxf(_fire_cooldown, reaction_time)
+
+
+## Gracz w bazie oporu albo martwy: maszyny go nie widzą i nie gonią (baza = bezpieczna strefa).
+func _player_safe() -> bool:
+	return Inventory.in_base or not _player.health.is_alive()
+
+
+## Wróg traci gracza: przestaje strzelać i wraca do zwykłego zachowania.
+func _calm() -> void:
+	is_alert = false
+	_sees_player = false
+	_unseen_time = 0.0
+	_stop_firing()
+	_on_calm()
+
+
+## Haczyk dla podklas: wróg się uspokoił.
+func _on_calm() -> void:
+	pass
 
 
 func _update_sight(delta: float) -> void:
@@ -167,14 +193,23 @@ func _update_sight(delta: float) -> void:
 	if _sight_timer > 0.0:
 		return
 	_sight_timer = 0.15
+	if _player_safe():
+		if is_alert:
+			_calm()
+		_sees_player = false
+		return
 	var eye: Vector3 = _get_eye_position()
 	var target: Vector3 = _player.camera.global_position
 	_sees_player = false
-	if eye.distance_to(target) <= sight_range:
+	if eye.distance_to(target) <= (track_range if is_alert else sight_range):
 		var query := PhysicsRayQueryParameters3D.create(eye, target, 1, [get_rid()])
 		_sees_player = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 	if _sees_player:
 		_alert()
+	elif is_alert:
+		_unseen_time += 0.15
+		if _unseen_time > forget_time:
+			_calm()
 
 
 ## Ostrzeżenie okiem, potem seria. Wołane co klatkę, gdy wróg walczy.

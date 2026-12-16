@@ -68,6 +68,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 - Bieg po ścianie (`Player._update_wall_run`): zaczepiona linka z kotwicą wyżej, ściana przed graczem, „do przodu”.
   Prędkość ustawiana wprost, bez grawitacji; linka skracana `GrappleHook.snap_rope()` zamiast `apply_forces()`.
   Skok = odbicie od ściany. Sterowanie w szybkim locie: `air_steer_rate` (skręt toru), `air_brake`.
+- Gaz z zaczepioną linką = lot po prostej (`Player._update_zip`, `zip_speed`/`zip_accel`): bez grawitacji,
+  linki tylko `snap_rope()`. Gaz bez linki = zwykły ciąg w kierunku patrzenia (`_update_boost`).
 - HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
   Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
 - Bronie dziedziczą po `Weapon` (`scripts/weapons/weapon.gd`) i wiszą pod kamerą (`%Rifle`, `%Katana`).
@@ -82,7 +84,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `EnemyPart` (Area3D na warstwie `hitbox`), zdrowie, wzrok, ostrzeżenie okiem + seria, eksplozja przy śmierci
   (`EventBus.enemy_killed`), odradzanie, własna `loot_table`. Podklasy budują ciało w `_build_body()` (`_add_part`,
   `_add_mesh`) i nadpisują haczyki `_part_kills`, `_on_part_broken`, `_on_died`, `_on_respawn`, `_can_fire`,
-  `get_aim_point`. Broń woła `EnemyPart.apply_hit()` → `HitResult`; odpadające części → `Fx.debris()`.
+  `get_aim_point`, `_on_calm`. Wzrok: `sight_range` (wykrycie), `track_range` (zaalarmowany), `forget_time`;
+  `_player_safe()` (gracz w bazie albo martwy) → `_calm()`, więc baza jest bezpieczną strefą. Broń woła `EnemyPart.apply_hit()` → `HitResult`; odpadające części → `Fx.debris()`.
   - `GuardEnemy` (`scenes/enemies/guard.tscn`): głowa = krytyk (odstrzelenie zabija), prawe ramię = broń.
   - `DroneEnemy` (`scenes/enemies/drone.tscn`): `MOTION_MODE_FLOATING`, tryby PATROL → COMBAT (krąży nad graczem
     i strzela) → KAMIKAZE (po utracie działka) / CRASHING (po utracie wirnika; wybucha przy uderzeniu).

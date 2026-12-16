@@ -172,7 +172,14 @@ func _enter_combat() -> void:
 	_lost_time = 0.0
 
 
+func _on_calm() -> void:
+	if mode == Mode.COMBAT:
+		_set_mode(Mode.PATROL)
+
+
 func _update_combat(delta: float) -> void:
+	if mode != Mode.COMBAT:
+		return
 	_lost_time = 0.0 if _sees_player else _lost_time + delta
 	var far_from_home: bool = global_position.distance_to(_spawn_transform.origin) > leash_range
 	if _lost_time > lose_track_time or (far_from_home and not _sees_player):

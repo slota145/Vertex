@@ -105,12 +105,14 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   Przy krawędzi kończy się wejściem na dach. Skok w trakcie biegu odbija od ściany (start wahadła).
 - ✅ **Sterowanie w locie:** przy szybkim locie WASD skręca tor (bez utraty prędkości), „do tyłu” hamuje.
   Na lince WASD rozbuja wahadło (siła prostopadła do linki).
+- ✅ **Mocniejsze przyciąganie bez gazu** (zwijanie 9 m/s, przyciąganie 34 m/s², było 5 i 16) — po teście na PC.
+- 🧪 **Gaz + zaczepiona linka = lot po prostej do kotwicy** (40 m/s, bez grawitacji i wahadła; przy dwóch
+  linkach do punktu między kotwicami). Na próbę — do oceny, jak się czuje. Gaz bez linki działa jak dotąd.
 
 ### Do zrobienia (ruch) 📝
 - **Tryb wahadła:** linka trzyma stałą długość zamiast się zwijać (np. trzymany Ctrl). Czyste bujanie.
 - **Linie prędkości** przy szybkim locie (poczucie pędu).
 - **Kucanie ze sprawdzaniem sufitu**, żeby nie klinować się pod kładkami.
-- **Strojenie siły przyciągania bez gazu** po teście na PC.
 - 💡 **Ulepszenie: bieg po ścianie w poziomie bez linki** (ścieżka mobilności).
 - 💡 **Ulepszenie: jetpack z gazu.** Krótkotrwały ciąg pozwalający wznieść się kawałek w górę, utrzymać
   wysokość albo wyhamować w locie. Kandydat do drzewa rozwoju linek.
@@ -153,6 +155,11 @@ w powietrze, a strzał w locie go kończy.
 - 💡 Części mają strefy trafień: można odstrzelić broń, nogi albo sensor. Odstrzelone części
   są łupem, więc sposób walki decyduje o tym, co zdobędziesz.
 - 💡 Archetypy na start: dron latający, pies/czworonóg, humanoid-strażnik, ciężki mech, wieżyczka.
+- ✅ **Wzrok:** spokojny wróg wykrywa gracza z 40 m (dron 45 m), zaalarmowany śledzi do 65 m (dron 70 m)
+  i odpuszcza po 10 s bez kontaktu wzrokowego.
+- ✅ **Baza oporu to bezpieczna strefa:** maszyny nie widzą gracza w bazie ani martwego, przerywają walkę.
+  Po śmierci gracza wrogowie ze zlecenia znikają; po innym końcu zlecenia ci walczący obok znikają,
+  gdy gracz odleci (70 m) albo wróci do bazy.
 
 ## 10. Żywe miasto i pojazdy ✅
 
@@ -219,6 +226,10 @@ w powietrze, a strzał w locie go kończy.
      15–30 naboi (magnes jak złom, trafia od razu do zapasu, nie przepada po śmierci).
    - 📝 Do zrobienia: wydawanie kredytów na ruch oporu, więcej rodzajów zleceń (eskorta, obrona kryjówki),
      poziomy trudności, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
+   - 📝 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
+     jak w zwykłego FPS-a (jeśli gracz chce): połączone dachy, kładki między dachami, tunele/przejścia
+     przez budynki i kilka pomieszczeń w środku (nie wszystkie budynki), dużo więcej zasłon
+     (murki, skrzynie, klimatyzatory, kominy). Wrogowie muszą umieć z tego korzystać.
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

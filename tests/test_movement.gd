@@ -70,6 +70,33 @@ func _run() -> void:
 	Input.action_release(&"jump")
 	_check(player.gas < gas_before, "doładowanie zużywa gaz (%.0f -> %.0f)" % [gas_before, player.gas])
 
+	# Gaz z zaczepioną linką: lot po prostej do kotwicy.
+	player.respawn()
+	await _frames(5)
+	for step: int in 72:
+		if hook.has_target and hook.target_distance > 15.0:
+			break
+		player.add_look_input(Vector2(deg_to_rad(5.0), 0.0))
+		await _frames(1)
+	Input.action_press(&"grapple_left")
+	await _frames(15)
+	_check(hook.is_attached(), "linka zaczepiona przed lotem po prostej")
+	Input.action_press(&"jump")
+	await _frames(2)
+	Input.action_release(&"jump")
+	await _frames(3)
+	player.gas = player.gas_max
+	Input.action_press(&"jump")
+	await _frames(12)
+	var to_anchor: Vector3 = (hook.anchor - hook.get_hip_position()).normalized()
+	var along: float = player.velocity.normalized().dot(to_anchor)
+	var zip_speed: float = player.velocity.length()
+	_check(along > 0.95 and zip_speed > 15.0,
+			"gaz + linka = lot po prostej do kotwicy (%.0f m/s, zgodność %.2f)" % [zip_speed, along])
+	Input.action_release(&"jump")
+	Input.action_release(&"grapple_left")
+	await _frames(10)
+
 	print("TESTS %s (%d failures)" % ["PASSED" if _failures == 0 else "FAILED", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 

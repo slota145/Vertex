@@ -176,6 +176,24 @@ func _test_fail_and_abandon() -> void:
 	_check(_failed == before + 1 and _manager.active == null, "śmierć: zlecenie przepada (%s)" % _last_reason)
 	_check(not Inventory.has_carried(), "śmierć: niesiona nagroda przepada")
 
+	# Elita z eskortą tuż obok gracza: po śmierci nikt nie goni go na respawn.
+	var hunt: Contract = _manager.create_contract(&"elite", Vector3.ZERO)
+	_manager.accept(hunt)
+	await _physics_frames(3)
+	var hunt_enemies: Array[Enemy] = []
+	for child: Node in _manager.get_children():
+		if child is Enemy:
+			hunt_enemies.append(child as Enemy)
+	_player.global_position = hunt_enemies[0].global_position + Vector3(3, 0, 0)
+	EventBus.player_died.emit()
+	await _physics_frames(2)
+	var alive: int = 0
+	for enemy: Enemy in hunt_enemies:
+		if is_instance_valid(enemy):
+			alive += 1
+	_check(hunt_enemies.size() > 0 and alive == 0, "śmierć na polowaniu: elita i eskorta znikają (%d)" % alive)
+	_player.global_position = Vector3(0, 0.1, 0)
+
 	_manager.accept(_manager.create_contract(&"sabotage", Vector3.ZERO))
 	await _physics_frames(2)
 	_manager.abandon()

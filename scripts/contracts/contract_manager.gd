@@ -7,6 +7,9 @@ extends Node3D
 
 const BOARD_SIZE: int = 3
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
+const REASON_DIED: String = "zginąłeś"
+## Dalej niż tyle od gracza pozostali wrogowie zlecenia znikają.
+const LEFTOVER_RANGE: float = 70.0
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 const DEFAULT_TYPES: Array[String] = [
@@ -40,6 +43,8 @@ var _roofs: Array[AABB] = []
 var _base: Vector3 = Vector3.ZERO
 var _player: Player
 var _spawned: Array[Node] = []
+## Wrogowie po zakończonym zleceniu, którzy jeszcze walczyli przy graczu: znikają, gdy gracz się oddali.
+var _leftovers: Array[Enemy] = []
 var _target: Enemy
 var _hunters: Array[DroneEnemy] = []
 var _checkpoints: Array[RaceCheckpoint] = []
@@ -66,6 +71,7 @@ func _process(delta: float) -> void:
 		if _player == null:
 			return
 	_update_signal(delta)
+	_clean_leftovers()
 	if active == null:
 		return
 	match active.type.kind:
@@ -257,10 +263,22 @@ func _fail(reason: String) -> void:
 		return
 	var contract: Contract = active
 	EventBus.contract_failed.emit(contract, reason)
-	_finish()
+	# Po śmierci gracza wrogowie zlecenia znikają od razu (nie gonią go na respawn).
+	_finish(reason != REASON_DIED)
 
 
-func _finish() -> void:
+func _clean_leftovers() -> void:
+	for i: int in range(_leftovers.size() - 1, -1, -1):
+		var enemy: Enemy = _leftovers[i]
+		if not is_instance_valid(enemy):
+			_leftovers.remove_at(i)
+		elif enemy.is_alive() and (Inventory.in_base
+				or enemy.global_position.distance_to(_player.global_position) > LEFTOVER_RANGE):
+			enemy.queue_free()
+			_leftovers.remove_at(i)
+
+
+func _finish(keep_nearby: bool = true) -> void:
 	active = null
 	carrying_data = false
 	race_started = false
@@ -271,10 +289,12 @@ func _finish() -> void:
 		if not is_instance_valid(node):
 			continue
 		var enemy := node as Enemy
-		if enemy != null and enemy.is_alive() and _player != null \
-				and enemy.global_position.distance_to(_player.global_position) < 70.0:
-			# Walczący w pobliżu wróg nie znika graczowi sprzed oczu: zniknie po swojej śmierci.
+		if keep_nearby and enemy != null and enemy.is_alive() and _player != null \
+				and enemy.global_position.distance_to(_player.global_position) < LEFTOVER_RANGE:
+			# Walczący w pobliżu wróg nie znika graczowi sprzed oczu: zniknie po swojej śmierci
+			# albo gdy gracz odleci daleko / wróci do bazy (`_clean_leftovers`).
 			enemy.died.connect(func() -> void: get_tree().create_timer(3.0, false).timeout.connect(enemy.queue_free))
+			_leftovers.append(enemy)
 		else:
 			node.queue_free()
 	_spawned.clear()
@@ -284,7 +304,7 @@ func _finish() -> void:
 func _on_player_died() -> void:
 	_clear_signal()
 	if active != null:
-		_fail("zginąłeś")
+		_fail(REASON_DIED)
 
 
 func _update_signal(delta: float) -> void:

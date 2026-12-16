@@ -72,11 +72,40 @@ func _run() -> void:
 	_check(_player.health.health < hp_full - 10.0,
 			"wybuch kamikaze rani gracza (%.0f -> %.0f)" % [hp_full, _player.health.health])
 
+	await _test_safe_zone()
+
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	await _physics_frames(90)
 	print("TESTS %s (%d failures)" % ["PASSED" if _failures == 0 else "FAILED", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+## Baza = bezpieczna strefa; daleki gracz jest niewidoczny; zaalarmowany dron w końcu odpuszcza.
+func _test_safe_zone() -> void:
+	_player.health.reset()
+	_player.global_position = Vector3.ZERO
+	var watcher: DroneEnemy = _spawn_drone(Vector3(0, 10, -15))
+	await _physics_frames(40)
+	_check(watcher.mode == DroneEnemy.Mode.COMBAT, "dron walczy z graczem poza bazą")
+	Inventory.set_in_base(true)
+	var hp: float = _player.health.health
+	await _physics_frames(30)
+	_check(watcher.mode == DroneEnemy.Mode.PATROL and not watcher.is_alert, "gracz w bazie: dron odpuszcza")
+	await _physics_frames(180)
+	_check(_player.health.health >= hp, "w bazie maszyny nie strzelają")
+	Inventory.set_in_base(false)
+	watcher.queue_free()
+
+	var far: DroneEnemy = _spawn_drone(Vector3(0, 10, -55))
+	await _physics_frames(60)
+	_check(not far.is_alert, "spokojny dron nie widzi gracza z %d m" % roundi(far.global_position.distance_to(_player.global_position)))
+	far.forget_time = 0.5
+	far.is_alert = true
+	_player.global_position = Vector3(0, 0, 50)
+	await _physics_frames(120)
+	_check(not far.is_alert and far.mode == DroneEnemy.Mode.PATROL, "dron gubi gracza poza zasięgiem")
+	far.queue_free()
 
 
 func _spawn_drone(pos: Vector3) -> DroneEnemy:
