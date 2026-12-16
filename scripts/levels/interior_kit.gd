@@ -51,7 +51,7 @@ func build_mass(block: CityBlock) -> void:
 		if storey.kind == InteriorFloor.Kind.TUNNEL:
 			_tunnel(box, storey, block.material)
 		else:
-			_room(box, storey, block.material, block.annex_edge if storey.y < block.annex.end.y - 0.01 else -1)
+			_room(box, storey, block.material, block.blind_edges(storey.y))
 		for balcony: Vector3 in storey.balconies:
 			_balcony(box, storey, balcony)
 		for door: Vector3 in storey.doors:
@@ -124,8 +124,8 @@ func _tunnel(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D) -> void:
 
 # --- pomieszczenie -----------------------------------------------------------------------------
 
-## `blind_edge`: ściana bez okien (za nią przybudówka).
-func _room(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D, blind_edge: int) -> void:
+## `blind`: ściany bez okien (za nimi skrzydło).
+func _room(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D, blind: Array[int]) -> void:
 	for edge: int in 4:
 		var span: Vector2 = _block.wall_range(edge)
 		var cuts: Array[Vector2] = []
@@ -138,7 +138,7 @@ func _room(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D, blind_edge
 		var cursor: float = span.x
 		cuts.append(Vector2(span.y, span.y))
 		for cut: Vector2 in cuts:
-			if edge == blind_edge:
+			if blind.has(edge):
 				_wall_piece(box, edge, cursor, cut.x, storey.y, storey.y + InteriorFloor.HEIGHT, mat)
 			else:
 				_window_wall(box, edge, cursor, cut.x, storey.y, mat)

@@ -1,8 +1,8 @@
 class_name CityBlock
 extends RefCounted
-## Budynek miasta: bryła główna (`mass`), opcjonalne niższe skrzydło (`annex`) przyklejone do jednej
-## ze ścian bryły i puste poziomy w bryle (`floors`: pomieszczenia i tunele). Blok może zajmować kilka
-## komórek siatki (duży dach nad ulicą).
+## Budynek miasta: bryła główna (`mass`, w węźle = wieża), niższe skrzydła (`wings`) przyklejone do jej ścian
+## albo stojące na sobie (kilka poziomów dachów połączonych schodami `wing_stairs`) i puste poziomy w bryle
+## (`floors`: pomieszczenia i tunele). Blok może zajmować kilka komórek siatki (duży dach nad ulicą).
 ## Kształt (koncept F6): ścięte pionowo narożniki (`chamfers`) i wycięcia w koronie (`notches`) —
 ## niższe tarasy na wysokości `crown_floor`, przez które dach z góry ma kształt L, T albo U.
 
@@ -11,19 +11,21 @@ const MIN_FLOOR_Y: float = 6.0
 const MIN_ROOF_ABOVE: float = 2.5
 ## Odstęp pionowy między dwoma wnętrzami (mniejszy = przyciągamy do istniejącego).
 const FLOOR_SPACING: float = InteriorFloor.HEIGHT + 3.0
+## Identyfikator dachu bryły (`roof_box`, `roof_area`, `add_gap`); skrzydła mają identyfikatory 0, 1, 2…
+const MASS: int = -1
 ## Narożniki bryły w kolejności indeksów `chamfers`: (-1, -1) = (min x, min z) itd.
 const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
 
 var cells: Array[Vector2i] = []
 var mass: AABB
-var annex: AABB = AABB()
-## Krawędź bryły (`RooftopKit.Edge`), do której przyklejone jest skrzydło; -1 = brak skrzydła.
-var annex_edge: int = -1
+var wings: Array[BuildingWing] = []
+## Schody między dachami skrzydeł: {"top": punkt na krawędzi wyższego, "inward": w głąb niższego, "rise",
+## "upper": skrzydło wyżej, "lower": skrzydło niżej}.
+var wing_stairs: Array[Dictionary] = []
 var material: StandardMaterial3D
 var floors: Array[InteriorFloor] = []
-## Przerwy w attykach dachu bryły i skrzydła: Vector3(krawędź, środek, szerokość).
+## Przerwy w attyce dachu bryły: Vector3(krawędź, środek, szerokość).
 var mass_gaps: Array[Vector3] = []
-var annex_gaps: Array[Vector3] = []
 ## Ścięcie każdego narożnika (m, 0 = brak), kolejność jak `CORNERS`.
 var chamfers: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 ## Wycięcia w koronie: niższe tarasy (xz w obrysie bryły, od ziemi do `crown_floor`).
@@ -33,12 +35,92 @@ var crown_floor: float = 0.0
 var notch_stairs: Array[Dictionary] = []
 
 var _mass_area: RoofArea
-var _annex_area: RoofArea
 var _notch_areas: Array[RoofArea] = []
 
 
-func has_annex() -> bool:
-	return annex_edge >= 0
+func has_wings() -> bool:
+	return not wings.is_empty()
+
+
+## Węzeł: wieża z co najmniej dwoma skrzydłami.
+func is_hub() -> bool:
+	return wings.size() >= 2
+
+
+## Krawędzie wieży z przyklejonym skrzydłem.
+func wing_edges() -> Array[int]:
+	var edges: Array[int] = []
+	for wing: BuildingWing in wings:
+		if wing.tower_edge >= 0 and not edges.has(wing.tower_edge):
+			edges.append(wing.tower_edge)
+	return edges
+
+
+## Krawędzie wieży zasłonięte skrzydłem wyżej niż `level` (ściana bez okien).
+func blind_edges(level: float) -> Array[int]:
+	var edges: Array[int] = []
+	for wing: BuildingWing in wings:
+		if wing.tower_edge >= 0 and wing.top() > level + 0.01 and not edges.has(wing.tower_edge):
+			edges.append(wing.tower_edge)
+	return edges
+
+
+## Czy drzwi w ścianie wieży `edge` na wysokości `level` w pozycji `center` otwierałyby się w skrzydło.
+func wing_blocks_door(edge: int, center: float, level: float) -> bool:
+	for wing: BuildingWing in wings:
+		# Drzwi na wysokości dachu skrzydła (albo wyżej) wychodzą na ten dach.
+		if wing.tower_edge != edge or wing.top() <= level + 0.01:
+			continue
+		var span: Vector2 = edge_range(wing.box, edge ^ 1)
+		if center > span.x - InteriorFloor.DOOR_WIDTH and center < span.y + InteriorFloor.DOOR_WIDTH:
+			return true
+	return false
+
+
+## Obrys całego bloku (wieża i skrzydła na ziemi).
+func bounds() -> AABB:
+	var result: AABB = mass
+	for wing: BuildingWing in wings:
+		result = result.merge(wing.box)
+	return result
+
+
+func roof_box(id: int) -> AABB:
+	return mass if id == MASS else wings[id].box
+
+
+func roof_area(id: int) -> RoofArea:
+	return area() if id == MASS else wings[id].area()
+
+
+func add_gap(id: int, gap: Vector3) -> void:
+	if id == MASS:
+		mass_gaps.append(gap)
+	else:
+		wings[id].gaps.append(gap)
+
+
+## Dachy widoczne od strony krawędzi `edge` obrysu bloku: [{"roof": id, "box": AABB, "span": Vector2}].
+func faces(edge: int) -> Array[Dictionary]:
+	var outer: AABB = bounds()
+	var line: Vector3 = edge_point(outer, edge, 0.0, 0.0)
+	var result: Array[Dictionary] = []
+	for id: int in range(MASS, wings.size()):
+		if id != MASS and wings[id].parent >= 0:
+			continue
+		var box: AABB = roof_box(id)
+		if edge_point(box, edge, 0.0, 0.0).distance_to(line) < 0.01:
+			result.append({"roof": id, "box": box, "span": edge_range(box, edge)})
+	return result
+
+
+## Dach na krawędzi obrysu `edge` w pozycji `lateral` (pusty słownik = brak).
+func face_at(edge: int, lateral: float) -> Dictionary:
+	for face: Dictionary in faces(edge):
+		var span: Vector2 = face["span"] as Vector2
+		if lateral > span.x and lateral < span.y:
+			return face
+	return {}
 
 
 func is_shaped() -> bool:
@@ -61,23 +143,9 @@ func solid_top() -> float:
 	return crown_floor if has_notches() else mass.end.y
 
 
-
-## Dach widoczny od strony `edge` (krawędź całego bloku): skrzydło, jeśli tam przyklejone.
-func facing_is_annex(edge: int) -> bool:
-	return has_annex() and annex_edge == edge
-
-
-func facing_roof(edge: int) -> AABB:
-	return annex if facing_is_annex(edge) else mass
-
-
-## Zajętość dachu bryły albo przybudówki (tworzona przy pierwszym użyciu — po ustaleniu kształtu bloku).
-## Na dachu bryły wycięcia i ścięte narożniki są zajęte, a `walk` to prostokąt na pewno pod nogami.
-func area(is_annex: bool) -> RoofArea:
-	if is_annex:
-		if _annex_area == null:
-			_annex_area = RoofArea.new(annex)
-		return _annex_area
+## Zajętość dachu bryły (tworzona przy pierwszym użyciu — po ustaleniu kształtu bloku).
+## Wycięcia i ścięte narożniki są zajęte, a `walk` to prostokąt na pewno pod nogami.
+func area() -> RoofArea:
 	if _mass_area == null:
 		_mass_area = RoofArea.new(mass, walk_rect())
 		for notch: AABB in notches:
@@ -101,12 +169,20 @@ func notch_area(index: int) -> RoofArea:
 
 ## Prostokąt dachu korony bez wycięć i ściętych narożników (cele zleceń, patrole strażników).
 func walk_rect() -> AABB:
-	var lo := Vector2(mass.position.x, mass.position.z)
-	var hi := Vector2(mass.end.x, mass.end.z)
-	for notch: AABB in notches:
-		var n_lo := Vector2(notch.position.x, notch.position.z)
-		var n_hi := Vector2(notch.end.x, notch.end.z)
-		# Odetnij pas po stronie jednej z krawędzi, których dotyka wycięcie — tak, by zostało najwięcej.
+	var inset: float = 0.0
+	for c: float in chamfers:
+		inset = maxf(inset, c * 0.5)
+	return walk_without(mass, notches, inset)
+
+
+## Prostokąt dachu `box` bez prostokątów `holes` (każdy dotyka krawędzi dachu: odcinamy pas po stronie
+## tej krawędzi, przy której zostaje najwięcej), pomniejszony o `inset` z każdej strony.
+static func walk_without(box: AABB, holes: Array[AABB], inset: float) -> AABB:
+	var lo := Vector2(box.position.x, box.position.z)
+	var hi := Vector2(box.end.x, box.end.z)
+	for hole: AABB in holes:
+		var n_lo := Vector2(hole.position.x, hole.position.z)
+		var n_hi := Vector2(hole.end.x, hole.end.z)
 		var best_lo: Vector2 = lo
 		var best_hi: Vector2 = hi
 		var best: float = -1.0
@@ -127,12 +203,9 @@ func walk_rect() -> AABB:
 					best_hi = c_hi
 		lo = best_lo
 		hi = best_hi
-	var inset: float = 0.0
-	for c: float in chamfers:
-		inset = maxf(inset, c * 0.5)
 	lo += Vector2(inset, inset)
 	hi -= Vector2(inset, inset)
-	return AABB(Vector3(lo.x, mass.position.y, lo.y), Vector3(hi.x - lo.x, mass.size.y, hi.y - lo.y))
+	return AABB(Vector3(lo.x, box.position.y, lo.y), Vector3(hi.x - lo.x, box.size.y, hi.y - lo.y))
 
 
 func corner_point(index: int) -> Vector2:
@@ -320,13 +393,6 @@ static func _edge_corners(edge: int) -> Array[int]:
 			return [2, 3]
 
 
-func add_gap(is_annex: bool, gap: Vector3) -> void:
-	if is_annex:
-		annex_gaps.append(gap)
-	else:
-		mass_gaps.append(gap)
-
-
 ## Wysokość podłogi wnętrza najbliższa `y` (istniejąca albo nowa) albo NAN, jeśli bryła jej nie zmieści.
 func fit_floor_y(level: float) -> float:
 	for storey: InteriorFloor in floors:
@@ -365,6 +431,13 @@ static func edge_range(box: AABB, edge: int) -> Vector2:
 	if edge <= RooftopKit.Edge.MAX_X:
 		return Vector2(box.position.z, box.end.z)
 	return Vector2(box.position.x, box.end.x)
+
+
+## Krawędź, której kierunek na zewnątrz to `dir` (poziomy, wzdłuż osi).
+static func edge_of(dir: Vector3) -> int:
+	if absf(dir.x) > absf(dir.z):
+		return RooftopKit.Edge.MAX_X if dir.x > 0.0 else RooftopKit.Edge.MIN_X
+	return RooftopKit.Edge.MAX_Z if dir.z > 0.0 else RooftopKit.Edge.MIN_Z
 
 
 static func outward(edge: int) -> Vector3:

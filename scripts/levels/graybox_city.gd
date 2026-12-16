@@ -33,7 +33,14 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var neighbour_step_chance: float = 0.7
 ## Ile par sąsiednich komórek scalić w duże dachy (pierścienie 1..mid_rings+1).
 @export var merge_count: int = 4
-## Szansa na niższą przybudówkę przy bryle wyższej niż `annex_min_height`.
+## Węzły (koncept „wieży z tarasami”): szansa, że komórka średniego poziomu stanie się wysoką wieżą
+## z 2–3 skrzydłami na różnych wysokościach (najniższe na wysokości sąsiadów), połączonymi schodami.
+@export var hub_chance: float = 0.45
+## O ile wieża węzła jest wyższa od jego najniższego skrzydła (min, max).
+@export var hub_tower_rise: Vector2 = Vector2(26.0, 50.0)
+## Szansa na piętro (mniejszą bryłę ze schodami) na skrzydle węzła przy wieży.
+@export var hub_tier_chance: float = 0.6
+## Szansa na niższą przybudówkę przy bryle wyższej niż `annex_min_height` (poza węzłami).
 @export var annex_chance: float = 0.45
 @export var annex_min_height: float = 40.0
 ## Największa różnica wysokości pokonywana schodami na końcu kładki (dalej = kładka do drzwi wyższego budynku).
@@ -95,6 +102,7 @@ var _base_kit: BaseKit
 var _gate_edge: int = RooftopKit.Edge.MIN_Z
 var _gate_block: int = -1
 var _shape_rng := RandomNumberGenerator.new()
+var _hub_rng := RandomNumberGenerator.new()
 
 @onready var player: Player = %Player
 
@@ -146,12 +154,13 @@ func _roof_areas(max_top: float = INF) -> Array[RoofArea]:
 			continue
 		var block: CityBlock = _blocks[index]
 		if block.mass.end.y <= max_top:
-			areas.append(block.area(false))
+			areas.append(block.area())
 		for k: int in block.notches.size():
 			if block.crown_floor <= max_top:
 				areas.append(block.notch_area(k))
-		if block.has_annex() and block.annex.end.y <= max_top:
-			areas.append(block.area(true))
+		for wing: BuildingWing in block.wings:
+			if wing.top() <= max_top:
+				areas.append(wing.area())
 	return areas
 
 
@@ -245,6 +254,7 @@ func _plan_blocks() -> void:
 	_plan_heights(gate_cell)
 	_base_block = _new_block([base_cell], BaseKit.roof_height(start_height), true)
 	_gate_block = _new_block([gate_cell], start_height)
+	_hub_rng.seed = random_seed + 505
 	var merges_left: int = merge_count
 	var attempts: int = 0
 	while merges_left > 0 and attempts < 200:
@@ -264,6 +274,9 @@ func _plan_blocks() -> void:
 		for j: int in grid_size:
 			var cell := Vector2i(i, j)
 			if _cell_block[_cell_index(cell)] >= 0:
+				continue
+			if _mid_heights.has(cell) and _ring(cell) >= 1 and _hub_rng.randf() < hub_chance:
+				_plan_hub(_blocks[_new_block([cell], _cell_height(cell), true)])
 				continue
 			_maybe_annex(_blocks[_new_block([cell], _cell_height(cell))])
 	# Osobne ziarno, żeby kształty nie przesuwały reszty losowań.
@@ -364,18 +377,251 @@ func _maybe_annex(block: CityBlock) -> void:
 			mass.size.z -= depth
 	annex.size.y = maxf(10.0, mass.size.y - _rng.randf_range(12.0, 24.0))
 	block.mass = mass
-	block.annex = annex
-	block.annex_edge = edge
-	# Drzwi z dachu przybudówki do bryły, bez attyki przy ścianie bryły.
+	block.wings.append(BuildingWing.new(annex, edge))
+	# Drzwi z dachu przybudówki do bryły.
 	var span: Vector2 = CityBlock.edge_range(mass, edge)
 	var door_center: float = (span.x + span.y) * 0.5
 	block.get_floor(annex.end.y).add_door(edge, door_center)
-	var inner: int = edge ^ 1
-	var annex_span: Vector2 = CityBlock.edge_range(annex, inner)
-	block.annex_gaps.append(Vector3(inner, (annex_span.x + annex_span.y) * 0.5, annex_span.y - annex_span.x + 1.0))
-	var area: RoofArea = block.area(true)
-	area.reserve(RoofArea.rect_inward(CityBlock.edge_point(annex, inner, door_center, annex.end.y),
-			-CityBlock.outward(inner), 3.0, InteriorFloor.DOOR_WIDTH + 1.0))
+	block.wings[0].area().reserve(RoofArea.rect_inward(CityBlock.edge_point(annex, edge ^ 1, door_center, annex.end.y),
+			CityBlock.outward(edge), 3.0, InteriorFloor.DOOR_WIDTH + 1.0))
+
+
+# --- węzły ----------------------------------------------------------------------------------------
+
+## Węzeł: wieża w narożniku albo przy krawędzi komórki, reszta obrysu podzielona na 1–4 skrzydła na różnych
+## wysokościach. Najniższe skrzydło ma wysokość komórki (kładki do sąsiadów), sąsiednie skrzydła różnią się
+## o 3–6 m (schody) albo więcej (drzwi do wieży). Na skrzydłach przy wieży stoją piętra ze schodami,
+## z dachów skrzydeł i pięter drzwi prowadzą do wieży (pomieszczenia i tunele na wylot), wyżej balkony.
+func _plan_hub(block: CityBlock) -> void:
+	var rng: RandomNumberGenerator = _hub_rng
+	var foot: AABB = block.mass
+	var base_h: float = foot.size.y
+	var tower_h: float = clampf(base_h + rng.randf_range(hub_tower_rise.x, hub_tower_rise.y), 50.0, 100.0)
+	var corner: Vector2 = CityBlock.CORNERS[rng.randi() % 4]
+	var side: bool = rng.randf() < 0.35
+	var tw: float = foot.size.x * rng.randf_range(0.5, 0.6)
+	var td: float = foot.size.z * rng.randf_range(0.5, 0.6)
+	if side:
+		if rng.randf() < 0.5:
+			tw = foot.size.x
+		else:
+			td = foot.size.z
+	var tower := AABB(Vector3(foot.position.x if corner.x < 0.0 else foot.end.x - tw, 0.0,
+			foot.position.z if corner.y < 0.0 else foot.end.z - td), Vector3(tw, tower_h, td))
+	# Pasy obrysu poza wieżą: wzdłuż x (obok wieży) i wzdłuż z (przed nią); narożnik do jednego z nich.
+	var rest_x := Vector2(foot.position.x, tower.position.x) if corner.x > 0.0 else Vector2(tower.end.x, foot.end.x)
+	var rest_z := Vector2(foot.position.z, tower.position.z) if corner.y > 0.0 else Vector2(tower.end.z, foot.end.z)
+	var tower_x := Vector2(tower.position.x, tower.end.x)
+	var tower_z := Vector2(tower.position.z, tower.end.z)
+	var corner_to_x: bool = rng.randf() < 0.5
+	var pieces: Array[AABB] = []
+	if rest_x.y - rest_x.x > 1.0:
+		var z_range: Vector2 = Vector2(foot.position.z, foot.end.z) if corner_to_x or rest_z.y - rest_z.x < 1.0 else tower_z
+		pieces.append(_rect(rest_x, z_range))
+	if rest_z.y - rest_z.x > 1.0:
+		var x_range: Vector2 = tower_x if corner_to_x and rest_x.y - rest_x.x > 1.0 else Vector2(foot.position.x, foot.end.x)
+		pieces.append(_rect(x_range, rest_z))
+	# Długie pasy czasem dzielimy na dwa tarasy na różnych wysokościach.
+	var split: Array[AABB] = []
+	for piece: AABB in pieces:
+		var long_x: bool = piece.size.x >= piece.size.z
+		var length: float = piece.size.x if long_x else piece.size.z
+		if length < 18.0 or rng.randf() > 0.5:
+			split.append(piece)
+			continue
+		var cut: float = length * rng.randf_range(0.4, 0.6)
+		var first: AABB = piece
+		var second: AABB = piece
+		if long_x:
+			first.size.x = cut
+			second.position.x += cut
+			second.size.x -= cut
+		else:
+			first.size.z = cut
+			second.position.z += cut
+			second.size.z -= cut
+		split.append_array([first, second])
+	block.mass = tower
+	# Skrzydła przy wieży najpierw (największe = poziom sąsiadów), potem reszta.
+	split.sort_custom(func(a: AABB, b: AABB) -> bool:
+		var ta: bool = _touch_edge(tower, a) >= 0
+		var tb: bool = _touch_edge(tower, b) >= 0
+		if ta != tb:
+			return ta
+		return a.size.x * a.size.z > b.size.x * b.size.z)
+	var heights: Array[float] = []
+	for k: int in split.size():
+		var h: float = base_h
+		if k > 0:
+			var near: float = NAN
+			for j: int in k:
+				if _touch_edge(split[j], split[k]) >= 0:
+					near = heights[j]
+			var touches_tower: bool = _touch_edge(tower, split[k]) >= 0
+			if not is_nan(near) and (rng.randf() < 0.7 or not touches_tower):
+				h = near + [-6.0, -4.5, -3.0, 3.0, 4.5, 6.0][rng.randi() % 6]
+			else:
+				h = base_h + rng.randf_range(7.5, 14.0)
+		heights.append(clampf(h, 10.0, tower_h - 10.0))
+	for k: int in split.size():
+		var box: AABB = split[k]
+		box.size.y = heights[k]
+		block.wings.append(BuildingWing.new(box, _touch_edge(tower, box)))
+	# Piętra na skrzydłach przy wieży (zanim powstaną strefy dachów).
+	var ground: int = block.wings.size()
+	for k: int in ground:
+		if block.wings[k].tower_edge >= 0 and rng.randf() < hub_tier_chance:
+			_plan_tier(block, k)
+	# Drzwi do wieży: najpierw z pięter (wyżej), potem ze skrzydeł.
+	for k: int in range(block.wings.size() - 1, -1, -1):
+		_plan_wing_door(block, k)
+	# Schody między stykającymi się skrzydłami o różnicy 2,4–6 m.
+	for i: int in ground:
+		for j: int in range(i + 1, ground):
+			var upper: int = i if heights[i] > heights[j] else j
+			var lower: int = j if upper == i else i
+			var rise: float = block.wings[upper].top() - block.wings[lower].top()
+			if rise > 2.4 and rise <= stair_max_rise + 0.01:
+				_plan_wing_stairs(block, upper, lower)
+	# Balkony wyżej na wieży (wejście z linki), nad najwyższym skrzydłem.
+	var highest: float = 0.0
+	for wing: BuildingWing in block.wings:
+		highest = maxf(highest, wing.top())
+	for attempt: int in 2:
+		var level: float = block.fit_floor_y(highest + rng.randf_range(6.0, 18.0) + attempt * 9.0)
+		var edge: int = rng.randi() % 4
+		var span: Vector2 = block.wall_range(edge)
+		var center: float = (span.x + span.y) * 0.5
+		if not is_nan(level) and not _door_blocked(block, level, edge, center):
+			block.get_floor(level).add_door(edge, center, true)
+
+
+func _rect(xs: Vector2, zs: Vector2) -> AABB:
+	return AABB(Vector3(xs.x, 0.0, zs.x), Vector3(xs.y - xs.x, 0.0, zs.y - zs.x))
+
+
+## Krawędź `a`, którą `a` styka się z `b` na odcinku dłuższym niż 3 m; -1 = nie stykają się.
+func _touch_edge(a: AABB, b: AABB) -> int:
+	for edge: int in 4:
+		var line_a: Vector3 = CityBlock.edge_point(a, edge, 0.0, 0.0)
+		var line_b: Vector3 = CityBlock.edge_point(b, edge ^ 1, 0.0, 0.0)
+		if line_a.distance_to(line_b) > 0.01:
+			continue
+		var span_a: Vector2 = CityBlock.edge_range(a, edge)
+		var span_b: Vector2 = CityBlock.edge_range(b, edge ^ 1)
+		if minf(span_a.y, span_b.y) - maxf(span_a.x, span_b.x) > 3.0:
+			return edge
+	return -1
+
+
+## Piętro na skrzydle `index`: bryła przy wieży o 3–6 m wyższa, ze schodami w dół na dach skrzydła.
+func _plan_tier(block: CityBlock, index: int) -> void:
+	var rng: RandomNumberGenerator = _hub_rng
+	var wing: BuildingWing = block.wings[index]
+	var edge: int = wing.tower_edge
+	var contact: Vector2 = _contact(block.mass, wing.box, edge)
+	var length: float = contact.y - contact.x
+	var depth_total: float = wing.box.size.x if edge <= RooftopKit.Edge.MAX_X else wing.box.size.z
+	if length < 9.0:
+		return
+	var along: float = length * rng.randf_range(0.45, 0.6)
+	var depth: float = minf(depth_total * rng.randf_range(0.4, 0.55), depth_total - 5.0)
+	if depth < 4.0:
+		return
+	var at_low: bool = rng.randf() < 0.5
+	var from: float = contact.x if at_low else contact.y - along
+	# Prostokąt piętra: od ściany wieży w głąb skrzydła.
+	var away: Vector3 = CityBlock.outward(edge)
+	var face: Vector3 = CityBlock.edge_point(block.mass, edge, from, wing.top())
+	var far: Vector3 = face + away * depth + Vector3(along, 0.0, along) * Vector3(absf(away.z), 0.0, absf(away.x))
+	var lo := Vector3(minf(face.x, far.x), wing.top(), minf(face.z, far.z))
+	var hi := Vector3(maxf(face.x, far.x), 0.0, maxf(face.z, far.z))
+	for rise: float in [6.0, 4.5, 3.0]:
+		if rise > stair_max_rise:
+			continue
+		var run: float = RooftopKit.stairs_run(rise) + 1.0
+		if depth_total - depth < run:
+			continue
+		var tier := AABB(lo, Vector3(hi.x - lo.x, rise, hi.z - lo.z))
+		block.wings.append(BuildingWing.new(tier, edge, index))
+		wing.holes.append(tier)
+		return
+
+
+## Odcinek wspólny ściany wieży `edge` i skrzydła.
+func _contact(tower: AABB, wing: AABB, edge: int) -> Vector2:
+	var a: Vector2 = CityBlock.edge_range(tower, edge)
+	var b: Vector2 = CityBlock.edge_range(wing, edge ^ 1)
+	return Vector2(maxf(a.x, b.x), minf(a.y, b.y))
+
+
+## Drzwi z dachu skrzydła (albo piętra) do wieży, jeśli na tej wysokości mieści się wnętrze.
+## Piętro ma też schody w dół na skrzydło pod nim.
+func _plan_wing_door(block: CityBlock, index: int) -> void:
+	var wing: BuildingWing = block.wings[index]
+	var edge: int = wing.tower_edge
+	if wing.parent >= 0:
+		_plan_wing_stairs(block, index, wing.parent)
+	if edge < 0:
+		return
+	var level: float = wing.top()
+	if not is_equal_approx(block.fit_floor_y(level), level):
+		return
+	var contact: Vector2 = _contact(block.mass, wing.box, edge)
+	# Bez piętra stojącego przy tej samej ścianie (drzwi skrzydła obok niego).
+	var lo: float = contact.x
+	var hi: float = contact.y
+	for hole: AABB in wing.holes:
+		var span: Vector2 = CityBlock.edge_range(hole, edge ^ 1)
+		if span.x - lo > hi - span.y:
+			hi = span.x
+		else:
+			lo = span.y
+	if hi - lo < InteriorFloor.DOOR_WIDTH + 2.0:
+		return
+	var center: float = (lo + hi) * 0.5
+	var door_point: Vector3 = CityBlock.edge_point(wing.box, edge ^ 1, center, level)
+	var landing: Rect2 = RoofArea.rect_inward(door_point, CityBlock.outward(edge), 3.0, InteriorFloor.DOOR_WIDTH + 1.0)
+	if not wing.area().is_free(landing):
+		return
+	wing.area().reserve(landing)
+	block.get_floor(level).add_door(edge, center)
+
+
+## Schody z dachu skrzydła `upper` w dół na dach `lower` przez wspólną krawędź (dla piętra: krawędź
+## dalej od wieży albo boczna). Zajmuje miejsce na obu dachach i robi przerwę w attyce wyższego.
+func _plan_wing_stairs(block: CityBlock, upper: int, lower: int) -> void:
+	var up: BuildingWing = block.wings[upper]
+	var down: BuildingWing = block.wings[lower]
+	var rise: float = up.top() - down.top()
+	var run: float = RooftopKit.stairs_run(rise)
+	for edge: int in 4:
+		if edge == (up.tower_edge ^ 1) and up.parent >= 0:
+			continue
+		var inward: Vector3 = CityBlock.outward(edge)
+		var span: Vector2
+		if up.parent >= 0:
+			# Piętro stoi na skrzydle: schody z każdej krawędzi, za którą jest dach skrzydła.
+			span = CityBlock.edge_range(up.box, edge)
+		else:
+			if _touch_edge(up.box, down.box) != edge:
+				continue
+			span = _contact(up.box, down.box, edge)
+		if span.y - span.x < NOTCH_STAIR_WIDTH + 1.0:
+			continue
+		var half: float = NOTCH_STAIR_WIDTH * 0.5 + 0.5
+		for lateral: float in [(span.x + span.y) * 0.5, span.x + half, span.y - half]:
+			var top: Vector3 = CityBlock.edge_point(up.box, edge, lateral, up.top())
+			# Od krawędzi z odstępem (bryła piętra jest zajęta z zapasem 0,4 m).
+			var foot: Rect2 = RoofArea.rect_inward(top + inward * 0.45, inward, run + 0.15, NOTCH_STAIR_WIDTH + 0.8)
+			var landing: Rect2 = RoofArea.rect_inward(top, -inward, 2.5, NOTCH_STAIR_WIDTH + 1.0)
+			if not down.area().is_free(foot) or not up.area().is_free(landing):
+				continue
+			down.area().reserve(foot)
+			up.area().reserve(landing)
+			up.gaps.append(Vector3(edge, lateral, NOTCH_STAIR_WIDTH + 0.4))
+			block.wing_stairs.append({"top": top, "inward": inward, "rise": rise, "upper": upper, "lower": lower})
+			return
 
 
 # --- kształty dachów ----------------------------------------------------------------------------
@@ -385,7 +631,8 @@ func _maybe_annex(block: CityBlock) -> void:
 func _shape_block(block: CityBlock) -> void:
 	var rng: RandomNumberGenerator = _shape_rng
 	var box: AABB = block.mass
-	if box.end.y <= walkway_max_roof and minf(box.size.x, box.size.z) >= 16.0 and rng.randf() < notch_chance:
+	if box.end.y <= walkway_max_roof and minf(box.size.x, box.size.z) >= 16.0 and rng.randf() < notch_chance \
+			and not block.is_hub():
 		_plan_notches(block)
 	if rng.randf() < chamfer_chance:
 		_plan_chamfers(block)
@@ -393,7 +640,7 @@ func _shape_block(block: CityBlock) -> void:
 	for plan: Dictionary in block.notch_stairs:
 		var top: Vector3 = plan["top"] as Vector3
 		var inward: Vector3 = plan["inward"] as Vector3
-		block.area(false).reserve(RoofArea.rect_inward(top, -inward, 2.5, NOTCH_STAIR_WIDTH + 1.0))
+		block.area().reserve(RoofArea.rect_inward(top, -inward, 2.5, NOTCH_STAIR_WIDTH + 1.0))
 		block.notch_area(plan["notch"] as int).reserve(RoofArea.rect_inward(top, inward,
 				RooftopKit.stairs_run(plan["rise"] as float) + 0.6, NOTCH_STAIR_WIDTH + 0.8))
 
@@ -406,7 +653,9 @@ func _plan_chamfers(block: CityBlock) -> void:
 	var pick_edge: int = rng.randi() % 4
 	for k: int in 4:
 		var corner: Vector2 = CityBlock.CORNERS[k]
-		var on_annex: bool = block.has_annex() and _corner_on_edge(corner, block.annex_edge)
+		var on_annex: bool = false
+		for wing_edge: int in block.wing_edges():
+			on_annex = on_annex or _corner_on_edge(corner, wing_edge)
 		var in_notch: bool = false
 		var q: Vector2 = block.corner_point(k)
 		for notch: AABB in block.notches:
@@ -438,7 +687,7 @@ func _plan_notches(block: CityBlock) -> void:
 	var box: AABB = block.mass
 	var edges: Array[int] = []
 	for e: int in 4:
-		if e != block.annex_edge:
+		if not block.wing_edges().has(e):
 			edges.append(e)
 	var edge: int = edges[rng.randi() % edges.size()]
 	var span: Vector2 = CityBlock.edge_range(box, edge)
@@ -455,14 +704,16 @@ func _plan_notches(block: CityBlock) -> void:
 		0:
 			# L: jeden narożnik.
 			var at_low: bool = rng.randf() < 0.5
-			if sides[0 if at_low else 1] == block.annex_edge:
+			if block.wing_edges().has(sides[0 if at_low else 1]):
 				at_low = not at_low
+			if block.wing_edges().has(sides[0 if at_low else 1]):
+				return
 			var width: float = length * rng.randf_range(0.3, 0.42)
 			var from: float = span.x if at_low else span.y - width
 			rects.append(_notch_rect(box, edge, from, from + width, depth_max * rng.randf_range(0.3, 0.42)))
 		1:
 			# T: oba narożniki krawędzi, środek zostaje.
-			if block.annex_edge in sides:
+			if block.wing_edges().has(sides[0]) or block.wing_edges().has(sides[1]):
 				return
 			var depth: float = depth_max * rng.randf_range(0.3, 0.42)
 			var width: float = length * rng.randf_range(0.24, 0.32)
@@ -593,9 +844,9 @@ func _build_gate_walkway() -> void:
 	var c: float = (span.x + span.y) * 0.5
 	var roof_end: Dictionary = _roof_end(_gate_block, _gate_edge ^ 1, c)
 	var gate_end: Dictionary = _door_end(_base_block, _gate_edge, start_height)
-	if not _link(roof_end, gate_end, c, RooftopKit.Style.PIPES):
+	if roof_end.is_empty() or not _link(roof_end, gate_end, c, RooftopKit.Style.PIPES):
 		push_error("Brak kładki do bramy bazy")
-	gate.area(false)
+	gate.area()
 
 
 func _try_walkway(a_index: int, b_index: int, along_x: bool) -> void:
@@ -603,57 +854,91 @@ func _try_walkway(a_index: int, b_index: int, along_x: bool) -> void:
 	var b: CityBlock = _blocks[b_index]
 	var edge_a: int = RooftopKit.Edge.MAX_X if along_x else RooftopKit.Edge.MAX_Z
 	var edge_b: int = edge_a ^ 1
-	var roof_a: AABB = a.facing_roof(edge_a)
-	var roof_b: AABB = b.facing_roof(edge_b)
+	# Pary ścian naprzeciw siebie (wieża albo skrzydło), najpierw o najmniejszej różnicy wysokości.
+	var pairs: Array[Array] = []
+	for face_a: Dictionary in a.faces(edge_a):
+		for face_b: Dictionary in b.faces(edge_b):
+			pairs.append([face_a, face_b])
+	pairs.sort_custom(func(p: Array, q: Array) -> bool:
+		return _face_rise(p) < _face_rise(q))
+	# Do węzła (wieża ze skrzydłami) mogą prowadzić dwie kładki na różnych poziomach.
+	var limit: int = 2 if a.is_hub() or b.is_hub() else 1
+	var used: Array[Dictionary] = []
+	for pair: Array in pairs:
+		if used.has(pair[0]) or used.has(pair[1]):
+			continue
+		if _try_faces(a_index, b_index, edge_a, pair[0] as Dictionary, pair[1] as Dictionary, _roof_style()):
+			used.append_array(pair)
+			if used.size() >= limit * 2:
+				return
+
+
+func _face_rise(pair: Array) -> float:
+	return absf(((pair[0] as Dictionary)["box"] as AABB).end.y - ((pair[1] as Dictionary)["box"] as AABB).end.y)
+
+
+## Kładka między ścianą `face_a` bloku a i `face_b` bloku b: dach–dach (schody do 6 m) albo z niższego dachu
+## do drzwi w wyższej wieży.
+func _try_faces(a_index: int, b_index: int, edge_a: int, face_a: Dictionary, face_b: Dictionary,
+		style: RooftopKit.Style) -> bool:
+	var edge_b: int = edge_a ^ 1
+	var roof_a: AABB = face_a["box"] as AABB
+	var roof_b: AABB = face_b["box"] as AABB
 	# Kładka w środkowej części wspólnego odcinka ścian (narożniki zostają dla rekwizytów).
-	var range_a: Vector2 = CityBlock.edge_range(roof_a, edge_a)
-	var range_b: Vector2 = CityBlock.edge_range(roof_b, edge_b)
+	var range_a: Vector2 = face_a["span"] as Vector2
+	var range_b: Vector2 = face_b["span"] as Vector2
 	var lo: float = maxf(range_a.x, range_b.x)
 	var hi: float = minf(range_a.y, range_b.y)
 	if hi - lo < RooftopKit.WALKWAY_WIDTH * 3.0 or minf(roof_a.end.y, roof_b.end.y) > walkway_max_roof:
-		return
+		return false
 	var rise: float = absf(roof_b.end.y - roof_a.end.y)
-	var style: RooftopKit.Style = _roof_style()
 	if rise <= stair_max_rise and maxf(roof_a.end.y, roof_b.end.y) <= walkway_max_roof:
 		for c: float in _laterals(lo, hi, rise > 0.05):
-			if _link(_roof_end(a_index, edge_a, c), _roof_end(b_index, edge_b, c), c, style):
-				return
-		return
-	# Sąsiad dużo wyższy: kładka z niższego dachu do drzwi w jego bryle (na poziomie dachu albo wyżej, ze schodami).
+			if _link(_face_end(a_index, edge_a, face_a), _face_end(b_index, edge_b, face_b), c, style):
+				return true
+		return false
+	# Sąsiad dużo wyższy: kładka z niższego dachu do drzwi w jego wieży (na poziomie dachu albo wyżej, ze schodami).
 	var low_is_a: bool = roof_a.end.y < roof_b.end.y
 	var high_index: int = b_index if low_is_a else a_index
 	var high: CityBlock = _blocks[high_index]
 	var high_edge: int = edge_b if low_is_a else edge_a
+	var high_face: Dictionary = face_b if low_is_a else face_a
+	var low_face: Dictionary = face_a if low_is_a else face_b
 	var low_roof: AABB = roof_a if low_is_a else roof_b
-	if high.facing_is_annex(high_edge) or not _can_host(high_index):
-		return
+	if (high_face["roof"] as int) != CityBlock.MASS or not _can_host(high_index):
+		return false
 	var level: float = high.fit_floor_y(low_roof.end.y)
 	if is_nan(level):
-		return
+		return false
 	for c: float in _laterals(lo, hi, level - low_roof.end.y > 0.05):
 		if _door_blocked(high, level, high_edge, c):
 			continue
-		var low_end: Dictionary = _roof_end(a_index if low_is_a else b_index, edge_a if low_is_a else edge_b, c)
+		var low_end: Dictionary = _face_end(a_index if low_is_a else b_index, edge_a if low_is_a else edge_b, low_face)
 		var door_end: Dictionary = _door_end(high_index, high_edge, level)
 		var linked: bool = _link(low_end, door_end, c, style) if low_is_a else _link(door_end, low_end, c, style)
 		if linked:
 			high.get_floor(level).add_door(high_edge, c)
-			return
+			return true
+	return false
 
 
 ## Pozycje kładki wzdłuż krawędzi do wypróbowania: ze schodami obok środka dachu (tam stają cele zleceń).
 func _laterals(lo: float, hi: float, stairs: bool) -> Array[float]:
 	var mid: float = (lo + hi) * 0.5
-	if not stairs:
-		return [mid + _rng.randf_range(-0.2, 0.2) * (hi - lo)]
 	var offset: float = RoofArea.CENTER_SIZE * 0.5 + RooftopKit.WALKWAY_WIDTH * 0.5 + 0.5
 	var side: float = 1.0 if _rng.randf() < 0.5 else -1.0
-	var result: Array[float] = [mid]
-	for s: float in [side, -side]:
+	var result: Array[float] = [mid if stairs else mid + _rng.randf_range(-0.2, 0.2) * (hi - lo)]
+	for s: float in ([side, -side] if stairs else []):
 		for extra: float in [0.0, 3.0]:
 			var c: float = mid + s * (offset + extra)
 			if c - RooftopKit.WALKWAY_WIDTH > lo and c + RooftopKit.WALKWAY_WIDTH < hi:
 				result.append(c)
+	# Na zatłoczonych dachach (skrzydła węzłów) dalsze pozycje wzdłuż całej wspólnej ściany.
+	var c2: float = lo + RooftopKit.WALKWAY_WIDTH + 0.5
+	while c2 < hi - RooftopKit.WALKWAY_WIDTH - 0.5:
+		if not result.has(c2):
+			result.append(c2)
+		c2 += 2.0
 	return result
 
 
@@ -668,18 +953,22 @@ func _roof_style() -> RooftopKit.Style:
 	return RooftopKit.Style.BOOM
 
 
-## Koniec kładki na dachu widocznym od strony `edge` (bryła albo przybudówka).
-func _roof_end(block_index: int, edge: int, _c: float) -> Dictionary:
-	var block: CityBlock = _blocks[block_index]
-	var annex: bool = block.facing_is_annex(edge)
-	var roof: AABB = block.facing_roof(edge)
-	return {"block": block_index, "box": roof, "edge": edge, "level": roof.end.y, "roof": true, "annex": annex}
+## Koniec kładki na dachu widocznym od strony `edge` w pozycji `c` (wieża albo skrzydło); pusty = brak.
+func _roof_end(block_index: int, edge: int, c: float) -> Dictionary:
+	var face: Dictionary = _blocks[block_index].face_at(edge, c)
+	return {} if face.is_empty() else _face_end(block_index, edge, face)
+
+
+func _face_end(block_index: int, edge: int, face: Dictionary) -> Dictionary:
+	var roof: AABB = face["box"] as AABB
+	return {"block": block_index, "box": roof, "edge": edge, "level": roof.end.y, "roof": true,
+			"roof_id": face["roof"]}
 
 
 ## Koniec kładki w drzwiach bryły na wysokości `level`.
 func _door_end(block_index: int, edge: int, level: float) -> Dictionary:
 	return {"block": block_index, "box": _blocks[block_index].mass, "edge": edge, "level": level, "roof": false,
-			"annex": false}
+			"roof_id": CityBlock.MASS}
 
 
 ## Kładka między końcami `a` i `b` w pozycji `c` wzdłuż krawędzi: pomost poziomy na wyższym z poziomów,
@@ -701,7 +990,7 @@ func _link(a: Dictionary, b: Dictionary, c: float, style: RooftopKit.Style) -> b
 		var edge: int = end["edge"] as int
 		var rect: Rect2 = RoofArea.rect_inward(CityBlock.edge_point(box, edge, c, box.end.y),
 				-CityBlock.outward(edge), depth, RooftopKit.WALKWAY_WIDTH + 0.6)
-		var area: RoofArea = _blocks[end["block"] as int].area(end["annex"] as bool)
+		var area: RoofArea = _blocks[end["block"] as int].roof_area(end["roof_id"] as int)
 		if not area.is_free(rect):
 			return false
 		plans.append(rect)
@@ -718,8 +1007,8 @@ func _link(a: Dictionary, b: Dictionary, c: float, style: RooftopKit.Style) -> b
 		if not (end["roof"] as bool):
 			continue
 		var block: CityBlock = _blocks[end["block"] as int]
-		block.area(end["annex"] as bool).reserve(plans[k])
-		_roof_gap(block, edge, c)
+		block.roof_area(end["roof_id"] as int).reserve(plans[k])
+		block.add_gap(end["roof_id"] as int, Vector3(edge, c, RooftopKit.WALKWAY_WIDTH + 0.6))
 		if rise > 0.05:
 			_kit.stairs(top, -CityBlock.outward(edge), rise, RooftopKit.WALKWAY_WIDTH)
 	_kit.walkway(points[0], points[1], RooftopKit.WALKWAY_WIDTH, style)
@@ -737,11 +1026,6 @@ func _link(a: Dictionary, b: Dictionary, c: float, style: RooftopKit.Style) -> b
 	return true
 
 
-## Przerwa w attyce dachu widocznego od strony `edge` (bryła albo przybudówka).
-func _roof_gap(block: CityBlock, edge: int, center: float) -> void:
-	block.add_gap(block.facing_is_annex(edge), Vector3(edge, center, RooftopKit.WALKWAY_WIDTH + 0.6))
-
-
 ## Bryła bazy ma własne wnętrze (`BaseKit`).
 func _can_host(block_index: int) -> bool:
 	return block_index != _base_block
@@ -750,7 +1034,8 @@ func _can_host(block_index: int) -> bool:
 ## Czy na tej wysokości i ścianie są już drzwi blisko `center`.
 func _door_blocked(block: CityBlock, level: float, edge: int, center: float) -> bool:
 	var span: Vector2 = block.wall_range(edge)
-	if center < span.x + InteriorFloor.DOOR_WIDTH or center > span.y - InteriorFloor.DOOR_WIDTH:
+	if center < span.x + InteriorFloor.DOOR_WIDTH or center > span.y - InteriorFloor.DOOR_WIDTH \
+			or block.wing_blocks_door(edge, center, level):
 		return true
 	for storey: InteriorFloor in block.floors:
 		if absf(storey.y - level) > 0.01:
@@ -774,13 +1059,19 @@ func _build_connections() -> void:
 		_maybe_connect(a, b, (pair[3] as Vector2i).x != (pair[2] as Vector2i).x)
 
 
+## Czy w pozycji `c` krawędzi obrysu `edge` stoi ściana wieży (a nie skrzydło).
+func _faces_mass(block: CityBlock, edge: int, c: float) -> bool:
+	var face: Dictionary = block.face_at(edge, c)
+	return not face.is_empty() and (face["roof"] as int) == CityBlock.MASS
+
+
 func _maybe_connect(a_index: int, b_index: int, along_x: bool) -> void:
 	var a: CityBlock = _blocks[a_index]
 	var b: CityBlock = _blocks[b_index]
 	var edge_a: int = RooftopKit.Edge.MAX_X if along_x else RooftopKit.Edge.MAX_Z
 	var edge_b: int = edge_a ^ 1
-	var range_a: Vector2 = CityBlock.edge_range(a.mass, edge_a)
-	var range_b: Vector2 = CityBlock.edge_range(b.mass, edge_b)
+	var range_a: Vector2 = CityBlock.edge_range(a.bounds(), edge_a)
+	var range_b: Vector2 = CityBlock.edge_range(b.bounds(), edge_b)
 	var lo: float = maxf(range_a.x, range_b.x)
 	var hi: float = minf(range_a.y, range_b.y)
 	var top: float = minf(a.mass.end.y, b.mass.end.y)
@@ -788,8 +1079,7 @@ func _maybe_connect(a_index: int, b_index: int, along_x: bool) -> void:
 		return
 	var c: float = (lo + hi) * 0.5 + _rng.randf_range(-0.2, 0.2) * (hi - lo)
 
-	if top > 22.0 and _rng.randf() < bridge_chance and not a.facing_is_annex(edge_a) \
-			and not b.facing_is_annex(edge_b):
+	if top > 22.0 and _rng.randf() < bridge_chance and _faces_mass(a, edge_a, c) and _faces_mass(b, edge_b, c):
 		var level: float = a.fit_floor_y(_rng.randf_range(CityBlock.MIN_FLOOR_Y + 2.0, top - 10.0))
 		if not is_nan(level) and is_equal_approx(b.fit_floor_y(level), level) \
 				and not _door_blocked(a, level, edge_a, c) and not _door_blocked(b, level, edge_b, c):
@@ -800,8 +1090,8 @@ func _maybe_connect(a_index: int, b_index: int, along_x: bool) -> void:
 
 	if top > 20.0 and _rng.randf() < beam_chance:
 		var axis: int = Vector3.AXIS_X if along_x else Vector3.AXIS_Z
-		var start: float = a.mass.end[axis]
-		var finish: float = b.mass.position[axis]
+		var start: float = a.bounds().end[axis]
+		var finish: float = b.bounds().position[axis]
 		var beam := Vector3(0.6, 0.6, 0.6)
 		beam[axis] = finish - start + 1.0
 		var pos := Vector3.ZERO
@@ -833,7 +1123,7 @@ func _finish_floors() -> void:
 			continue
 		var level: float = block.fit_floor_y(_rng.randf_range(CityBlock.MIN_FLOOR_Y + 6.0, block.mass.end.y - 12.0))
 		var edge: int = _rng.randi() % 4
-		if is_nan(level) or edge == block.annex_edge:
+		if is_nan(level):
 			continue
 		var span: Vector2 = CityBlock.edge_range(block.mass, edge)
 		var center: float = (span.x + span.y) * 0.5
@@ -857,7 +1147,7 @@ func _finish_floors() -> void:
 			var edge: int = _rng.randi() % 4
 			var span: Vector2 = CityBlock.edge_range(block.mass, edge)
 			var center: float = (span.x + span.y) * 0.5
-			if edge != block.annex_edge and not storey.has_door_on(edge) \
+			if not storey.has_door_on(edge) \
 					and not _door_blocked(block, storey.y, edge, center):
 				storey.add_door(edge, center, true)
 
@@ -869,17 +1159,20 @@ func _extend_tunnel(index: int, storey: InteriorFloor) -> void:
 	var exit_edge: int = int(storey.doors[0].x) ^ 1
 	var c: float = storey.doors[0].y
 	var exit_span: Vector2 = block.wall_range(exit_edge)
-	if exit_edge == block.annex_edge or c < exit_span.x + InteriorFloor.DOOR_WIDTH \
+	if block.wing_blocks_door(exit_edge, c, storey.y) or c < exit_span.x + InteriorFloor.DOOR_WIDTH \
 			or c > exit_span.y - InteriorFloor.DOOR_WIDTH:
 		return
 	var point: Vector3 = CityBlock.edge_point(block.mass, exit_edge, c, storey.y)
 	var out: Vector3 = CityBlock.outward(exit_edge)
 	var other_index: int = _block_at(point + out * (street_width + 2.0))
-	if other_index >= 0 and other_index != index and other_index != _base_block:
+	var facing: int = exit_edge ^ 1
+	var other_face: Dictionary = {}
+	if other_index >= 0 and other_index != index and other_index != _base_block and _faces_mass(block, exit_edge, c):
+		other_face = _blocks[other_index].face_at(facing, c)
+	if not other_face.is_empty():
 		var other: CityBlock = _blocks[other_index]
-		var facing: int = exit_edge ^ 1
-		var roof: AABB = other.facing_roof(facing)
-		var span: Vector2 = CityBlock.edge_range(roof, facing)
+		var roof: AABB = other_face["box"] as AABB
+		var span: Vector2 = other_face["span"] as Vector2
 		var roof_point: Vector3 = CityBlock.edge_point(roof, facing, c, roof.end.y)
 		if c > span.x + 2.5 and c < span.y - 2.5 and (roof_point - point).dot(out) > 2.0:
 			var door_end: Dictionary = _door_end(index, exit_edge, storey.y)
@@ -887,7 +1180,7 @@ func _extend_tunnel(index: int, storey: InteriorFloor) -> void:
 			if roof.end.y <= walkway_max_roof and _link(door_end, _roof_end(other_index, facing, c), c, style):
 				storey.add_door(exit_edge, c)
 				return
-			if not other.facing_is_annex(facing) and is_equal_approx(other.fit_floor_y(storey.y), storey.y) \
+			if (other_face["roof"] as int) == CityBlock.MASS and is_equal_approx(other.fit_floor_y(storey.y), storey.y) \
 					and not _door_blocked(other, storey.y, facing, c) \
 					and _link(door_end, _door_end(other_index, facing, storey.y), c, style):
 				storey.add_door(exit_edge, c)
@@ -915,8 +1208,8 @@ func _build_blocks() -> void:
 			_base_kit.build(block.mass, start_height, _gate_edge, self)
 			continue
 		_interiors.build_mass(block)
-		if block.has_annex():
-			_add_box(block.annex.get_center(), block.annex.size, block.material)
+		for wing: BuildingWing in block.wings:
+			_add_box(wing.box.get_center(), wing.box.size, block.material)
 		_decorate_building(block)
 
 
@@ -930,13 +1223,13 @@ func _build_roofs() -> void:
 			_build_shaped_roof(block)
 		else:
 			_kit.parapet(block.mass, block.mass_gaps)
-		if block.has_annex():
-			_kit.parapet(block.annex, block.annex_gaps)
+		for k: int in block.wings.size():
+			_build_wing_roof(block, k)
 		if index == _base_block:
 			continue
-		var area: RoofArea = block.area(false)
+		var area: RoofArea = block.area()
 		var roof: AABB = block.mass
-		var forbidden: Array[int] = [block.annex_edge]
+		var forbidden: Array[int] = block.wing_edges()
 		var size: float = roof.size.x * roof.size.z
 		var count: int = modules_per_roof.x if size < 450.0 else (modules_per_roof.y if size < 900.0 else modules_per_roof.z)
 		if _ring(block.cells[0]) > mid_rings + 1 and _kit.rng.randf() < 0.5:
@@ -948,10 +1241,10 @@ func _build_roofs() -> void:
 			if _kit.rng.randf() < 0.5:
 				_modules.decorate(block.notch_area(k), 1, none)
 			_kit.roof_props(block.notch_area(k), prop_chance * 0.6)
-		if block.has_annex():
-			if _kit.rng.randf() < 0.5:
-				_modules.decorate(block.area(true), 1, none)
-			_kit.roof_props(block.area(true), prop_chance * 0.6)
+		for wing: BuildingWing in block.wings:
+			if _kit.rng.randf() < (0.35 if wing.parent >= 0 else 0.6):
+				_modules.decorate(wing.area(), 1, none)
+			_kit.roof_props(wing.area(), prop_chance * 0.8)
 		# Dźwig na wolnym narożniku średnio wysokiego budynku w zewnętrznym pierścieniu.
 		if cranes_left > 0 and _ring(block.cells[0]) == mid_rings + 1 and not free.is_empty() \
 				and roof.end.y > 35.0 and roof.end.y < 80.0 and _kit.rng.randf() < 0.35:
@@ -964,15 +1257,53 @@ func _build_roofs() -> void:
 		# Dwuteownik wystający nad ulicę z krawędzi bez kładki i przybudówki.
 		if _kit.rng.randf() < cantilever_chance:
 			var edge: int = _kit.rng.randi() % 4
-			var used: bool = edge == block.annex_edge
+			var used: bool = block.wing_edges().has(edge)
 			for gap: Vector3 in block.mass_gaps:
 				used = used or int(gap.x) == edge
 			var span: Vector2 = CityBlock.edge_range(roof, edge)
 			var lateral: float = (span.x + span.y) * 0.5 + _kit.rng.randf_range(-3.0, 3.0)
-			if not used and not block.edge_notched(edge, lateral, 2.0):
+			if not used and not block.edge_notched(edge, lateral, 2.0) and _faces_mass(block, edge, lateral):
 				var out: Vector3 = CityBlock.outward(edge)
 				var base: Vector3 = CityBlock.edge_point(roof, edge, lateral, roof.end.y - 0.4)
 				_kit.cantilever(base, out, _kit.rng.randf_range(4.0, 7.0))
+
+
+## Dach skrzydła: attyka bez odcinków przy wyższych bryłach (tam jest ściana), z przerwami na kładki
+## i schody; schody z niego w dół na niższe skrzydło.
+func _build_wing_roof(block: CityBlock, index: int) -> void:
+	var wing: BuildingWing = block.wings[index]
+	var box: AABB = wing.box
+	var openings: Array[Rect2] = []
+	for gap: Vector3 in wing.gaps:
+		openings.append(RooftopKit.gap_rect(box, gap))
+	var others: Array[AABB] = [block.mass]
+	for other: BuildingWing in block.wings:
+		if other != wing:
+			others.append(other.box)
+	for edge: int in 4:
+		var line: Vector3 = CityBlock.edge_point(box, edge, 0.0, 0.0)
+		for other: AABB in others:
+			if other.end.y <= box.end.y + 0.3 or other.position.y > box.end.y - 0.3:
+				continue
+			if CityBlock.edge_point(other, edge ^ 1, 0.0, 0.0).distance_to(line) > 0.01:
+				continue
+			var a: Vector2 = CityBlock.edge_range(box, edge)
+			var b: Vector2 = CityBlock.edge_range(other, edge ^ 1)
+			var lo: float = maxf(a.x, b.x)
+			var hi: float = minf(a.y, b.y)
+			if hi > lo:
+				openings.append(RooftopKit.gap_rect(box, Vector3(edge, (lo + hi) * 0.5, hi - lo + 0.6)))
+	var segments: Array[Array] = []
+	for edge: int in 4:
+		var span: Vector2 = CityBlock.edge_range(box, edge)
+		var a: Vector3 = CityBlock.edge_point(box, edge, span.x, 0.0)
+		var b: Vector3 = CityBlock.edge_point(box, edge, span.y, 0.0)
+		var inward: Vector3 = -CityBlock.outward(edge)
+		segments.append([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(inward.x, inward.z)])
+	_kit.parapet_outline(segments, box.end.y, openings)
+	for plan: Dictionary in block.wing_stairs:
+		if (plan["upper"] as int) == index:
+			_kit.stairs(plan["top"] as Vector3, plan["inward"] as Vector3, plan["rise"] as float, NOTCH_STAIR_WIDTH)
 
 
 ## Dach bloku o kształcie L/T/U albo ze ściętymi narożnikami: attyka po obrysie korony (z przerwami
@@ -1104,8 +1435,8 @@ func _spawn_drones() -> void:
 	var roofs: Array[AABB] = []
 	for block: CityBlock in _blocks:
 		roofs.append(block.mass)
-		if block.has_annex():
-			roofs.append(block.annex)
+		for wing: BuildingWing in block.wings:
+			roofs.append(wing.box)
 	for k: int in drone_count:
 		var angle: float = TAU * (float(k) + rng.randf_range(-0.3, 0.3)) / float(drone_count)
 		var dist: float = rng.randf_range(drone_min_distance, drone_max_distance)

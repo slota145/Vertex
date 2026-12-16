@@ -250,6 +250,10 @@ w powietrze, a strzał w locie go kończy.
        W środku **pomieszczenia** (okna, rdzeń do obejścia, zasłony w kątach) albo **tunele na wylot**
        (skrzynie przy ścianach) z wyjściem na kolejną kładkę, dach sąsiada albo balkon. Kilka pomieszczeń
        z balkonami w wysokich budynkach (wejście z linki). Mostki w połowie wysokości łączą drzwi z drzwiami.
+     - ✅ **Węzły (wieże ze skrzydłami):** w pierścieniach wokół bazy część budynków to wysoka wieża
+       z 2–4 niższymi skrzydłami na różnych wysokościach i piętrami na skrzydłach. Warstwy łączą schody,
+       z dachów skrzydeł drzwi prowadzą do wieży (tunel na wylot do kładki albo balkonu), kładki z różnych
+       skrzydeł do sąsiadów — każdy węzeł to mini‑poziom FPS z kilkoma piętrami walki.
      - 📝 Wrogowie muszą umieć z tego korzystać (chodzenie po kładkach, chowanie się za zasłonami).
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.

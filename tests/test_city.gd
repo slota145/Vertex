@@ -44,7 +44,7 @@ func _run() -> void:
 	var annexes: int = 0
 	var merged: int = 0
 	for block: CityBlock in blocks:
-		annexes += int(block.has_annex())
+		annexes += int(block.has_wings())
 		merged += int(block.cells.size() > 1)
 		for storey: InteriorFloor in block.floors:
 			if storey.kind == InteriorFloor.Kind.TUNNEL:
@@ -126,6 +126,43 @@ func _run() -> void:
 		await _walk_notch_stairs(notched[0])
 	if not chamfered.is_empty():
 		await _test_chamfer_mantle(chamfered[0])
+
+	# Węzły: wieża ze skrzydłami na kilku poziomach, schody między nimi i drzwi z dachów do wieży.
+	var hubs: Array[CityBlock] = []
+	var wing_stairs: Array[Dictionary] = []
+	var wing_doors: Array[Dictionary] = []
+	for block: CityBlock in blocks:
+		if not block.is_hub():
+			continue
+		hubs.append(block)
+		for plan: Dictionary in block.wing_stairs:
+			wing_stairs.append({"block": block, "plan": plan})
+		for wing: BuildingWing in block.wings:
+			for storey: InteriorFloor in block.floors:
+				if absf(storey.y - wing.top()) > 0.01:
+					continue
+				for door: Vector3 in storey.doors:
+					if int(door.x) == wing.tower_edge:
+						wing_doors.append({"block": block, "wing": wing, "floor": storey, "door": door})
+	var levels: int = 0
+	for block: CityBlock in hubs:
+		var tops: Array[float] = []
+		for wing: BuildingWing in block.wings:
+			if not tops.has(snappedf(wing.top(), 0.1)):
+				tops.append(snappedf(wing.top(), 0.1))
+		levels = maxi(levels, tops.size())
+	print("  węzły: %d, schody między skrzydłami: %d, drzwi ze skrzydeł do wieży: %d, najwięcej poziomów skrzydeł: %d" \
+			% [hubs.size(), wing_stairs.size(), wing_doors.size(), levels])
+	_check(hubs.size() >= 4, "węzły (wieża ze skrzydłami): %d" % hubs.size())
+	_check(wing_stairs.size() >= 4, "schody między poziomami skrzydeł: %d" % wing_stairs.size())
+	_check(wing_doors.size() >= 4, "drzwi z dachów skrzydeł do wieży: %d" % wing_doors.size())
+	_check(levels >= 3, "węzeł z co najmniej 3 poziomami dachów skrzydeł: %d" % levels)
+	wing_stairs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return ((a["plan"] as Dictionary)["rise"] as float) > ((b["plan"] as Dictionary)["rise"] as float))
+	for entry: Dictionary in wing_stairs.slice(0, 2):
+		await _walk_wing_stairs(entry["block"] as CityBlock, entry["plan"] as Dictionary)
+	if not wing_doors.is_empty():
+		await _walk_wing_door(wing_doors[0])
 
 	# Z hali bazy prosto przez punkt kontrolny i bramę, kładką na dach przed bazą.
 	var gate_walkway: Dictionary = from_base[0]
@@ -295,7 +332,7 @@ func _test_parapet_mantle(block: CityBlock) -> void:
 	var edge: int = -1
 	for candidate: int in 4:
 		var mid: float = (CityBlock.edge_range(roof, candidate).x + CityBlock.edge_range(roof, candidate).y) * 0.5
-		var used: bool = candidate == block.annex_edge or (block.edge_notched(candidate, mid + 5.0, 1.0)
+		var used: bool = block.wing_edges().has(candidate) or (block.edge_notched(candidate, mid + 5.0, 1.0)
 				and block.edge_notched(candidate, mid - 5.0, 1.0))
 		for gap: Vector3 in block.mass_gaps:
 			used = used or int(gap.x) == candidate
@@ -354,6 +391,40 @@ func _walk_notch_stairs(block: CityBlock) -> void:
 	p = _player.global_position
 	_check(absf(p.y - block.crown_floor) < 0.3 and _inside_xz(p, notch),
 			"z korony schodami w dół na taras (y %.1f, cel %.1f)" % [p.y, block.crown_floor])
+
+
+## Z niższego skrzydła schodami na wyższe (albo na piętro) i z powrotem.
+func _walk_wing_stairs(block: CityBlock, plan: Dictionary) -> void:
+	var top: Vector3 = plan["top"] as Vector3
+	var inward: Vector3 = plan["inward"] as Vector3
+	var rise: float = plan["rise"] as float
+	var run: float = RooftopKit.stairs_run(rise)
+	var lower: BuildingWing = block.wings[plan["lower"] as int]
+	var upper: BuildingWing = block.wings[plan["upper"] as int]
+	var bottom: Vector3 = top + inward * (run + 0.8)
+	bottom.y = lower.top()
+	await _walk(bottom, -inward, run + 3.0)
+	var p: Vector3 = _player.global_position
+	_check(absf(p.y - upper.top()) < 0.3 and _inside_xz(p, upper.box),
+			"schodami ze skrzydła %.1f m na skrzydło %.1f m (y %.1f)" % [lower.top(), upper.top(), p.y])
+	await _walk(top - inward * 1.5 + Vector3.UP * 0.05, inward, run + 2.5)
+	p = _player.global_position
+	_check(absf(p.y - lower.top()) < 0.3 and _inside_xz(p, lower.box),
+			"schodami w dół na skrzydło %.1f m (y %.1f)" % [lower.top(), p.y])
+
+
+## Z dachu skrzydła drzwiami do wieży.
+func _walk_wing_door(entry: Dictionary) -> void:
+	var block: CityBlock = entry["block"] as CityBlock
+	var storey: InteriorFloor = entry["floor"] as InteriorFloor
+	var door: Vector3 = entry["door"] as Vector3
+	var out: Vector3 = CityBlock.outward(int(door.x))
+	var point: Vector3 = CityBlock.edge_point(block.mass, int(door.x), door.y, storey.y)
+	await _walk(point + out * 2.5, -out, 6.0)
+	var p: Vector3 = _player.global_position
+	_check(_inside_xz(p, block.mass.grow(-0.7)) and absf(p.y - storey.y) < 0.3,
+			"z dachu skrzydła drzwiami do wieży (%s, podłoga %.1f m, y %.1f)" \
+			% ["tunel" if storey.kind == InteriorFloor.Kind.TUNNEL else "pomieszczenie", storey.y, p.y])
 
 
 ## Wejście na dach przez ukośną attykę ściętego narożnika.

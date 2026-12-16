@@ -56,6 +56,35 @@ func _run() -> void:
 	_aim_at(player, base_pos + Vector3(70, 0, -70))
 	await _frames(1)
 	await _shot(out_dir + "/shot_modules.png")
+	# Węzeł: wieża ze skrzydłami na kilku poziomach.
+	var hub: CityBlock = null
+	for block: CityBlock in level.get("_blocks") as Array[CityBlock]:
+		if block.wings.size() >= 3 and (hub == null or block.mass.get_center().distance_to(base_pos)
+				< hub.mass.get_center().distance_to(base_pos)):
+			hub = block
+	if hub != null:
+		var hub_center: Vector3 = hub.bounds().get_center()
+		hub_center.y = hub.wings[0].top()
+		var view_dir: Vector3 = (hub.bounds().get_center() - hub.mass.get_center()).normalized()
+		view_dir.y = 0.0
+		if view_dir.length() < 0.1:
+			view_dir = Vector3(-1, 0, 1)
+		player.global_position = hub_center + view_dir.normalized() * 34.0 + Vector3(0, 16, 0)
+		player.velocity = Vector3.ZERO
+		_aim_at(player, hub_center + Vector3(0, 10, 0))
+		await _frames(1)
+		await _shot(out_dir + "/shot_hub.png")
+		player.respawn()
+		await _physics_frames(2)
+		var wing: BuildingWing = hub.wings[0]
+		var stand: Vector3 = wing.area().walk.get_center()
+		stand.y = wing.top()
+		player.global_position = stand + Vector3.UP * 0.1
+		player.velocity = Vector3.ZERO
+		await _physics_frames(3)
+		_aim_at(player, hub.mass.get_center() + Vector3(0, wing.top() + 6.0 - hub.mass.get_center().y, 0))
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_hub_fpp.png")
 	# Dach w kształcie L/T/U z tarasem (koncept F6): z góry i z tarasu na schody.
 	var nearest: CityBlock = null
 	for block: CityBlock in level.get("_blocks") as Array[CityBlock]:

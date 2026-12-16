@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -59,21 +59,30 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
-  opcjonalna niższa przybudówka `annex` na krawędzi `annex_edge`, przerwy w attykach i puste poziomy `floors`
+  niższe skrzydła `wings` (`BuildingWing`, `scripts/levels/building_wing.gd`: `box`, `tower_edge`, `parent` = skrzydło
+  pod piętrem/„tierem”, `gaps`, `holes`), przerwy w attykach i puste poziomy `floors`
   (`InteriorFloor`: ROOM albo TUNNEL, drzwi jako Vector3(krawędź, środek, szerokość), balkony).
   **Kształty brył** (koncept F6, `_shape_block`, ziarno `random_seed + 404`): `CityBlock.chamfers` = pionowo ścięte
   narożniki (obrys `footprint()`, ściany wnętrz `wall_range()`), `notches` = wycięcia w koronie (dach z góry L/T/U),
   czyli tarasy na wysokości `crown_floor` (3–6 m niżej) ze schodami z korony (`notch_stairs`). Koronę budują
   `crown_pieces()` (graniastosłupy `CityMeshBuilder.add_prism`), attykę `crown_outline()` + `RooftopKit.parapet_outline()`.
+  **Węzły (huby)** (`_plan_hub`, ziarno `random_seed + 505`, `hub_chance`, `hub_tower_rise`, `hub_tier_chance`):
+  w pierścieniach średniego poziomu komórka staje się wieżą (`mass`, +26–50 m) z 2–4 skrzydłami na różnych
+  wysokościach i piętrami-tierami na skrzydłach. Sąsiednie warstwy różniące się o 2,4–6 m łączą schody
+  (`CityBlock.wing_stairs`: {top, inward, rise, upper, lower}), z dachów skrzydeł drzwi prowadzą do wieży
+  (pomieszczenia/tunele na wylot). Dachy bloku adresuje id: `CityBlock.MASS` (-1) albo indeks skrzydła
+  (`roof_box(id)`, `roof_area(id)`, `add_gap(id, gap)`); zewnętrzne lica: `faces(edge)` / `face_at(edge, lateral)`.
+  `wing_blocks_door()` i `blind_edges(level)` pilnują, żeby drzwi i okna nie wychodziły w skrzydło.
   `RoofArea.walk` = prostokąt na pewno pod nogami (bez wycięć i ścięć); `get_roofs()` zwraca właśnie te prostokąty.
   Wysokości komórek planuje `_plan_heights` (sąsiad zwykle ±6 m). Wokół bazy `mid_rings` pierścieni dachów
   „średniego poziomu”, połączonych kładkami. **Kładki są zawsze poziome**: różnicę do `stair_max_rise` (6 m)
   pokonują schody na niższym dachu (`RooftopKit.stairs()`, nachylenie `STAIR_SLOPE`, niewidzialna rampa kolizji),
   większą — drzwi w wyższej bryle. `walkways`: słowniki {from, to, start, end, kind „roof”/„door”, style,
-  from_box, to_box, from_y, to_y, from_run, to_run} (`*_y` = poziom końca, `*_run` = długość schodów, 0 = brak);
+  from_box, to_box, from_y, to_y, from_run, to_run}
+  (końce kładek w planowaniu niosą `roof_id`) (`*_y` = poziom końca, `*_run` = długość schodów, 0 = brak);
   „door” = do drzwi wyższej bryły, wyjście z tunelu albo mostek drzwi–drzwi. Style `RooftopKit.Style`:
   TRUSS, CORRIDOR, PIPES, SUSPENSION, BOOM.
-  Miejsce na dachu rezerwuje `RoofArea` (`scripts/levels/roof_area.gd`, `CityBlock.area(is_annex)`): środek wolny
+  Miejsce na dachu rezerwuje `RoofArea` (`scripts/levels/roof_area.gd`, `CityBlock.roof_area(id)`): środek wolny
   dla celów zleceń, lądowania kładek i schody najpierw, potem `RoofModules` (`scripts/levels/roof_modules.gd`:
   nadbudówka, taras, billboard, chłodnie, anteny, szklarnia, rusztowanie, lądowisko), na końcu rekwizyty w narożnikach.
   **Baza oporu jest ukryta w budynku** (`BaseKit`, `scripts/levels/base_kit.gd`, koncepty G1–G3): hala 9 m
@@ -85,7 +94,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Klocki dachów wg konceptów A3/D1/F2 w `RooftopKit` (`scripts/levels/rooftop_kit.gd`): kładki, schody, attyka
   z przerwami na kładki, rekwizyty, wystające belki, kable, dźwigi. Rekwizyty i wnętrza mają osobne ziarna
   (`random_seed + 202` / `+ 303`).
-  `get_roofs()` = dachy brył i przybudówek poza bazą (strażnicy, zlecenia, drony).
+  `get_roofs()` = dachy brył i skrzydeł poza bazą (strażnicy, zlecenia, drony).
   **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`/`add_prism`/`add_collision_box`, na końcu `build()`):
   scalone siatki na materiał i kawałek mapy (90 m) + jedno `StaticBody3D` z kształtami na kawałek (budżet telefonu).
   Nie dodawaj geometrii miasta jako osobnych węzłów.
