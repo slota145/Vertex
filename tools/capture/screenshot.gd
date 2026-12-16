@@ -20,6 +20,7 @@ func _run() -> void:
 	await _frames(20)
 	await _shot(out_dir + "/shot_spawn.png")
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
+	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 
 	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
@@ -377,6 +378,57 @@ func _guard_cover_shots(city: GrayboxCity, player: Player, out_dir: String) -> v
 			await _shot(out_dir + "/shot_guard_peek.png")
 		if crouched and peeked:
 			break
+	player.health.max_health = 100.0
+	player.respawn()
+	await _physics_frames(2)
+
+
+## Wieżyczka celująca laserem i pies w skoku (gracz obok, nieśmiertelny na czas zdjęć).
+func _turret_hound_shots(city: GrayboxCity, player: Player, out_dir: String) -> void:
+	var network: PatrolNetwork = city.patrol_network
+	player.health.max_health = 100000.0
+	player.health.reset()
+	var turret: TurretEnemy = null
+	var hound: HoundEnemy = null
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		if node is TurretEnemy and turret == null:
+			turret = node as TurretEnemy
+		elif node is HoundEnemy and hound == null:
+			hound = node as HoundEnemy
+	if turret != null:
+		var stand: int = network.nearest(turret.global_position + Vector3(0, 0, 0), 12.0, 1.0)
+		var best: Vector3 = Vector3.INF
+		for id: int in network.points_near(turret.global_position, 12.0):
+			var p: Vector3 = network.get_point(id)
+			var d: float = Vector2(p.x - turret.global_position.x, p.z - turret.global_position.z).length()
+			if absf(p.y - turret.global_position.y) < 0.5 and d > 6.0 and d < 10.0:
+				best = p
+				break
+		if stand >= 0 and best.is_finite():
+			for t: int in 60 * 8:
+				player.global_position = best + Vector3.UP * 0.1
+				player.velocity = Vector3.ZERO
+				_aim_at(player, turret.get_aim_point())
+				await get_tree().physics_frame
+				if turret.get("_telegraph_left") as float > turret.telegraph_time * 0.4:
+					await _shot(out_dir + "/shot_turret.png")
+					break
+	if hound != null:
+		var spot: Vector3 = Vector3.INF
+		for id: int in network.points_near(hound.global_position, 10.0):
+			var p: Vector3 = network.get_point(id)
+			if absf(p.y - hound.global_position.y) < 0.3 and p.distance_to(hound.global_position) > 7.0:
+				spot = p
+				break
+		if spot.is_finite():
+			for t: int in 60 * 8:
+				player.global_position = spot + Vector3.UP * 0.1
+				player.velocity = Vector3.ZERO
+				_aim_at(player, hound.get_aim_point())
+				await get_tree().physics_frame
+				if hound.state == HoundEnemy.State.LEAP and hound.get("_state_time") as float > 0.12:
+					await _shot(out_dir + "/shot_hound.png")
+					break
 	player.health.max_health = 100.0
 	player.respawn()
 	await _physics_frames(2)

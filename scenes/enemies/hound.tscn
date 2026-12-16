@@ -1,0 +1,14 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/hound_enemy.gd" id="1_hound"]
+[ext_resource type="Resource" path="res://resources/loot_tables/hound_loot.tres" id="2_loot"]
+
+[node name="Hound" type="CharacterBody3D"]
+script = ExtResource("1_hound")
+max_health = 80.0
+respawn_time = 25.0
+loot_table = ExtResource("2_loot")
+sight_range = 35.0
+track_range = 55.0
+forget_time = 8.0
+reaction_time = 0.6

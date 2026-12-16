@@ -15,6 +15,8 @@ signal patrol_network_ready
 
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
+const TURRET_SCENE: PackedScene = preload("res://scenes/enemies/turret.tscn")
+const HOUND_SCENE: PackedScene = preload("res://scenes/enemies/hound.tscn")
 const NOTCH_STAIR_WIDTH: float = 2.4
 
 @export var random_seed: int = 1337
@@ -77,6 +79,13 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var guard_count: int = 8
 ## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
 @export var guard_max_roof: float = 70.0
+@export var turret_count: int = 6
+## Wieżyczki i psy stoją dalej od bazy niż strażnicy (o tyle metrów za strefą bez wrogów).
+@export var heavy_enemy_margin: float = 15.0
+@export var turret_spacing: float = 35.0
+@export var hound_packs: int = 3
+@export var hound_pack_size: int = 2
+@export var hound_pack_spacing: float = 45.0
 ## Promień (poziomy, od środka bazy) strefy bez wrogów: nie ma tu strażników ani punktów ich patrolu.
 @export var enemy_safe_radius: float = 55.0
 @export var drone_count: int = 5
@@ -143,6 +152,7 @@ func _ready() -> void:
 	_builder.build(self)
 	_create_base()
 	_spawn_guards()
+	_spawn_turrets()
 	_spawn_drones()
 	add_to_group("city")
 	_setup_patrols()
@@ -1455,6 +1465,93 @@ func _spawn_guards() -> void:
 		placed += 1
 
 
+## Wieżyczki w narożnikach dachów (od strony dachu patrzą na zewnątrz), z dala od bazy i od siebie.
+func _spawn_turrets() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 707
+	var base: Vector3 = _base_center()
+	var areas: Array[RoofArea] = []
+	for area: RoofArea in _enemy_areas(walkway_max_roof + 25.0):
+		var c: Vector3 = area.walk.get_center()
+		var dist: float = Vector2(c.x - base.x, c.z - base.z).length()
+		if dist > enemy_safe_radius + heavy_enemy_margin and dist < 170.0 and area.walk.size.x > 6.0 \
+				and area.walk.size.z > 6.0:
+			areas.append(area)
+	for k: int in range(areas.size() - 1, 0, -1):
+		var swap: int = rng.randi() % (k + 1)
+		var tmp: RoofArea = areas[k]
+		areas[k] = areas[swap]
+		areas[swap] = tmp
+	var placed: Array[Vector3] = []
+	for area: RoofArea in areas:
+		if placed.size() >= turret_count:
+			break
+		var roof: AABB = area.walk
+		var center := Vector2(roof.get_center().x, roof.get_center().z)
+		for corner: Vector2 in CityBlock.CORNERS:
+			var spot := Vector2(roof.get_center().x + corner.x * (roof.size.x * 0.5 - 1.4),
+					roof.get_center().z + corner.y * (roof.size.z * 0.5 - 1.4))
+			var pos := Vector3(spot.x, roof.end.y, spot.y)
+			var too_close: bool = in_safe_zone(pos)
+			for other: Vector3 in placed:
+				too_close = too_close or other.distance_to(pos) < turret_spacing
+			if too_close or not area.try_reserve(RoofArea.rect_around(spot, Vector2(1.8, 1.8))):
+				continue
+			var turret := TURRET_SCENE.instantiate() as TurretEnemy
+			turret.position = pos
+			var out: Vector2 = spot - center
+			turret.rotation.y = atan2(-out.x, -out.y)
+			add_child(turret)
+			placed.append(pos)
+			break
+
+
+## Stada psów na otwartych punktach sieci (z dala od bazy, od strażników i od siebie).
+func _spawn_hounds(network: PatrolNetwork) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 808
+	var base: Vector3 = _base_center()
+	var others: Array[Vector3] = []
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		if node is GuardEnemy or node is TurretEnemy:
+			others.append((node as Node3D).global_position)
+	var ids: Array[int] = []
+	for id: int in network.point_count():
+		var p: Vector3 = network.get_point(id)
+		var dist: float = Vector2(p.x - base.x, p.z - base.z).length()
+		if not network.is_link(id) and network.astar.get_point_connections(id).size() >= 6 \
+				and dist > enemy_safe_radius + heavy_enemy_margin and dist < 170.0:
+			ids.append(id)
+	for k: int in range(ids.size() - 1, 0, -1):
+		var swap: int = rng.randi() % (k + 1)
+		var tmp: int = ids[k]
+		ids[k] = ids[swap]
+		ids[swap] = tmp
+	var packs: Array[Vector3] = []
+	for id: int in ids:
+		if packs.size() >= hound_packs:
+			break
+		var p: Vector3 = network.get_point(id)
+		var crowded: bool = false
+		for other: Vector3 in packs:
+			crowded = crowded or other.distance_to(p) < hound_pack_spacing
+		for other: Vector3 in others:
+			crowded = crowded or other.distance_to(p) < 12.0
+		if crowded:
+			continue
+		packs.append(p)
+		var spots: Array[int] = [id]
+		for near: int in network.astar.get_point_connections(id):
+			if spots.size() < hound_pack_size and not network.is_link(near):
+				spots.append(near)
+		for spot: int in spots:
+			var hound := HOUND_SCENE.instantiate() as HoundEnemy
+			hound.position = network.get_point(spot) + Vector3.UP * 0.05
+			hound.rotation.y = rng.randf() * TAU
+			add_child(hound)
+			hound.set_network(network)
+
+
 func _base_center() -> Vector3:
 	var mid: int = grid_size / 2
 	return _cell_center(mid, mid)
@@ -1512,6 +1609,7 @@ func _setup_patrols() -> void:
 		var guard := node as GuardEnemy
 		if guard != null and guard.network == null:
 			guard.set_network(network)
+	_spawn_hounds(network)
 	print("Sieć patrolowa: %d punktów, %d łączy, %d ms" % [network.point_count(), links,
 			Time.get_ticks_msec() - started])
 	patrol_network_ready.emit()

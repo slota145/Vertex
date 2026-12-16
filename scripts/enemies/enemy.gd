@@ -154,6 +154,17 @@ func _can_fire() -> bool:
 	return is_armed and _sees_player
 
 
+## Kierunek strzału przed rozrzutem: domyślnie prosto w gracza (wieżyczka: wzdłuż lufy).
+func _shot_direction(from: Vector3) -> Vector3:
+	return (_player.global_position + Vector3(0, 1.1, 0) - from).normalized()
+
+
+## Alarm z zewnątrz (np. od towarzysza ze stada).
+func alert() -> void:
+	if is_alive():
+		_alert()
+
+
 # --- wspólna logika ---------------------------------------------------------
 
 func _find_player() -> bool:
@@ -246,9 +257,8 @@ func _stop_firing() -> void:
 
 func _shoot() -> void:
 	var from: Vector3 = _muzzle.global_position
-	var target: Vector3 = _player.global_position + Vector3(0, 1.1, 0)
 	var spread: float = base_spread_deg + spread_per_speed_deg * _player.velocity.length()
-	var dir: Vector3 = Fx.random_in_cone((target - from).normalized(), deg_to_rad(spread))
+	var dir: Vector3 = Fx.random_in_cone(_shot_direction(from), deg_to_rad(spread))
 	var end: Vector3 = from + dir * 150.0
 	var query := PhysicsRayQueryParameters3D.create(from, end, 1 | 2, [get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)

@@ -46,8 +46,7 @@ var cover_id: int = -1
 var _strafe_dir: float = 1.0
 var _strafe_timer: float = 0.0
 var _home: Vector3
-var _path: PackedVector3Array = PackedVector3Array()
-var _path_index: int = 0
+var _mover := PathFollower.new()
 var _wait: float = 0.0
 var _state_time: float = 0.0
 var _phase_left: float = 0.0
@@ -55,8 +54,6 @@ var _cover_kind: PatrolNetwork.Cover = PatrolNetwork.Cover.NONE
 var _peek_pos: Vector3 = Vector3.INF
 var _crouch: float = 0.0
 var _crouch_target: float = 0.0
-var _progress_pos: Vector3 = Vector3.ZERO
-var _progress_time: float = 0.0
 var _was_firing: bool = false
 var _network_checked: bool = false
 var _cover_retry: float = 0.0
@@ -96,7 +93,7 @@ func set_network(value: PatrolNetwork) -> void:
 	_network_checked = true
 	state = State.PATROL
 	_home = global_position
-	_path = PackedVector3Array()
+	_mover.clear()
 	_wait = randf_range(0.0, patrol_pause.y)
 
 
@@ -149,7 +146,7 @@ func _on_part_broken(part: EnemyPart) -> void:
 func _on_calm() -> void:
 	_leave_cover()
 	state = State.PATROL
-	_path = PackedVector3Array()
+	_mover.clear()
 	_wait = randf_range(patrol_pause.x, patrol_pause.y)
 
 
@@ -161,7 +158,7 @@ func _on_respawn() -> void:
 	state = State.PATROL
 	_crouch = 0.0
 	_crouch_target = 0.0
-	_path = PackedVector3Array()
+	_mover.clear()
 	_wait = randf_range(patrol_pause.x, patrol_pause.y)
 
 
@@ -177,9 +174,9 @@ func _try_join_network() -> void:
 
 func _update_patrol(delta: float) -> void:
 	_crouch_target = 0.0
-	if _path_index < _path.size():
+	if _mover.is_active():
 		if _follow_path(walk_speed, delta):
-			_path = PackedVector3Array()
+			_mover.clear()
 			_wait = randf_range(patrol_pause.x, patrol_pause.y)
 		return
 	velocity.x = 0.0
@@ -209,43 +206,17 @@ func _pick_patrol_target() -> void:
 
 
 func _set_path(path: PackedVector3Array) -> void:
-	_path = path
-	_path_index = 1 if path.size() > 1 else 0
-	_progress_pos = global_position
-	_progress_time = 0.0
+	_mover.set_path(path, global_position)
 
 
 ## Idzie do kolejnych punktów ścieżki; true = dotarł do końca (albo utknął).
 func _follow_path(speed: float, delta: float) -> bool:
-	if _path_index >= _path.size():
-		return true
-	var target: Vector3 = _path[_path_index]
-	var flat := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
-	if flat.length() < 0.35 and absf(target.y - global_position.y) < 1.5:
-		_path_index += 1
-		if _path_index >= _path.size():
-			velocity.x = 0.0
-			velocity.z = 0.0
-			return true
-		target = _path[_path_index]
-		flat = Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
-	var move: Vector3 = flat.normalized() * minf(speed, flat.length() / maxf(delta, 0.001))
+	var move: Vector3 = _mover.step(global_position, speed, delta)
 	velocity.x = move.x
 	velocity.z = move.z
 	if not is_alert:
-		_face_direction(flat, delta)
-	# Utknął (np. o wroga albo luźny łup): porzuca ścieżkę.
-	_progress_time += delta
-	if _progress_time > 1.5:
-		var moved: float = global_position.distance_to(_progress_pos)
-		_progress_pos = global_position
-		_progress_time = 0.0
-		if moved < 0.4:
-			_path_index = _path.size()
-			velocity.x = 0.0
-			velocity.z = 0.0
-			return true
-	return false
+		_face_direction(move, delta)
+	return not _mover.is_active()
 
 
 # --- walka zza osłon --------------------------------------------------------

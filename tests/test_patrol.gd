@@ -54,6 +54,28 @@ func _run() -> void:
 	print("  sieć: %d punktów, osłony niskie %d / wysokie %d (punkt×kierunek)" % [network.point_count(), low, high])
 	_check(network.point_count() > 300 and zone_points == 0, "punkty sieci poza strefą bazy")
 	_check(low > 100 and high > 50, "osłony niskie i wysokie")
+	# Wieżyczki i psy: są w mieście, dalej od bazy niż strefa bez wrogów.
+	var turrets: int = 0
+	var hounds: int = 0
+	var heavy_near: int = 0
+	var hounds_on_network: int = 0
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if not (enemy is TurretEnemy or enemy is HoundEnemy):
+			continue
+		if enemy is TurretEnemy:
+			turrets += 1
+		else:
+			hounds += 1
+			if (enemy as HoundEnemy).network == network and network.nearest(enemy.global_position, 2.0) >= 0:
+				hounds_on_network += 1
+		var base: Vector3 = _city.get_base_roof_point()
+		if Vector2(enemy.global_position.x - base.x, enemy.global_position.z - base.z).length() \
+				< _city.enemy_safe_radius + _city.heavy_enemy_margin:
+			heavy_near += 1
+	_check(turrets >= 4 and hounds >= 4 and heavy_near == 0,
+			"wieżyczki (%d) i psy (%d) z dala od bazy" % [turrets, hounds])
+	_check(hounds_on_network == hounds, "psy stoją na sieci patrolowej")
 	for guard: GuardEnemy in guards:
 		_check(guard.network == network, "strażnik %s dostał sieć" % guard.name)
 		guard.queue_free()

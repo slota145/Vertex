@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, test_enemies — wieżyczka i czworonóg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -138,6 +138,16 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
     (`add_link`), `AStar3D`, osłony w 8 kierunkach (LOW = zasłania na 0,9 m, HIGH = też na 1,55 m), rezerwacja
     osłon (`claim`). Buduje ją `GrayboxCity._setup_patrols()` po 2 klatkach fizyki (`patrol_network_ready`) i
     daje strażnikom (`GuardEnemy.set_network`); strażnicy ze zleceń biorą ją z miasta (grupa `city`).
+  - `TurretEnemy` (`scenes/enemies/turret.tscn`, `turret_loot.tres`): stoi w narożniku dachu, głowica (`_head`,
+    `_barrel_pivot`) obraca się z `yaw_speed`/`pitch_speed`, seria tylko w stożku `fire_cone_deg` wzdłuż lufy
+    (`Enemy._shot_direction()`), laser podczas ostrzeżenia. Części: tarcza z przodu (chroni sensor od frontu),
+    lufa = broń, sensor na grzbiecie = krytyk. Spawn `GrayboxCity._spawn_turrets()` (`turret_count`, ziarno `+ 707`).
+  - `HoundEnemy` (`scenes/enemies/hound.tscn`, `hound_loot.tres`): czworonóg bez broni, `State` PATROL → CHASE
+    (ścieżka do punktu sieci pod graczem co `repath_time`) / WAIT (gracz poza siecią) → WINDUP → LEAP (ugryzienie
+    `bite_damage`) → RECOVER; alarmuje stado (`Enemy.alert()`), nogi spowalniają (`LEG_SPEED`, bez 2 nóg nie skacze),
+    głowa = krytyk, spadnięcie z dachu = śmierć. Stada spawnuje `_spawn_hounds()` po zbudowaniu sieci (`hound_packs`,
+    ziarno `+ 808`). Ruch po sieci (strażnik i pies) prowadzi `PathFollower` (`scripts/enemies/path_follower.gd`).
+    Wieżyczki i psy stoją co najmniej `enemy_safe_radius + heavy_enemy_margin` od bazy.
   - **Strefa bez wrogów**: `GrayboxCity.enemy_safe_radius` (55 m od środka bazy, `in_safe_zone()`) + dach przed
     bramą — bez spawnu strażników, punktów sieci i celów zleceń (`_enemy_areas()`).
   - `DroneEnemy` (`scenes/enemies/drone.tscn`): `MOTION_MODE_FLOATING`, tryby PATROL → COMBAT (krąży nad graczem

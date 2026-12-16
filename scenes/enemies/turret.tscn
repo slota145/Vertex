@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/turret_enemy.gd" id="1_turret"]
+[ext_resource type="Resource" path="res://resources/loot_tables/turret_loot.tres" id="2_loot"]
+
+[node name="Turret" type="CharacterBody3D"]
+script = ExtResource("1_turret")
+max_health = 160.0
+respawn_time = 30.0
+loot_table = ExtResource("2_loot")
+sight_range = 50.0
+track_range = 70.0
+forget_time = 6.0
+reaction_time = 0.8
+shot_damage = 4.0
+shots_per_burst = 6
+shot_interval = 0.09
+telegraph_time = 0.7
+burst_cooldown_min = 1.8
+burst_cooldown_max = 2.8
+base_spread_deg = 2.5
+spread_per_speed_deg = 0.15

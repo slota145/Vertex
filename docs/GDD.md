@@ -226,8 +226,13 @@ w powietrze, a strzał w locie go kończy.
      Sprzedaż: złom (2 kr/szt.) i moduły ze schowka.
    - ✅ **Amunicja ograniczona i zapisywana:** zapas 180 na start, limit 360. Wrogowie: 40% szansy na paczkę
      15–30 naboi (magnes jak złom, trafia od razu do zapasu, nie przepada po śmierci).
+   - ✅ **Wieżyczka:** stoi w narożnikach dachów, głowica obraca się powoli (szybki ruch ją wyprzedza),
+     przed serią celuje laserem. Tarcza chroni sensor od frontu — trzeba zajść z boku albo z góry; odstrzelona
+     lufa rozbraja.
+   - ✅ **Czworonóg (pies):** stada po 2, biegają po dachach, kładkach i schodach, z bliska przysiadają i skaczą
+     z ugryzieniem. Odstrzelone nogi spowalniają (bez dwóch nie skacze), głowa to krytyk.
    - 📝 Do zrobienia: wydawanie kredytów na ruch oporu, więcej rodzajów zleceń (eskorta, obrona kryjówki),
-     poziomy trudności, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
+     poziomy trudności, kolejne archetypy (ciężki mech).
    - 🚧 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
      jak w zwykłego FPS-a (jeśli gracz chce):
      - ✅ Pierścienie dachów „średniego poziomu” wokół bazy (koncept A3), wysokości od 18 do 75 m, kilka
