@@ -169,6 +169,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `get_marker_position()` = znacznik „BAZA” na HUD. Śmierć: `Inventory.lose_carried()` emituje `carried_dropped`,
   `LootDropper` stawia `LootCache` (`scripts/loot/loot_cache.gd`, grupa `loot_cache`, najwyżej jedna) w
   `Player.get_safe_position()` (ostatnia pozycja na podłodze); podejście → `Inventory.recover()`.
+  Upadek poniżej `Player.fall_death_y` = śmierć (`HealthComponent.kill()`), nie teleport.
   Warsztat `scenes/ui/workshop.tscn` (zwykłe kontrolki, pauzuje grę, `PROCESS_MODE_ALWAYS`): wybór modułu
   (slot albo schowek) → panel z porównaniem (`_compare_lines`) i akcjami za złom.
   **Złom = sprzęt (warsztat), kredyty = ludzie i usługi (handlarz, ruch oporu).** Ceny warsztatu: `CraftingData`

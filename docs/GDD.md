@@ -154,6 +154,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - ✅ **Odzyskanie łupu (jedna szansa):** po śmierci niesiony łup zostaje w skrzynce z czerwonym słupem
   w ostatnim miejscu, gdzie gracz stał (znacznik „TWÓJ ŁUP” na HUD). Podejście oddaje łup do niesionych;
   kolejna śmierć przed odzyskaniem kasuje starą skrzynkę. Skrzynka nie przetrwa wyjścia z gry.
+- ✅ **Upadek pod miasto zabija** (poniżej −30 m); łup zostaje w ostatnim miejscu, gdzie gracz stał na podłodze.
 - 💡 Rozszerzenia: kryjówki ruchu oporu
   w mieście jako dodatkowe punkty zdania łupu (odblokowywane wraz z rozwojem oporu),
   rosnące ryzyko: im więcej niesiesz, tym bardziej polują na ciebie maszyny.

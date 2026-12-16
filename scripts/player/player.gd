@@ -85,7 +85,8 @@ signal weapon_switched(weapon: Weapon)
 @export var crouch_height: float = 1.1
 ## Odległość oczu od czubka głowy.
 @export var eye_offset: float = 0.2
-@export var fall_reset_y: float = -30.0
+## Upadek poniżej tej wysokości (pod miasto) zabija; łup zostaje w `get_safe_position()`.
+@export var fall_death_y: float = -30.0
 
 var gas: float = 0.0
 var is_boosting: bool = false
@@ -237,8 +238,8 @@ func _physics_process(delta: float) -> void:
 	elif not _mantling:
 		_safe_position = global_position
 	_update_camera_effects(delta)
-	if global_position.y < fall_reset_y:
-		respawn()
+	if global_position.y < fall_death_y and health.is_alive():
+		health.kill()
 
 
 func get_hooks() -> Array[GrappleHook]:

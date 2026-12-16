@@ -44,6 +44,14 @@ func take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> void
 		died.emit()
 
 
+## Natychmiastowa śmierć (np. upadek pod miasto), bez sygnału `damaged`.
+func kill() -> void:
+	if not is_alive():
+		return
+	health = 0.0
+	died.emit()
+
+
 func heal(amount: float) -> void:
 	if is_alive():
 		health = minf(max_health, health + amount)

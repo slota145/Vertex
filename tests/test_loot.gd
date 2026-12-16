@@ -354,6 +354,25 @@ func _test_death_cache(player: Player) -> void:
 	if second != null:
 		second.queue_free()
 
+	# Upadek pod miasto zabija, a łup zostaje na ostatniej podłodze, na której gracz stał.
+	player.global_position = Vector3(-12, 0.1, 8)
+	await _physics_frames(10)
+	Inventory.add_scrap(6)
+	var died: Array[bool] = [false]
+	var on_died := func() -> void: died[0] = true
+	EventBus.player_died.connect(on_died)
+	player.global_position = Vector3(-12, player.fall_death_y - 1.0, 8)
+	await _physics_frames(3)
+	EventBus.player_died.disconnect(on_died)
+	var fallen: LootCache = LootCache.find(get_tree())
+	_check(died[0] and not Inventory.has_carried(), "upadek pod miasto zabija gracza")
+	_check(fallen != null and fallen.scrap == 6 and fallen.global_position.distance_to(Vector3(-12, 0, 8)) < 1.0,
+			"łup z upadku leży tam, gdzie gracz ostatnio stał")
+	_check(player.global_position.distance_to(Vector3(-20, 0.1, 0)) < 1.0 and player.health.is_alive(),
+			"po upadku gracz odradza się w bazie")
+	if fallen != null:
+		fallen.queue_free()
+
 
 func _make_mod(kind: StringName, slot: StringName, values: Dictionary) -> ModItem:
 	var mod := ModItem.new()
