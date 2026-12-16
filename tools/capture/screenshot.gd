@@ -119,6 +119,51 @@ func _run() -> void:
 	await _frames(3)
 	await _shot(out_dir + "/shot_workshop.png")
 	workshop.call("close")
+	workshop.call("open_contracts")
+	await _frames(3)
+	await _shot(out_dir + "/shot_contracts.png")
+	workshop.call("close")
+	Inventory.set_in_base(false)
+	await _frames(2)
+
+	# Zlecenia w świecie: sygnał, wyścig (pierwszy pierścień) i elita.
+	var contracts := level.get_node("Contracts") as ContractManager
+	player.respawn()
+	await _physics_frames(5)
+	contracts.spawn_signal()
+	_aim_at(player, contracts.pending_signal.site)
+	await _physics_frames(3)
+	await _shot(out_dir + "/shot_signal.png")
+	contracts.accept_signal()
+	contracts.abandon()
+	var race: Contract = contracts.create_contract(&"race", player.global_position)
+	contracts.accept(race)
+	await _physics_frames(5)
+	# Gracz na dachu pierwszego pierścienia, z boku, patrzy w górę na pierścień.
+	player.global_position = race.site + Vector3(race.roof.size.x * 0.35, 0.2, race.roof.size.z * 0.35)
+	_aim_at(player, race.checkpoints[0])
+	await _physics_frames(2)
+	_aim_at(player, race.checkpoints[0])
+	await _shot(out_dir + "/shot_race.png")
+	contracts.abandon()
+	player.respawn()
+	await _physics_frames(3)
+	var elite_contract: Contract = contracts.create_contract(&"elite", player.global_position)
+	contracts.accept(elite_contract)
+	await _physics_frames(10)
+	var target: Vector3 = contracts.get_objective_position()
+	# Gracz na tym samym dachu, kilka metrów od elity (dron wisi nad dachem).
+	var offset := Vector3(target.x - elite_contract.site.x, 0.0, target.z - elite_contract.site.z)
+	var away: Vector3 = offset.normalized() if offset.length() > 0.5 else Vector3.RIGHT
+	player.global_position = Vector3(target.x, elite_contract.site.y + 0.2, target.z) - away * 7.0
+	player.velocity = Vector3.ZERO
+	await _physics_frames(5)
+	target = contracts.get_objective_position()
+	_aim_at(player, target)
+	await _physics_frames(3)
+	_aim_at(player, target)
+	await _shot(out_dir + "/shot_elite.png")
+	contracts.abandon()
 	Inventory.reset()
 	get_tree().quit()
 

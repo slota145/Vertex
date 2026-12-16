@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ContractTypeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_type_data.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+kind = &"sabotage"
+title = "Sabotaż nadajnika"
+description = "Korporacyjny nadajnik na dachu śledzi ruch oporu. Zniszcz go. Bronią go strażnicy i dron."
+reward_min_rarity = &"uncommon"
+reward_scrap_min = 10
+reward_scrap_max = 15
+reward_credits_min = 90
+reward_credits_max = 140
+min_distance = 60.0
+max_distance = 160.0
+guard_count = 2
+drone_count = 1
+target_health = 400.0

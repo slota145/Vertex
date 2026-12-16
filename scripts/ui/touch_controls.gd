@@ -56,6 +56,15 @@ func _ready() -> void:
 	_add_button(&"weapon_next", "BROŃ", Vector2(1, 1), Vector2(-620, -480), 50.0, false)
 	var workshop: TouchButton = _add_button(&"interact", "WARSZ-\nTAT", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
 	workshop.enabled_check = func() -> bool: return Inventory.in_base
+	# Ten sam przycisk interakcji poza bazą przyjmuje sygnał ze zleceniem.
+	var accept: TouchButton = _add_button(&"interact", "PRZYJ-\nMIJ", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
+	accept.enabled_check = _has_signal
+	EventBus.contract_signal_changed.connect(func(_c: RefCounted) -> void: queue_redraw())
+
+
+func _has_signal() -> bool:
+	var contracts := get_tree().get_first_node_in_group("contracts") as ContractManager
+	return not Inventory.in_base and contracts != null and contracts.pending_signal != null
 
 
 func _notification(what: int) -> void:

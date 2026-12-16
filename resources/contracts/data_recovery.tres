@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ContractTypeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_type_data.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+kind = &"data"
+title = "Odzysk danych"
+description = "Zabierz rdzeń danych z dachu i dostarcz go do bazy. Gdy go niesiesz, polują na ciebie drony."
+reward_min_rarity = &"uncommon"
+reward_scrap_min = 8
+reward_scrap_max = 12
+reward_credits_min = 140
+reward_credits_max = 200
+min_distance = 80.0
+max_distance = 170.0
+guard_count = 2
+hunter_interval = 12.0
+hunter_max = 3

@@ -9,6 +9,8 @@ signal died
 const COLOR_BODY := Color(0.55, 0.57, 0.6)
 const COLOR_DARK := Color(0.12, 0.13, 0.14)
 const COLOR_CYAN := Color(0.2, 0.9, 1.0)
+const COLOR_ELITE := Color(1.0, 0.78, 0.2)
+const COLOR_ELITE_BODY := Color(0.72, 0.6, 0.32)
 const COLOR_FIRE := Color(1.0, 0.6, 0.2)
 
 @export_group("Stats")
@@ -36,6 +38,8 @@ const COLOR_FIRE := Color(1.0, 0.6, 0.2)
 var is_armed: bool = true
 ## Wróg zauważył gracza (albo oberwał) i walczy.
 var is_alert: bool = false
+## Wzmocniona wersja (zlecenie „Polowanie na elitę”): więcej pancerza, złota poświata.
+var is_elite: bool = false
 
 var _dead: bool = false
 var _health: HealthComponent
@@ -51,6 +55,8 @@ var _burst_left: int = 0
 var _shot_timer: float = 0.0
 var _sees_player: bool = false
 var _sight_timer: float = 0.0
+var _part_health_mult: float = 1.0
+var _eye_color: Color = COLOR_CYAN
 
 
 func _ready() -> void:
@@ -78,6 +84,16 @@ func get_part(part_name: StringName) -> EnemyPart:
 
 
 ## Punkt, w który celują inni (doskok katany, łup).
+## Zamienia wroga w elitę. Wołać przed dodaniem do drzewa.
+func make_elite(health_mult: float, damage_mult: float) -> void:
+	is_elite = true
+	max_health *= health_mult
+	shot_damage *= damage_mult
+	_part_health_mult = maxf(1.0, health_mult * 0.6)
+	_eye_color = COLOR_ELITE
+	respawn_time = 0.0
+
+
 func get_aim_point() -> Vector3:
 	return global_position + Vector3(0, 1.2, 0)
 
@@ -213,7 +229,10 @@ func _shoot() -> void:
 	Fx.play_sound_3d(Fx.ENEMY_SHOT, from, -2.0, 0.06)
 
 
-func _set_eye_glow(amount: float, color: Color = COLOR_CYAN) -> void:
+## `color` przezroczysty = kolor oka tego wroga (cyjan, u elity złoty).
+func _set_eye_glow(amount: float, color: Color = Color(0, 0, 0, 0)) -> void:
+	if color.a == 0.0:
+		color = _eye_color
 	_eye_material.emission_energy_multiplier = lerpf(2.0, 9.0, amount)
 	_eye_material.emission = color.lerp(Color(1, 1, 1), amount * 0.6)
 	_eye_material.albedo_color = color
@@ -273,11 +292,18 @@ func _rebuild() -> void:
 	_rig = Node3D.new()
 	add_child(_rig)
 	_eye_material = StandardMaterial3D.new()
-	_eye_material.albedo_color = COLOR_CYAN
+	_eye_material.albedo_color = _eye_color
 	_eye_material.emission_enabled = true
-	_eye_material.emission = COLOR_CYAN
+	_eye_material.emission = _eye_color
 	_eye_material.emission_energy_multiplier = 2.0
 	_build_body()
+	if is_elite:
+		var halo := OmniLight3D.new()
+		halo.light_color = COLOR_ELITE
+		halo.light_energy = 2.0
+		halo.omni_range = 4.0
+		halo.position = get_aim_point() - global_position if is_inside_tree() else Vector3.UP
+		_rig.add_child(halo)
 
 
 func _add_part(part_name: StringName, pos: Vector3, size: Vector3, mult: float, crit: bool,
@@ -285,10 +311,10 @@ func _add_part(part_name: StringName, pos: Vector3, size: Vector3, mult: float, 
 	var part := EnemyPart.new()
 	part.position = pos
 	_rig.add_child(part)
-	part.setup(self, part_name, size, mult, crit, health)
+	part.setup(self, part_name, size, mult, crit, health * _part_health_mult if health > 0.0 else health)
 	part.visual = Node3D.new()
 	part.add_child(part.visual)
-	part.flash_material = _material(COLOR_BODY)
+	part.flash_material = _material(COLOR_ELITE_BODY if is_elite else COLOR_BODY)
 	_parts[part_name] = part
 	return part
 

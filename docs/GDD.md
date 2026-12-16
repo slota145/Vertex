@@ -199,7 +199,17 @@ w powietrze, a strzał w locie go kończy.
      Części: sensor (krytyk ×2, zniszczenie = śmierć), działko (zniszczenie = atak kamikaze z narastającym piskiem),
      4 wirniki (odstrzelenie jednego = dron spada, kręcąc się, i wybucha przy uderzeniu), kadłub. Własny łup
      (więcej złomu). 5 dronów w pierścieniu 60–120 m od bazy.
-   - 📝 Do zrobienia: misje/zlecenia w świecie, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
+   - ✅ **Zlecenia:** tablica w bazie (zakładka ZLECENIA w warsztacie, 3 oferty różnych rodzajów)
+     + sygnały w mieście (co 60–120 s, 20 s na przyjęcie klawiszem F). Jedno aktywne zlecenie naraz.
+     Rodzaje: **polowanie na elitę** (złota, wzmocniona maszyna ×3 zdrowia, ×1,5 obrażeń + eskorta dronów),
+     **sabotaż nadajnika** (cel z części, strażnicy i dron), **odzysk danych** (zabierz rdzeń i dowieź do bazy;
+     w tym czasie co 12 s nadlatuje dron łowca, maks. 3), **wyścig na linkach** (6 pierścieni nad dachami,
+     limit czasu od długości trasy, start w pierwszym pierścieniu).
+     Nagroda: moduł o rzadkości wylosowanej z góry (elita min. rzadki, reszta min. niepospolity) + złom
+     + **kredyty** (nowa waluta, na razie tylko zbierana). Nagroda trafia do niesionego łupu (trzeba ją dowieźć).
+     Śmierć = zlecenie przepada. Złoty słup światła nad celem i znacznik na HUD.
+   - 📝 Do zrobienia: wydawanie kredytów (handlarz, ruch oporu), więcej rodzajów zleceń (eskorta, obrona kryjówki),
+     poziomy trudności, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

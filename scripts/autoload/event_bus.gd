@@ -12,6 +12,12 @@ signal player_died
 
 signal enemy_killed(enemy: Node3D, killer: Node)
 
+## Zlecenia (`Contract`): przyjęte, wykonane, nieudane; sygnał w mieście pojawił się / zniknął.
+signal contract_started(contract: RefCounted)
+signal contract_completed(contract: RefCounted)
+signal contract_failed(contract: RefCounted, reason: String)
+signal contract_signal_changed(contract: RefCounted)
+
 signal loot_dropped(item: Resource, position: Vector3)
 signal loot_picked_up(item: Resource)
 

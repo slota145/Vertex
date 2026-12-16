@@ -12,6 +12,7 @@ const COLOR_CRIT := Color(1.0, 0.6, 0.15)
 const COLOR_KILL := Color(1.0, 0.2, 0.15)
 const COLOR_HEALTH := Color(0.92, 0.94, 0.95)
 const COLOR_DAMAGE := Color(0.9, 0.08, 0.05)
+const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const RETICLE_SIZE: float = 15.0
 const HIT_MARKER_TIME: float = 0.16
 const KILL_MARKER_TIME: float = 0.4
@@ -20,6 +21,7 @@ const TOAST_TIME: float = 3.5
 const MAX_TOASTS: int = 6
 
 var _player: Player
+var _contracts: ContractManager
 var _font: Font
 var _hit_marker: float = 0.0
 var _hit_marker_crit: bool = false
@@ -40,6 +42,9 @@ func _ready() -> void:
 	Inventory.mod_picked_up.connect(_on_mod_picked_up)
 	Inventory.delivered.connect(_on_delivered)
 	Inventory.carried_lost.connect(_on_carried_lost)
+	EventBus.contract_started.connect(_on_contract_started)
+	EventBus.contract_completed.connect(_on_contract_completed)
+	EventBus.contract_failed.connect(_on_contract_failed)
 
 
 func _process(delta: float) -> void:
@@ -49,6 +54,8 @@ func _process(delta: float) -> void:
 			for weapon: Weapon in _player.get_weapons():
 				weapon.hit_landed.connect(_on_hit_landed)
 			_player.damaged.connect(_on_player_damaged)
+	if _contracts == null or not is_instance_valid(_contracts):
+		_contracts = get_tree().get_first_node_in_group("contracts") as ContractManager
 	_hit_marker = maxf(0.0, _hit_marker - delta)
 	_kill_marker = maxf(0.0, _kill_marker - delta)
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.6)
@@ -84,6 +91,7 @@ func _draw() -> void:
 	_draw_loot_status()
 	_draw_toasts()
 	_draw_base_prompt(center)
+	_draw_contract()
 	_text(Vector2(24, 40), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 			COLOR_TEXT)
 
@@ -105,12 +113,86 @@ func _on_mod_picked_up(mod: ModItem) -> void:
 	_toast("+ " + mod.get_display_name(Inventory.get_catalog()), mod.rarity.color)
 
 
-func _on_delivered(mod_count: int, scrap: int) -> void:
-	_toast("DOSTARCZONO DO BAZY: %d mod. · %d złomu" % [mod_count, scrap], COLOR_ACTIVE)
+func _on_delivered(mod_count: int, scrap: int, credits: int) -> void:
+	_toast("DOSTARCZONO DO BAZY: " + _loot_text(mod_count, scrap, credits), COLOR_ACTIVE)
 
 
-func _on_carried_lost(mod_count: int, scrap: int) -> void:
-	_toast("UTRACONO ŁUP: %d mod. · %d złomu" % [mod_count, scrap], COLOR_KILL)
+func _on_carried_lost(mod_count: int, scrap: int, credits: int) -> void:
+	_toast("UTRACONO ŁUP: " + _loot_text(mod_count, scrap, credits), COLOR_KILL)
+
+
+func _loot_text(mod_count: int, scrap: int, credits: int) -> String:
+	var text: String = "%d mod. · %d złomu" % [mod_count, scrap]
+	if credits > 0:
+		text += " · %d kr" % credits
+	return text
+
+
+func _on_contract_started(contract: RefCounted) -> void:
+	_toast("ZLECENIE: " + (contract as Contract).get_title(), COLOR_CONTRACT)
+
+
+func _on_contract_completed(contract: RefCounted) -> void:
+	_toast("ZLECENIE WYKONANE — nagroda: " + (contract as Contract).get_reward_text(), COLOR_CONTRACT)
+	_toast("Dowieź nagrodę do bazy!", COLOR_CONTRACT)
+
+
+func _on_contract_failed(contract: RefCounted, reason: String) -> void:
+	_toast("ZLECENIE NIEUDANE (%s): %s" % [reason, (contract as Contract).get_title()], COLOR_KILL)
+
+
+## Aktywne zlecenie (status u góry + znacznik celu) albo sygnał do przyjęcia.
+func _draw_contract() -> void:
+	if _contracts == null or not is_instance_valid(_contracts):
+		return
+	var top: float = 150.0 if Platform.is_mobile else 60.0
+	if _contracts.has_objective():
+		var contract: Contract = _contracts.active
+		_text(Vector2(size.x * 0.5 - 500, top), contract.get_title().to_upper(), HORIZONTAL_ALIGNMENT_CENTER, 1000,
+				26, COLOR_CONTRACT)
+		_text(Vector2(size.x * 0.5 - 500, top + 32), _contracts.get_status_text(), HORIZONTAL_ALIGNMENT_CENTER, 1000,
+				22, COLOR_TEXT)
+		_draw_world_marker(_contracts.get_objective_position(), _contracts.get_objective_label(), COLOR_CONTRACT)
+	elif _contracts.pending_signal != null:
+		var signal_contract: Contract = _contracts.pending_signal
+		var dist: float = _player.global_position.distance_to(signal_contract.site)
+		var key: String = "przycisk PRZYJMIJ" if Platform.is_mobile else "[F] przyjmij"
+		var line: String = "SYGNAŁ: %s · %d m — %s (%d s)" % [signal_contract.get_title(), roundi(dist), key,
+				ceili(_contracts.signal_time_left)]
+		var pulse: float = 0.7 + 0.3 * sin(Time.get_ticks_msec() * 0.008)
+		_text(Vector2(size.x * 0.5 - 500, top), line, HORIZONTAL_ALIGNMENT_CENTER, 1000, 24,
+				Color(COLOR_CONTRACT, pulse))
+		_text(Vector2(size.x * 0.5 - 500, top + 30), "Nagroda: " + signal_contract.get_reward_text(),
+				HORIZONTAL_ALIGNMENT_CENTER, 1000, 20, COLOR_TEXT)
+		_draw_world_marker(signal_contract.site + Vector3.UP * 2.0, "SYGNAŁ", Color(COLOR_CONTRACT, 0.6))
+
+
+## Romb nad punktem w świecie z etykietą i odległością; poza ekranem przyklejony do krawędzi.
+func _draw_world_marker(world: Vector3, label: String, color: Color) -> void:
+	var camera: Camera3D = _player.camera
+	var margin: float = 70.0
+	var pos: Vector2 = camera.unproject_position(world)
+	var behind: bool = camera.is_position_behind(world)
+	var rect := Rect2(Vector2(margin, margin), size - Vector2(margin, margin) * 2.0)
+	if behind or not rect.has_point(pos):
+		var center: Vector2 = size * 0.5
+		var dir: Vector2 = pos - center
+		if behind:
+			dir = -dir
+		if dir.length_squared() < 1.0:
+			dir = Vector2.DOWN
+		var half: Vector2 = rect.size * 0.5
+		var fit: float = minf(half.x / maxf(absf(dir.x), 0.001), half.y / maxf(absf(dir.y), 0.001))
+		pos = center + dir * fit
+	var r: float = 12.0
+	var diamond := PackedVector2Array([pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r),
+			pos + Vector2(-r, 0)])
+	draw_colored_polygon(diamond, Color(color, color.a * 0.35))
+	diamond.append(diamond[0])
+	draw_polyline(diamond, color, 3.0, true)
+	var dist: float = _player.global_position.distance_to(world)
+	_text(pos + Vector2(-150, r + 26), "%s · %d m" % [label, roundi(dist)], HORIZONTAL_ALIGNMENT_CENTER, 300, 20,
+			color)
 
 
 func _toast(text: String, color: Color) -> void:
@@ -127,8 +209,8 @@ func _draw_loot_status() -> void:
 	if not Inventory.has_carried():
 		return
 	var y: float = 200.0 if Platform.is_mobile else size.y - 170.0
-	var text: String = "NIESIESZ: %d mod. · %d złomu — dostarcz do bazy" % [Inventory.carried_mods.size(),
-			Inventory.carried_scrap]
+	var text: String = "NIESIESZ: %s — dostarcz do bazy" % _loot_text(Inventory.carried_mods.size(),
+			Inventory.carried_scrap, Inventory.carried_credits)
 	_text(Vector2(40, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, COLOR_ACTIVE)
 
 

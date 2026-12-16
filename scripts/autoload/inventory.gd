@@ -1,13 +1,13 @@
 extends Node
 ## Ekwipunek i postęp gracza (autoload: Inventory). Zapisywany na dysk.
-## - niesione (carried): zebrane w terenie; przepadają po śmierci,
+## - niesione (carried): zebrane w terenie (moduły, złom, kredyty); przepadają po śmierci,
 ## - schowek (stash): dostarczone do bazy; bezpieczne,
 ## - zamontowane (equipped): moduły w slotach broni; bezpieczne.
 
 signal carried_changed
 signal mod_picked_up(mod: ModItem)
-signal delivered(mod_count: int, scrap: int)
-signal carried_lost(mod_count: int, scrap: int)
+signal delivered(mod_count: int, scrap: int, credits: int)
+signal carried_lost(mod_count: int, scrap: int, credits: int)
 signal equipped_changed(kind: StringName)
 signal base_presence_changed(in_base: bool)
 
@@ -20,8 +20,10 @@ var autosave: bool = true
 
 var carried_mods: Array[ModItem] = []
 var carried_scrap: int = 0
+var carried_credits: int = 0
 var stash_mods: Array[ModItem] = []
 var stash_scrap: int = 0
+var stash_credits: int = 0
 ## kind (String) -> slot (String) -> ModItem
 var equipped: Dictionary = {}
 ## Czy gracz stoi w strefie bazy.
@@ -48,8 +50,13 @@ func add_scrap(amount: int) -> void:
 	carried_changed.emit()
 
 
+func add_credits(amount: int) -> void:
+	carried_credits += amount
+	carried_changed.emit()
+
+
 func has_carried() -> bool:
-	return not carried_mods.is_empty() or carried_scrap > 0
+	return not carried_mods.is_empty() or carried_scrap > 0 or carried_credits > 0
 
 
 ## Przenosi niesione do schowka (gracz dotarł do bazy).
@@ -58,12 +65,15 @@ func deliver() -> void:
 		return
 	var count: int = carried_mods.size()
 	var scrap: int = carried_scrap
+	var credits: int = carried_credits
 	stash_mods.append_array(carried_mods)
 	stash_scrap += carried_scrap
+	stash_credits += carried_credits
 	carried_mods.clear()
 	carried_scrap = 0
+	carried_credits = 0
 	carried_changed.emit()
-	delivered.emit(count, scrap)
+	delivered.emit(count, scrap, credits)
 	_autosave()
 
 
@@ -73,10 +83,12 @@ func lose_carried() -> void:
 		return
 	var count: int = carried_mods.size()
 	var scrap: int = carried_scrap
+	var credits: int = carried_credits
 	carried_mods.clear()
 	carried_scrap = 0
+	carried_credits = 0
 	carried_changed.emit()
-	carried_lost.emit(count, scrap)
+	carried_lost.emit(count, scrap, credits)
 
 
 func set_in_base(value: bool) -> void:
@@ -141,8 +153,10 @@ func stash_for_slot(kind: StringName, slot: StringName) -> Array[ModItem]:
 func reset() -> void:
 	carried_mods.clear()
 	carried_scrap = 0
+	carried_credits = 0
 	stash_mods.clear()
 	stash_scrap = 0
+	stash_credits = 0
 	equipped.clear()
 	carried_changed.emit()
 	for kind: Variant in CATALOG.weapon_slots.keys():
@@ -159,7 +173,8 @@ func save_game() -> void:
 		for slot: Variant in (equipped[kind] as Dictionary).keys():
 			kind_slots[slot] = ((equipped[kind] as Dictionary)[slot] as ModItem).to_dict()
 		slots_data[kind] = kind_slots
-	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "stash_mods": stash,
+	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap,
+			"stash_credits": stash_credits, "stash_mods": stash,
 			"equipped": slots_data}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
@@ -177,6 +192,7 @@ func load_game() -> void:
 		return
 	var data := parsed as Dictionary
 	stash_scrap = int(data.get("stash_scrap", 0))
+	stash_credits = int(data.get("stash_credits", 0))
 	stash_mods.clear()
 	for entry: Variant in data.get("stash_mods", []) as Array:
 		var mod: ModItem = ModItem.from_dict(entry as Dictionary, CATALOG)

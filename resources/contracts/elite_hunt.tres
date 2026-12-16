@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ContractTypeData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/contracts/contract_type_data.gd" id="1_type"]
+
+[resource]
+script = ExtResource("1_type")
+kind = &"elite"
+title = "Polowanie na elitę"
+description = "Wzmocniona maszyna korporacji pilnuje dachu. Zniszcz ją. Złota poświata, więcej pancerza, eskorta dronów."
+reward_min_rarity = &"rare"
+reward_scrap_min = 10
+reward_scrap_max = 16
+reward_credits_min = 120
+reward_credits_max = 180
+min_distance = 70.0
+max_distance = 170.0
+drone_count = 2
+elite_health_mult = 3.0
+elite_damage_mult = 1.5

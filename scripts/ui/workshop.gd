@@ -1,5 +1,6 @@
 extends Control
-## Warsztat w bazie oporu: montowanie modułów ze schowka w 3 slotach karabinu i katany.
+## Warsztat w bazie oporu: montowanie modułów ze schowka w 3 slotach karabinu i katany
+## oraz tablica zleceń (zakładka ZLECENIA).
 ## Otwierany akcją `interact`, gdy gracz stoi w bazie. Pauzuje grę.
 ## Interfejs budowany w kodzie ze zwykłych kontrolek (działa myszą i dotykiem).
 
@@ -10,8 +11,10 @@ const COLOR_ACCENT := Color(1.0, 0.5, 0.12)
 const COLOR_PANEL := Color(0.08, 0.085, 0.09, 0.96)
 const COLOR_DIM := Color(0.7, 0.7, 0.72)
 const FONT_SIZE: int = 24
-const KINDS: Array[StringName] = [&"rifle", &"katana"]
-const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA"}
+const TAB_CONTRACTS: StringName = &"contracts"
+const TABS: Array[StringName] = [&"rifle", &"katana", &"contracts"]
+const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"contracts": "ZLECENIA"}
+const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 
 var is_open: bool = false
 
@@ -23,6 +26,9 @@ var _slot_box: VBoxContainer
 var _stash_box: VBoxContainer
 var _stash_title: Label
 var _summary: Label
+var _columns: HBoxContainer
+var _board: VBoxContainer
+var _board_scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -31,6 +37,7 @@ func _ready() -> void:
 	visible = false
 	_build()
 	Inventory.equipped_changed.connect(func(_k: StringName) -> void: _refresh())
+	EventBus.contract_started.connect(func(_c: RefCounted) -> void: _refresh())
 
 
 func _process(_delta: float) -> void:
@@ -50,7 +57,8 @@ func open() -> void:
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_slot = Inventory.get_catalog().get_slots(_kind)[0]
+	if _kind != TAB_CONTRACTS:
+		_slot = Inventory.get_catalog().get_slots(_kind)[0]
 	_refresh()
 	opened.emit()
 
@@ -68,8 +76,15 @@ func close() -> void:
 
 func _select_kind(kind: StringName) -> void:
 	_kind = kind
-	_slot = Inventory.get_catalog().get_slots(kind)[0]
+	if kind != TAB_CONTRACTS:
+		_slot = Inventory.get_catalog().get_slots(kind)[0]
 	_refresh()
+
+
+## Otwiera warsztat od razu na tablicy zleceń.
+func open_contracts() -> void:
+	_kind = TAB_CONTRACTS
+	open()
 
 
 func _select_slot(slot: StringName) -> void:
@@ -81,9 +96,14 @@ func _refresh() -> void:
 	if not is_open:
 		return
 	var catalog: LootCatalog = Inventory.get_catalog()
-	_scrap_label.text = "ZŁOM: %d" % Inventory.stash_scrap
-	for kind: StringName in KINDS:
+	_scrap_label.text = "ZŁOM: %d · KREDYTY: %d" % [Inventory.stash_scrap, Inventory.stash_credits]
+	for kind: StringName in TABS:
 		(_kind_buttons[kind] as Button).button_pressed = kind == _kind
+	_columns.visible = _kind != TAB_CONTRACTS
+	_board_scroll.visible = _kind == TAB_CONTRACTS
+	if _kind == TAB_CONTRACTS:
+		_refresh_board()
+		return
 
 	for child: Node in _slot_box.get_children():
 		child.queue_free()
@@ -120,6 +140,50 @@ func _refresh() -> void:
 		_stash_box.add_child(button)
 
 	_summary.text = _summary_text(Inventory.get_equipped_mods(_kind))
+
+
+func _refresh_board() -> void:
+	for child: Node in _board.get_children():
+		child.queue_free()
+	var contracts := get_tree().get_first_node_in_group("contracts") as ContractManager
+	if contracts == null:
+		_board.add_child(_make_label("Brak łączności z siecią oporu.", COLOR_DIM))
+		return
+	if contracts.active != null:
+		_board.add_child(_make_label("AKTYWNE: %s — %s" % [contracts.active.get_title(), contracts.get_status_text()],
+				COLOR_CONTRACT))
+		var abandon: Button = _make_button("PORZUĆ ZLECENIE", COLOR_DIM)
+		abandon.custom_minimum_size = Vector2(0, 70)
+		abandon.pressed.connect(func() -> void:
+			contracts.abandon()
+			_refresh())
+		_board.add_child(abandon)
+	_board.add_child(_make_label("Zlecenia ruchu oporu. Nagroda trafia do niesionego łupu: dowieź ją do bazy. "
+			+ "Śmierć = zlecenie przepada.", COLOR_DIM))
+	var base: Vector3 = contracts.global_position
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player != null:
+		base = player.global_position
+	for contract: Contract in contracts.offers:
+		var dist: float = Vector2(contract.site.x - base.x, contract.site.z - base.z).length()
+		var text: String = "%s · %d m\n%s\nNagroda: %s" % [contract.get_title().to_upper(), roundi(dist),
+				contract.type.description, contract.get_reward_text()]
+		var button: Button = _make_button(text, COLOR_CONTRACT)
+		button.custom_minimum_size = Vector2(0, 150)
+		button.disabled = contracts.active != null
+		button.pressed.connect(func() -> void:
+			if contracts.accept(contract):
+				close())
+		_board.add_child(button)
+
+
+func _make_label(text: String, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	label.add_theme_font_size_override("font_size", FONT_SIZE)
+	label.add_theme_color_override("font_color", color)
+	return label
 
 
 func _mod_text(mod: ModItem, catalog: LootCatalog) -> String:
@@ -188,7 +252,7 @@ func _build() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 12)
 	root.add_child(tabs)
-	for kind: StringName in KINDS:
+	for kind: StringName in TABS:
 		var tab: Button = _make_button(KIND_NAMES[kind] as String, Color.WHITE)
 		tab.toggle_mode = true
 		tab.custom_minimum_size = Vector2(300, 64)
@@ -200,6 +264,16 @@ func _build() -> void:
 	columns.add_theme_constant_override("separation", 24)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(columns)
+	_columns = columns
+
+	_board_scroll = ScrollContainer.new()
+	_board_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_board_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root.add_child(_board_scroll)
+	_board = VBoxContainer.new()
+	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_board.add_theme_constant_override("separation", 14)
+	_board_scroll.add_child(_board)
 
 	_slot_box = VBoxContainer.new()
 	_slot_box.add_theme_constant_override("separation", 12)
@@ -243,6 +317,7 @@ func _make_button(text: String, color: Color) -> Button:
 	button.add_theme_color_override("font_color", color)
 	button.add_theme_color_override("font_pressed_color", color)
 	button.add_theme_color_override("font_hover_color", color.lightened(0.2))
+	button.add_theme_color_override("font_disabled_color", Color(color, 0.4))
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_stylebox_override("normal", _button_style(Color(0.14, 0.145, 0.155), Color(0.3, 0.3, 0.32)))
 	button.add_theme_stylebox_override("hover", _button_style(Color(0.18, 0.185, 0.2), Color(0.45, 0.45, 0.48)))

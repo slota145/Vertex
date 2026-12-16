@@ -30,6 +30,14 @@ Trzymasz przycisk i linka się zwija. Puszczasz i hak wraca. Zaczepienie z boku 
 Linka zaczepiona wyżej na ścianie + „do przodu” przy tej ścianie = bieg pionowo w górę (skok odbija od ściany).
 W szybkim locie WASD skręca tor lotu, a „do tyłu” hamuje.
 
+## Zlecenia
+
+- **Tablica w bazie:** warsztat [F] → zakładka ZLECENIA. Trzy oferty, jedno aktywne zlecenie naraz.
+- **Sygnały w mieście:** co jakiś czas poza bazą pojawia się sygnał. [F] (na telefonie PRZYJMIJ) go przyjmuje.
+- **Rodzaje:** polowanie na elitę (złota maszyna), sabotaż nadajnika, odzysk danych (dowieź rdzeń do bazy,
+  polują drony), wyścig na linkach (pierścienie w limicie czasu).
+- **Nagroda:** moduł, złom i kredyty. Trafia do niesionego łupu, więc trzeba ją dowieźć do bazy. Śmierć = zlecenie przepada.
+
 ## Wrogowie
 
 - **Strażnik** na dachach: głowa to krytyk, odstrzelone prawe ramię rozbraja.

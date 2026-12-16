@@ -3,15 +3,15 @@ extends RefCounted
 ## Losowanie modułów i nakładanie ich na statystyki broni. Czysty kod, bez scen (łatwy do testów).
 
 
-## Losuje moduł. `kind` / `slot` puste = losowe.
+## Losuje moduł. `kind` / `slot` puste = losowe, `rarity` null = losowa.
 static func roll(rng: RandomNumberGenerator, catalog: LootCatalog, kind: StringName = &"",
-		slot: StringName = &"") -> ModItem:
+		slot: StringName = &"", rarity: RarityData = null) -> ModItem:
 	var item := ModItem.new()
 	var kinds: Array = catalog.weapon_slots.keys()
 	item.weapon_kind = kind if kind != &"" else StringName(str(kinds[rng.randi() % kinds.size()]))
 	var slots: PackedStringArray = catalog.get_slots(item.weapon_kind)
 	item.slot = slot if slot != &"" else StringName(slots[rng.randi() % slots.size()])
-	item.rarity = roll_rarity(rng, catalog)
+	item.rarity = rarity if rarity != null else roll_rarity(rng, catalog)
 
 	var pool: Array[AffixData] = catalog.affixes_for(item.weapon_kind, item.slot)
 	for i: int in mini(item.rarity.affix_count, pool.size()):
@@ -32,6 +32,24 @@ static func roll_rarity(rng: RandomNumberGenerator, catalog: LootCatalog) -> Rar
 		if pick <= 0.0:
 			return rarity
 	return catalog.rarities.back()
+
+
+## Losuje rzadkość nie niższą niż `min_id` (wagi z katalogu, tylko z tej rzadkości i wyższych).
+static func roll_rarity_at_least(rng: RandomNumberGenerator, catalog: LootCatalog, min_id: StringName) -> RarityData:
+	var start: int = 0
+	for i: int in catalog.rarities.size():
+		if catalog.rarities[i].id == min_id:
+			start = i
+	var pool: Array[RarityData] = catalog.rarities.slice(start)
+	var total: float = 0.0
+	for rarity: RarityData in pool:
+		total += rarity.weight
+	var pick: float = rng.randf() * total
+	for rarity: RarityData in pool:
+		pick -= rarity.weight
+		if pick <= 0.0:
+			return rarity
+	return pool.back()
 
 
 ## Kopia zasobu broni z nałożonymi modułami. Procenty z tej samej właściwości się sumują.

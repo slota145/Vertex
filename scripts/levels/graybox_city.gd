@@ -24,6 +24,7 @@ const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 ## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
 @export var guard_max_roof: float = 70.0
 @export var drone_count: int = 5
+@export var contract_max_roof: float = 100.0
 ## Drony patrolują pierścień wokół startu (odległość w poziomie).
 @export var drone_min_distance: float = 60.0
 @export var drone_max_distance: float = 120.0
@@ -239,6 +240,15 @@ func _create_base() -> void:
 	var dropper := LootDropper.new()
 	dropper.name = "LootDropper"
 	add_child(dropper)
+	# Zlecenia: cele tylko na dachach niższych niż `contract_max_roof` (bez wież).
+	var roofs: Array[AABB] = []
+	for index: int in _buildings.size():
+		if index != mid * grid_size + mid and _buildings[index].size.y <= contract_max_roof:
+			roofs.append(_buildings[index])
+	var contracts := ContractManager.new()
+	contracts.name = "Contracts"
+	add_child(contracts)
+	contracts.setup(roofs, base.position)
 
 
 func _spawn_guards() -> void:

@@ -38,12 +38,12 @@ więc nowe wersje instalują się jako aktualizacja. **Nigdy nie używać go do 
 
 ```
 scenes/       .tscn — main/, levels/, player/, weapons/, enemies/, loot/, ui/
-scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, ui/
-resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, items/, enemies/
+scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, contracts/, ui/
+resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, contracts/, items/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3), dron (etap 4)
+## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3), dron i zlecenia (etap 4)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
@@ -97,6 +97,14 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `LootDropper` (węzeł w poziomie) słucha `EventBus.enemy_killed` i rzuca `LootPickup` (RigidBody3D, warstwa `loot`).
   `ExtractionPoint` (Area3D, warstwa `trigger`) = baza oporu na dachu startowym: dostarcza łup.
   Warsztat `scenes/ui/workshop.tscn` (zwykłe kontrolki, pauzuje grę, `PROCESS_MODE_ALWAYS`).
+- Zlecenia (`scripts/contracts/`): typy to `ContractTypeData` w `resources/contracts/` (elite, sabotage, data, race).
+  `ContractGenerator` (czysty kod) losuje `Contract` (dach-cel, nagroda: moduł o z góry wylosowanej rzadkości
+  + złom + kredyty, trasa wyścigu). `ContractManager` (węzeł poziomu „Contracts”, grupa `contracts`): tablica
+  3 ofert (zakładka ZLECENIA w warsztacie), sygnały w mieście co 60–120 s (`interact` poza bazą przyjmuje),
+  jedno aktywne zlecenie, spawny celów (`TransmitterEnemy`, `DataCore`, `RaceCheckpoint`, elita przez
+  `Enemy.make_elite()`), nagroda do niesionego łupu, porażka przy `EventBus.player_died`. Zdarzenia przez
+  `EventBus.contract_*`. HUD rysuje status i znacznik celu (`_draw_world_marker`).
+- Kredyty: `Inventory.carried_credits` / `stash_credits` (jak złom: przepadają po śmierci, zapis `stash_credits`).
 - **Id cech i rzadkości trafiają do zapisu** — nie zmieniaj ich, dodawaj nowe.
 
 ## Autoloady
@@ -175,3 +183,5 @@ Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.
 3. Małe, opisowe commity po angielsku (`Add weapon spread system`).
 4. Nie dodawaj zależności/addonów bez uzgodnienia.
 5. Aktualizuj ten plik, gdy zmienia się architektura, konwencje lub komendy.
+6. **Scalanie do `main` bez pytania** (zgoda użytkownika): gdy walidacja, testy i CI na gałęzi roboczej
+   przejdą, scal zmiany do `main` (fast-forward, jeśli się da) i podaj użytkownikowi linki do buildów.
