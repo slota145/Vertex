@@ -27,6 +27,8 @@
 
 Linka leci tam, gdzie wskazuje jej celownik (pomarańczowy = jest punkt zaczepienia w zasięgu).
 Trzymasz przycisk i linka się zwija. Puszczasz i hak wraca. Zaczepienie z boku daje wahadło.
+Linka zaczepiona wyżej na ścianie + „do przodu” przy tej ścianie = bieg pionowo w górę (skok odbija od ściany).
+W szybkim locie WASD skręca tor lotu, a „do tyłu” hamuje.
 
 ## Wrogowie
 

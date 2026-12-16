@@ -132,6 +132,14 @@ func apply_forces(velocity: Vector3, delta: float, reel_mult: float) -> Vector3:
 	return velocity
 
 
+## Skraca linkę do bieżącej odległości (np. gdy gracz sam wbiega po ścianie do kotwicy).
+func snap_rope() -> void:
+	if state != State.ATTACHED:
+		return
+	var dist: float = get_hip_position().distance_to(anchor)
+	rope_length = clampf(dist, min_rope_length, rope_length)
+
+
 ## Przesunięcie potrzebne, żeby gracz nie był dalej od haka niż długość linki.
 func get_correction() -> Vector3:
 	if state != State.ATTACHED:

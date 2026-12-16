@@ -229,6 +229,14 @@ def drone_beep() -> np.ndarray:
     return (np.sin(2 * np.pi * 1760 * t) + np.sin(2 * np.pi * 2640 * t) * 0.4) * gate
 
 
+def wall_step() -> np.ndarray:
+    d = 0.14
+    t = t_axis(d)
+    thud = sweep(t, 160, 70, 0.03) * env(t, 0.035, 0.002)
+    grit = lowpass(noise(d), 2500) * env(t, 0.02) * 0.5
+    return thud + grit
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -248,3 +256,4 @@ if __name__ == "__main__":
     save("loot_deliver", loot_deliver(), 0.8)
     save("drone_hum", drone_hum(), 0.7, fade_out=False)
     save("drone_beep", drone_beep(), 0.7)
+    save("wall_step", wall_step(), 0.6)

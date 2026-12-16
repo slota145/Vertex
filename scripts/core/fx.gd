@@ -22,6 +22,7 @@ const SCRAP_PICKUP: AudioStream = preload("res://assets/audio/sfx/scrap_pickup.w
 const LOOT_DELIVER: AudioStream = preload("res://assets/audio/sfx/loot_deliver.wav")
 const DRONE_HUM: AudioStream = preload("res://assets/audio/sfx/drone_hum.wav")
 const DRONE_BEEP: AudioStream = preload("res://assets/audio/sfx/drone_beep.wav")
+const WALL_STEP: AudioStream = preload("res://assets/audio/sfx/wall_step.wav")
 
 const MAX_DECALS: int = 80
 

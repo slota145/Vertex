@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## Origin ciała jest w stopach. Spacja w powietrzu odpala doładowanie gazem.
 ## Trzyma bronie (`%Rifle`, `%Katana`; aktywna jest jedna) i zdrowie (`%Health`).
 ## Odpowiada za odrzut, wstrząsy kamery i doskok przy cięciu.
+## Z linką zaczepioną wyżej na ścianie i „do przodu” gracz wbiega pionowo po ścianie.
 
 ## Gracz dostał obrażenia; `from` to pozycja źródła (dla wskaźnika kierunku w HUD).
 signal damaged(amount: float, from: Vector3)
@@ -21,8 +22,12 @@ signal weapon_switched(weapon: Weapon)
 ## Sterowanie w locie bez linek (styl „air strafe”).
 @export var air_accel: float = 10.0
 @export var air_max_wish_speed: float = 8.0
+## Szybki lot: WASD obraca tor lotu w poziomie bez utraty prędkości (rad/s przy pełnym wychyleniu).
+@export var air_steer_rate: float = 1.8
+## Szybki lot: „do tyłu” względem kierunku lotu hamuje (m/s²).
+@export var air_brake: float = 6.0
 ## Sterowanie wahadłem, gdy wisi przynajmniej jedna linka.
-@export var air_accel_attached: float = 14.0
+@export var air_accel_attached: float = 22.0
 @export var air_drag: float = 0.08
 @export var max_speed: float = 70.0
 
@@ -60,6 +65,17 @@ signal weapon_switched(weapon: Weapon)
 ## Prędkość do przodu po wejściu na krawędź.
 @export var mantle_exit_speed: float = 4.0
 
+@export_group("Wall run")
+## Prędkość biegu w górę po ścianie z linką (sprint = szybciej).
+@export var wall_run_speed: float = 9.0
+@export var wall_run_sprint_speed: float = 12.0
+@export var wall_run_strafe_speed: float = 3.0
+## Jak daleko od powierzchni kapsuły może być ściana, żeby zacząć bieg.
+@export var wall_run_reach: float = 0.9
+@export var wall_jump_push: float = 9.0
+@export var wall_jump_up: float = 6.0
+@export var wall_step_interval: float = 0.24
+
 @export_group("Body")
 @export var stand_height: float = 1.8
 @export var crouch_height: float = 1.1
@@ -87,6 +103,10 @@ var _mantle_t: float = 0.0
 var _mantle_from: Vector3 = Vector3.ZERO
 var _mantle_to: Vector3 = Vector3.ZERO
 var _mantle_dir: Vector3 = Vector3.ZERO
+var _wall_running: bool = false
+var _wall_normal: Vector3 = Vector3.ZERO
+var _wall_run_cooldown: float = 0.0
+var _step_timer: float = 0.0
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -155,17 +175,20 @@ func _physics_process(delta: float) -> void:
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var wish: Vector3 = global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
 
+	var wall_handled: bool = _lunge_time <= 0.0 and _update_wall_run(input_dir, delta)
 	if _lunge_time > 0.0:
 		_lunge_time -= delta
 		velocity = _lunge_velocity
 		if _lunge_time <= 0.0:
 			velocity *= 0.35
+	elif wall_handled:
+		pass
 	elif on_floor and not attached:
 		_move_ground(wish, delta)
 	else:
 		_move_air(wish, attached, delta)
 
-	if not on_floor and _lunge_time <= 0.0:
+	if not on_floor and _lunge_time <= 0.0 and not _wall_running:
 		velocity.y -= gravity * delta
 	if on_floor and Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
@@ -173,7 +196,10 @@ func _physics_process(delta: float) -> void:
 	_update_boost(on_floor, delta)
 	var reel_mult: float = boost_reel_mult if is_boosting else 1.0
 	for hook: GrappleHook in get_hooks():
-		velocity = hook.apply_forces(velocity, delta, reel_mult)
+		if _wall_running:
+			hook.snap_rope()
+		else:
+			velocity = hook.apply_forces(velocity, delta, reel_mult)
 
 	if not on_floor:
 		velocity *= 1.0 - air_drag * delta
@@ -202,6 +228,10 @@ func is_any_hook_attached() -> bool:
 
 func is_mantling() -> bool:
 	return _mantling
+
+
+func is_wall_running() -> bool:
+	return _wall_running
 
 
 ## Obrót kamery w radianach (x = odchylenie, y = pochylenie). Używane przez mysz, pada i dotyk.
@@ -283,6 +313,7 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 	gas = gas_max
 	_mantling = false
+	_wall_running = false
 	_lunge_time = 0.0
 	health.reset()
 	_trauma = 0.0
@@ -426,12 +457,90 @@ func _move_air(wish: Vector3, attached: bool, delta: float) -> void:
 	if wish == Vector3.ZERO:
 		return
 	if attached:
-		velocity += wish * air_accel_attached * delta
+		# Rozbujanie wahadła: tylko składowa prostopadła do linki (nie walczy z nią).
+		var rope_dir: Vector3 = _get_rope_direction()
+		velocity += (wish - rope_dir * wish.dot(rope_dir)) * air_accel_attached * delta
+		return
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	var speed: float = horizontal.length()
+	if speed > air_max_wish_speed:
+		# Szybki lot: skręcanie toru zamiast dodawania prędkości, „do tyłu” hamuje.
+		var strength: float = minf(1.0, wish.length())
+		var wish_dir: Vector3 = wish / wish.length()
+		if (horizontal / speed).dot(wish_dir) < -0.5:
+			horizontal = horizontal.move_toward(Vector3.ZERO, air_brake * strength * delta)
+		else:
+			var angle: float = (horizontal / speed).signed_angle_to(wish_dir, Vector3.UP)
+			var step: float = air_steer_rate * strength * delta
+			horizontal = horizontal.rotated(Vector3.UP, clampf(angle, -step, step))
+		velocity.x = horizontal.x
+		velocity.z = horizontal.z
 		return
 	var current: float = velocity.dot(wish)
 	var add: float = air_max_wish_speed - current
 	if add > 0.0:
 		velocity += wish * minf(air_accel * delta, add)
+
+
+## Średni kierunek od bioder do zaczepionych kotwic.
+func _get_rope_direction() -> Vector3:
+	var sum := Vector3.ZERO
+	for hook: GrappleHook in get_hooks():
+		if hook.is_attached():
+			sum += (hook.anchor - hook.get_hip_position()).normalized()
+	return sum.normalized() if sum != Vector3.ZERO else Vector3.UP
+
+
+## Bieg pionowo po ścianie: linka zaczepiona wyżej na tej ścianie (albo na dachu za nią) + „do przodu”.
+## Zwraca true, gdy ta klatka jest obsłużona (bieg albo odbicie skokiem).
+func _update_wall_run(input_dir: Vector2, delta: float) -> bool:
+	_wall_run_cooldown = maxf(0.0, _wall_run_cooldown - delta)
+	var was_running: bool = _wall_running
+	_wall_running = false
+	if _wall_run_cooldown > 0.0 or input_dir.y > -0.5:
+		return false
+	var hook: GrappleHook = null
+	for candidate: GrappleHook in get_hooks():
+		if candidate.is_attached() and candidate.anchor.y > candidate.get_hip_position().y + 0.6 \
+				and (hook == null or candidate.anchor.y > hook.anchor.y):
+			hook = candidate
+	if hook == null:
+		return false
+	# Ściana przed graczem (trzyma „do przodu”), a w trakcie biegu ta sama ściana.
+	var dir: Vector3 = -_wall_normal if was_running else -global_basis.z
+	var chest: Vector3 = global_position + Vector3.UP * 1.0
+	var query := PhysicsRayQueryParameters3D.create(chest, chest + dir * (_capsule.radius + wall_run_reach),
+			1, [get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return false
+	var normal: Vector3 = hit["normal"] as Vector3
+	# Ściana pionowa, a kotwica na niej albo za nią (nie na innym budynku przed nami).
+	if absf(normal.y) > 0.3 or (hook.anchor - (hit["position"] as Vector3)).dot(normal) > 0.8:
+		return false
+	_wall_normal = normal
+	if Input.is_action_just_pressed("jump"):
+		# Odbicie od ściany do tyłu i w górę; linka zostaje, więc to start wahadła.
+		_wall_run_cooldown = 0.4
+		velocity = normal * wall_jump_push + Vector3.UP * wall_jump_up
+		add_trauma(0.1)
+		return true
+	_wall_running = true
+	var speed: float = wall_run_sprint_speed if Input.is_action_pressed("sprint") or input_dir.length() > 0.95 \
+			else wall_run_speed
+	var right: Vector3 = (-normal).cross(Vector3.UP).normalized()
+	# Lekko zbiegaj w bok w stronę kotwicy, żeby linka nie ciągnęła ukosem.
+	var drift: float = clampf((hook.anchor - global_position).dot(right) * 1.5, -wall_run_strafe_speed,
+			wall_run_strafe_speed)
+	var side: float = clampf(input_dir.x * wall_run_strafe_speed + drift, -wall_run_strafe_speed,
+			wall_run_strafe_speed)
+	velocity = Vector3.UP * speed - normal * 2.0 + right * side
+	_step_timer -= delta
+	if _step_timer <= 0.0 or not was_running:
+		_step_timer = wall_step_interval * wall_run_speed / speed
+		Fx.play_sound(Fx.WALL_STEP, -6.0, 0.15)
+		add_trauma(0.04)
+	return true
 
 
 func _update_boost(on_floor: bool, delta: float) -> void:

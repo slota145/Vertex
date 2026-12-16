@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, test_combat — walka, test_loot — łup, test_drone — dron)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -65,6 +65,9 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 - Wejście na krawędź (mantle, w `Player`): automatyczne, gdy wisimy na lince blisko kotwicy pod gzymsem
   (`mantle_hook_reach`), albo w powietrzu przy ścianie z „do przodu” (`mantle_reach`). Na czas animacji
   gracz jest przesuwany wprost (bez fizyki), linki są puszczane.
+- Bieg po ścianie (`Player._update_wall_run`): zaczepiona linka z kotwicą wyżej, ściana przed graczem, „do przodu”.
+  Prędkość ustawiana wprost, bez grawitacji; linka skracana `GrappleHook.snap_rope()` zamiast `apply_forces()`.
+  Skok = odbicie od ściany. Sterowanie w szybkim locie: `air_steer_rate` (skręt toru), `air_brake`.
 - HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
   Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
 - Bronie dziedziczą po `Weapon` (`scripts/weapons/weapon.gd`) i wiszą pod kamerą (`%Rifle`, `%Katana`).

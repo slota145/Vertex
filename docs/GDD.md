@@ -100,12 +100,18 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 
 - ✅ **Wejście na krawędź:** linka zaczepiona do ~2,5 m pod gzymsem sama wciąga gracza na dach;
   bez linki — w powietrzu przy ścianie z „do przodu”, gdy krawędź jest w zasięgu rąk (~2 m).
+- ✅ **Bieg po ścianie z linką:** linka zaczepiona wyżej na ścianie (albo na dachu za nią) + „do przodu” przy ścianie
+  = bieg pionowo w górę (9 m/s, 12 m/s ze sprintem / pełnym wychyleniem), linka się skraca, A/D przesuwa w bok.
+  Przy krawędzi kończy się wejściem na dach. Skok w trakcie biegu odbija od ściany (start wahadła).
+- ✅ **Sterowanie w locie:** przy szybkim locie WASD skręca tor (bez utraty prędkości), „do tyłu” hamuje.
+  Na lince WASD rozbuja wahadło (siła prostopadła do linki).
 
 ### Do zrobienia (ruch) 📝
 - **Tryb wahadła:** linka trzyma stałą długość zamiast się zwijać (np. trzymany Ctrl). Czyste bujanie.
 - **Linie prędkości** przy szybkim locie (poczucie pędu).
 - **Kucanie ze sprawdzaniem sufitu**, żeby nie klinować się pod kładkami.
 - **Strojenie siły przyciągania bez gazu** po teście na PC.
+- 💡 **Ulepszenie: bieg po ścianie w poziomie bez linki** (ścieżka mobilności).
 - 💡 **Ulepszenie: jetpack z gazu.** Krótkotrwały ciąg pozwalający wznieść się kawałek w górę, utrzymać
   wysokość albo wyhamować w locie. Kandydat do drzewa rozwoju linek.
 
