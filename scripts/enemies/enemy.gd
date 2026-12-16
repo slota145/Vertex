@@ -159,6 +159,19 @@ func _shot_direction(from: Vector3) -> Vector3:
 	return (_player.global_position + Vector3(0, 1.1, 0) - from).normalized()
 
 
+## Czy parada odbija ten atak z powrotem (strzał); pies gryzie, więc nie.
+func parry_reflects() -> bool:
+	return true
+
+
+## Gracz sparował atak: przerwana seria i chwila przerwy przed następną.
+func on_parried(stagger: float) -> void:
+	_alert()
+	_stop_firing()
+	_fire_cooldown = maxf(_fire_cooldown, stagger)
+	_set_eye_glow(1.0, Color(1.0, 0.5, 0.12))
+
+
 ## Alarm z zewnątrz (np. od towarzysza ze stada).
 func alert() -> void:
 	if is_alive():
@@ -266,7 +279,7 @@ func _shoot() -> void:
 		end = hit["position"] as Vector3
 		var victim := hit["collider"] as Player
 		if victim != null:
-			victim.take_damage(shot_damage, from)
+			victim.take_damage(shot_damage, from, self)
 		else:
 			Fx.sparks(end, hit["normal"] as Vector3, COLOR_CYAN, 6, 4.0, 0.035, 0.25)
 	Fx.tracer(from, end, COLOR_CYAN, 0.025, 0.09)

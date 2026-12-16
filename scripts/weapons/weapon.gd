@@ -62,5 +62,6 @@ func get_move_speed_mult() -> float:
 
 
 ## Pozwala broni zmniejszyć obrażenia (blok). Zwraca obrażenia, które faktycznie dostaje gracz.
-func filter_damage(amount: float, _from: Vector3) -> float:
+## `source` = kto zadał (wróg przy strzale albo ugryzieniu), null = wybuch, upadek itd.
+func filter_damage(amount: float, _from: Vector3, _source: Node3D = null) -> float:
 	return amount

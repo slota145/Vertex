@@ -257,8 +257,18 @@ w powietrze, a strzał w locie go kończy.
    - ✅ Katana: kombinacja 3 cięć (trzecie ×1,5), cięcie trafia w część pod celownikiem (głowa = zabicie,
      ramiona odpadają od jednego cięcia), doskok do wroga do 8 m, premia za pęd (do ×2,5 przy ~37 m/s,
      więc cięcie z wahadła jest najmocniejsze), blok z przodu (−80% obrażeń). Przełączanie broni 1/2/kółko.
-   - 📝 Do zrobienia (walka wręcz): idealna parada (odbicie pocisku do strzelca), ostrza energetyczne,
-     cięcie w locie z linki jako osobny atak, animacje zamachu zależne od kierunku ruchu kamery.
+   - ✅ **Idealna parada**: przez 0,2 s od podniesienia bloku trafienie z przodu jest odbijane — zero obrażeń,
+     pocisk wraca do strzelca (3× obrażenia strzału, trafia w część najbliższą środkowi), strzelec przerywa
+     serię na 1,5 s. Sparowane ugryzienie psa odrzuca go i wytrąca z ataku. Wybuchów (rakiety, kamikaze,
+     tupnięcie) nie da się sparować. Okno otwiera się najwyżej co 0,5 s; po nim zostaje zwykły blok.
+     HUD: biały celownik w oknie, napis „PARADA!”, dźwięk dzwonu.
+   - ✅ **Cięcie w locie**: w powietrzu z zaczepioną linką albo od 12 m/s „ogień” to szeroki poziomy zamach
+     (0,35 s), który tnie każdego wroga w promieniu 2,6 m wokół gracza (każdego raz) — przelot przez grupę
+     wrogów. ×1,4 obrażeń plus premia za prędkość, mały dopęd wzdłuż lotu, odnowienie 0,7 s.
+     HUD: pomarańczowy okrąg celownika, gdy cięcie w locie jest gotowe.
+     Cechy modułów katany: okno parady (rękojeść), siła odbitego pocisku i obrażenia cięcia w locie (ostrze, rdzeń).
+   - 📝 Do zrobienia (walka wręcz): ostrza energetyczne, animacje zamachu zależne od kierunku ruchu kamery,
+     parada rakiet mecha (odbicie pocisku fizycznego).
 3. 🚧 **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
    - ✅ Moduły z maszyn: 4 rzadkości (zwykły, niepospolity, rzadki, legendarny; 1–3 cechy), słup światła
      w kolorze rzadkości, przyciąganie do gracza. Złom wydawany w warsztacie (rozbiórka, ulepszanie, przekucie).

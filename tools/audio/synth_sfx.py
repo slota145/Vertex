@@ -321,6 +321,26 @@ def shell_insert() -> np.ndarray:
     return click(d, 0.0, 1100) + np.sin(2 * np.pi * 420 * t) * env(t, 0.03) * 0.4
 
 
+def katana_parry() -> np.ndarray:
+    """Idealna parada: jasny metaliczny dzwon i krótki trzask."""
+    d = 0.7
+    t = t_axis(d)
+    ring = (np.sin(2 * np.pi * 2350 * t) + 0.7 * np.sin(2 * np.pi * 3520 * t) + 0.4 * np.sin(2 * np.pi * 5140 * t)) * env(t, 0.18)
+    crack = highpass(noise(d), 3000) * env(t, 0.01) * 1.2
+    low = np.sin(2 * np.pi * 180 * t) * env(t, 0.05, 0.001) * 0.6
+    return ring * 0.6 + crack + low
+
+
+def katana_air_slash() -> np.ndarray:
+    """Cięcie w locie: długi, opadający świst."""
+    d = 0.5
+    t = t_axis(d)
+    shape = np.clip(t / 0.06, 0, 1) * np.exp(-np.maximum(t - 0.06, 0) / 0.12)
+    whoosh = lowpass(noise(d), 3500) * shape * 1.3
+    tone = sweep(t, 900, 250, 0.12) * shape * 0.25
+    return whoosh + tone
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -350,3 +370,5 @@ if __name__ == "__main__":
     save("shotgun_shot", shotgun_shot())
     save("shotgun_pump", shotgun_pump(), 0.7)
     save("shell_insert", shell_insert(), 0.6)
+    save("katana_parry", katana_parry(), 0.85)
+    save("katana_air_slash", katana_air_slash(), 0.7)

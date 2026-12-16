@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="LootCatalog" load_steps=33 format=3]
+[gd_resource type="Resource" script_class="LootCatalog" load_steps=36 format=3]
 
 [ext_resource type="Script" path="res://scripts/loot/loot_catalog.gd" id="1_catalog"]
 [ext_resource type="Script" path="res://scripts/loot/affix_data.gd" id="2_affix"]
@@ -294,6 +294,36 @@ properties = PackedStringArray("magazine_size")
 min_percent = 15.0
 max_percent = 35.0
 
+[sub_resource type="Resource" id="katana_parry"]
+script = ExtResource("2_affix")
+id = &"katana_parry"
+label = "okna parady"
+weapon_kind = &"katana"
+slots = PackedStringArray("hilt")
+properties = PackedStringArray("parry_window")
+min_percent = 15.0
+max_percent = 40.0
+
+[sub_resource type="Resource" id="katana_reflect"]
+script = ExtResource("2_affix")
+id = &"katana_reflect"
+label = "siły odbitego pocisku"
+weapon_kind = &"katana"
+slots = PackedStringArray("blade", "core")
+properties = PackedStringArray("parry_reflect_mult")
+min_percent = 20.0
+max_percent = 50.0
+
+[sub_resource type="Resource" id="katana_air_slash"]
+script = ExtResource("2_affix")
+id = &"katana_air_slash"
+label = "obrażeń cięcia w locie"
+weapon_kind = &"katana"
+slots = PackedStringArray("blade", "core")
+properties = PackedStringArray("air_slash_damage_mult")
+min_percent = 15.0
+max_percent = 35.0
+
 [resource]
 script = ExtResource("1_catalog")
 weapon_slots = {
@@ -314,5 +344,5 @@ slot_names = {
 "regulator": "Regulator",
 "sensor": "Sensor"
 }
-affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut"), SubResource("shield_capacity"), SubResource("shield_absorb"), SubResource("shield_recharge_rate"), SubResource("shield_recharge_delay"), SubResource("shotgun_damage"), SubResource("shotgun_pellets"), SubResource("shotgun_spread"), SubResource("shotgun_range"), SubResource("shotgun_fire_rate"), SubResource("shotgun_reload"), SubResource("shotgun_knockback"), SubResource("shotgun_magazine")])
+affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut"), SubResource("shield_capacity"), SubResource("shield_absorb"), SubResource("shield_recharge_rate"), SubResource("shield_recharge_delay"), SubResource("shotgun_damage"), SubResource("shotgun_pellets"), SubResource("shotgun_spread"), SubResource("shotgun_range"), SubResource("shotgun_fire_rate"), SubResource("shotgun_reload"), SubResource("shotgun_knockback"), SubResource("shotgun_magazine"), SubResource("katana_parry"), SubResource("katana_reflect"), SubResource("katana_air_slash")])
 rarities = Array[ExtResource("3_rarity")]([SubResource("common"), SubResource("uncommon"), SubResource("rare"), SubResource("legendary")])

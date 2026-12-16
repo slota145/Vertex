@@ -32,6 +32,8 @@ const SHIELD_RECHARGE: AudioStream = preload("res://assets/audio/sfx/shield_rech
 const SHOTGUN_SHOT: AudioStream = preload("res://assets/audio/sfx/shotgun_shot.wav")
 const SHOTGUN_PUMP: AudioStream = preload("res://assets/audio/sfx/shotgun_pump.wav")
 const SHELL_INSERT: AudioStream = preload("res://assets/audio/sfx/shell_insert.wav")
+const KATANA_PARRY: AudioStream = preload("res://assets/audio/sfx/katana_parry.wav")
+const KATANA_AIR_SLASH: AudioStream = preload("res://assets/audio/sfx/katana_air_slash.wav")
 
 const MAX_DECALS: int = 80
 

@@ -75,6 +75,7 @@ func _process(delta: float) -> void:
 			_player.damaged.connect(_on_player_damaged)
 			_player.shield.hit.connect(_on_shield_hit)
 			_player.shield.broken.connect(_on_shield_broken)
+			_player.katana.parried.connect(_on_parried)
 	if _contracts == null or not is_instance_valid(_contracts):
 		_contracts = get_tree().get_first_node_in_group("contracts") as ContractManager
 	if _base == null or not is_instance_valid(_base):
@@ -376,6 +377,10 @@ func _on_shield_hit(_absorbed: float) -> void:
 	_shield_flash = minf(1.0, _shield_flash + 0.5)
 
 
+func _on_parried(_source: Node3D) -> void:
+	_toast("PARADA!", COLOR_CRIT)
+
+
 func _on_shield_broken() -> void:
 	_shield_break_flash = 1.0
 	_toast("TARCZA PĘKŁA", COLOR_SHIELD)
@@ -539,6 +544,12 @@ func _draw_melee_crosshair(center: Vector2, katana: MeleeWeapon) -> void:
 	# Łuki po bokach; przy bloku rozsuwają się i robią pomarańczowe.
 	var radius: float = 22.0 if katana.is_aiming else 14.0
 	var color: Color = COLOR_ACTIVE if katana.is_aiming else COLOR_TEXT
+	if katana.is_parrying():
+		color = Color.WHITE
+	elif not katana.is_aiming and (katana.can_air_slash() or katana.is_air_slashing()):
+		# Cięcie w locie gotowe: pełny pomarańczowy okrąg.
+		draw_arc(center, 26.0, 0.0, TAU, 40, COLOR_OUTLINE, 5.0, true)
+		draw_arc(center, 26.0, 0.0, TAU, 40, COLOR_ACTIVE, 2.5, true)
 	for side: float in [0.0, PI]:
 		draw_arc(center, radius, side - 0.6, side + 0.6, 12, COLOR_OUTLINE, 4.0, true)
 		draw_arc(center, radius, side - 0.6, side + 0.6, 12, color, 2.0, true)

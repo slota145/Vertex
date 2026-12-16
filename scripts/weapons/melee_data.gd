@@ -36,6 +36,27 @@ extends Resource
 @export var block_arc_deg: float = 130.0
 @export var block_move_mult: float = 0.6
 
+@export_group("Parry")
+## Idealna parada: tyle sekund od wciśnięcia bloku trafienie jest odbijane (pocisk wraca do strzelca).
+@export var parry_window: float = 0.2
+## Po tylu sekundach od poprzedniego okna można otworzyć nowe (bez spamowania blokiem).
+@export var parry_cooldown: float = 0.5
+## Odbity pocisk zadaje strzelcowi tyle × obrażenia strzału.
+@export var parry_reflect_mult: float = 3.0
+## Ile sekund strzelec (albo pies) dochodzi do siebie po paradzie.
+@export var parry_stagger: float = 1.5
+
+@export_group("Air slash")
+## Cięcie w locie: w powietrzu z zaczepioną linką albo od tej prędkości.
+@export var air_slash_min_speed: float = 12.0
+## Czas zamachu; przez cały ten czas ostrze tnie wszystko w promieniu wokół gracza.
+@export var air_slash_time: float = 0.35
+@export var air_slash_radius: float = 2.6
+@export var air_slash_damage_mult: float = 1.4
+## Dodatkowy pęd wzdłuż lotu na początku cięcia.
+@export var air_slash_boost: float = 3.0
+@export var air_slash_cooldown: float = 0.7
+
 @export_group("Feel")
 @export var hitstop: float = 0.06
 @export var shake_on_hit: float = 0.3

@@ -2,8 +2,14 @@ class_name MeleeWeapon
 extends Weapon
 ## Broń biała (katana): kombinacja trzech cięć, doskok do wroga pod celownikiem,
 ## premia do obrażeń za prędkość (cięcie z wahadła) i blok pod prawym przyciskiem.
+## Idealna parada: blok wciśnięty tuż przed trafieniem odbija pocisk do strzelca (pies dostaje odrzut).
+## Cięcie w locie: w powietrzu z linką albo w szybkim locie — szeroki zamach, który przez chwilę tnie
+## wszystko wokół gracza, z premią za prędkość.
 ## Cięcie trafia w część wroga najbliższą celownikowi, więc da się celować w głowę
 ## albo odcinać ramiona. Model w dłoni złożony z brył (do czasu modelu z Blendera).
+
+signal parried(source: Node3D)
+signal air_slash_started()
 
 const HIT_MASK: int = 8
 const COLOR_STEEL := Color(0.78, 0.8, 0.83)
@@ -13,6 +19,7 @@ const COLOR_SPARK := Color(1.0, 0.65, 0.25)
 const WINDUP: float = 0.25
 const TRAIL_FADE: float = 0.18
 const MOBILE_LUNGE_CONE_MULT: float = 1.6
+const COLOR_PARRY := Color(1.0, 0.85, 0.5)
 
 ## Pozy: pozycja dłoni, kierunek ostrza, kierunek, w który patrzy krawędź tnąca.
 const IDLE_POSE: Array[Vector3] = [Vector3(0.3, -0.36, -0.5), Vector3(-0.3, 0.65, -0.7), Vector3(-0.2, 0.0, -1.0)]
@@ -26,6 +33,9 @@ const SLASHES: Array[Dictionary] = [
 	{"from": Vector3(0.12, 0.02, -0.38), "from_dir": Vector3(0.1, 1.0, 0.35),
 	"to": Vector3(0.04, -0.46, -0.5), "to_dir": Vector3(0.0, -0.6, -1.0), "roll": -1.45, "flip": 1.0},
 ]
+## Cięcie w locie: szeroki poziomy zamach z prawej do lewej, ostrze daleko od ciała.
+const AIR_SLASH: Dictionary = {"from": Vector3(0.5, -0.2, -0.3), "from_dir": Vector3(1.0, 0.1, 0.2),
+	"to": Vector3(-0.45, -0.25, -0.35), "to_dir": Vector3(-1.0, 0.0, 0.1), "roll": 0.0, "flip": 1.0}
 
 @export var data: MeleeData
 
@@ -44,6 +54,13 @@ var _raise: float = 0.0
 var _pivot: Node3D
 var _trail: MeshInstance3D
 var _trail_material: StandardMaterial3D
+var _parry_left: float = 0.0
+var _parry_cooldown: float = 0.0
+## Postęp cięcia w locie 0..1, -1 = brak.
+var _air_t: float = -1.0
+var _air_cooldown: float = 0.0
+## Wrogowie już trafieni bieżącym cięciem w locie (każdy raz).
+var _air_hit: Array[Enemy] = []
 
 
 func _process(delta: float) -> void:
@@ -64,7 +81,23 @@ func setup(player: Player, camera: Camera3D) -> void:
 func tick(delta: float) -> void:
 	_cooldown -= delta
 	_combo_timer -= delta
-	is_aiming = Input.is_action_pressed("aim") and _swing_t < 0.0
+	_parry_left -= delta
+	_parry_cooldown -= delta
+	_air_cooldown -= delta
+	is_aiming = Input.is_action_pressed("aim") and _swing_t < 0.0 and _air_t < 0.0
+	# Okno idealnej parady otwiera się w chwili podniesienia bloku.
+	if is_aiming and Input.is_action_just_pressed("aim") and _parry_cooldown <= 0.0:
+		_parry_left = data.parry_window
+		_parry_cooldown = data.parry_cooldown
+	if not is_aiming:
+		_parry_left = 0.0
+
+	if _air_t >= 0.0:
+		_air_t += delta / data.air_slash_time
+		_air_sweep()
+		if _air_t >= 1.0:
+			_air_t = -1.0
+		return
 
 	if _swing_t >= 0.0:
 		_swing_t += delta / data.swing_time
@@ -76,7 +109,10 @@ func tick(delta: float) -> void:
 
 	# Trzymanie przycisku łączy cięcia w kombinację (wygodne na telefonie).
 	if Input.is_action_pressed("fire") and not is_aiming and _cooldown <= 0.0 and _swing_t < 0.0:
-		_start_swing()
+		if can_air_slash():
+			_start_air_slash()
+		else:
+			_start_swing()
 
 
 func equip() -> void:
@@ -88,6 +124,8 @@ func equip() -> void:
 func unequip() -> void:
 	super.unequip()
 	_swing_t = -1.0
+	_air_t = -1.0
+	_parry_left = 0.0
 	_trail_alpha = 0.0
 	if _trail != null:
 		_trail.visible = false
@@ -106,7 +144,23 @@ func apply_mods(mods: Array[ModItem]) -> void:
 
 
 func is_swinging() -> bool:
-	return _swing_t >= 0.0
+	return _swing_t >= 0.0 or _air_t >= 0.0
+
+
+## Czy trwa okno idealnej parady.
+func is_parrying() -> bool:
+	return is_aiming and _parry_left > 0.0
+
+
+func is_air_slashing() -> bool:
+	return _air_t >= 0.0
+
+
+## W powietrzu z zaczepioną linką albo w szybkim locie: „ogień” robi cięcie w locie.
+func can_air_slash() -> bool:
+	if _player == null or _player.is_on_floor() or _air_cooldown > 0.0:
+		return false
+	return _player.is_any_hook_attached() or _player.velocity.length() >= data.air_slash_min_speed
 
 
 ## Mnożnik obrażeń za prędkość gracza (cięcie w locie boli bardziej).
@@ -118,7 +172,7 @@ func get_move_speed_mult() -> float:
 	return data.block_move_mult if is_aiming else 1.0
 
 
-func filter_damage(amount: float, from: Vector3) -> float:
+func filter_damage(amount: float, from: Vector3, source: Node3D = null) -> float:
 	if not is_aiming:
 		return amount
 	var to_source: Vector3 = from - _camera.global_position
@@ -126,11 +180,127 @@ func filter_damage(amount: float, from: Vector3) -> float:
 	if rad_to_deg(forward.angle_to(to_source)) > data.block_arc_deg * 0.5:
 		return amount
 	var blade_point: Vector3 = _camera.global_position + forward * 0.6 + Vector3.DOWN * 0.1
+	if _parry_left > 0.0 and source != null:
+		_parry(source, blade_point, forward)
+		return 0.0
 	Fx.sparks(blade_point, -forward, COLOR_SPARK, 14, 6.0, 0.04, 0.3)
 	Fx.play_sound(Fx.KATANA_BLOCK, -6.0, 0.1)
 	_player.add_trauma(0.08)
 	_raise = 0.15
 	return amount * data.block_damage_mult
+
+
+## Idealna parada: zero obrażeń, odbity pocisk leci do strzelca, wróg traci rytm.
+func _parry(source: Node3D, blade_point: Vector3, forward: Vector3) -> void:
+	Fx.sparks(blade_point, -forward, COLOR_PARRY, 26, 9.0, 0.05, 0.4)
+	Fx.sparks(blade_point, forward, Color(1, 1, 1), 12, 12.0, 0.03, 0.25)
+	Fx.play_sound(Fx.KATANA_PARRY, -2.0, 0.05)
+	Fx.hitstop(0.08, 0.05)
+	_player.add_trauma(0.15)
+	_raise = 0.25
+	var enemy := source as Enemy
+	if enemy != null and enemy.is_alive():
+		if enemy.parry_reflects():
+			_reflect_shot(enemy, blade_point)
+		enemy.on_parried(data.parry_stagger)
+	parried.emit(source)
+
+
+func _reflect_shot(enemy: Enemy, blade_point: Vector3) -> void:
+	var target: Vector3 = enemy.get_aim_point()
+	var dir: Vector3 = (target - blade_point).normalized()
+	var query := PhysicsRayQueryParameters3D.create(blade_point, target + dir * 2.0, 1 | HIT_MASK, [_player.get_rid()])
+	query.collide_with_areas = true
+	var hit: Dictionary = _player.get_world_3d().direct_space_state.intersect_ray(query)
+	var end: Vector3 = target
+	var part: EnemyPart = null
+	if not hit.is_empty():
+		end = hit["position"] as Vector3
+		part = hit["collider"] as EnemyPart
+	# Zasłona po drodze nie ratuje strzelca: odbity pocisk trafia w najbliższą celownikowi część.
+	if part == null or part.get_enemy() != enemy:
+		part = _closest_part(enemy, target)
+		end = part.global_position if part != null else target
+	Fx.tracer(blade_point, end, COLOR_PARRY, 0.03, 0.12)
+	if part == null:
+		return
+	var result: HitResult = part.apply_hit(enemy.shot_damage * data.parry_reflect_mult, end, -dir, dir,
+			data.impact_force)
+	hit_landed.emit(result)
+
+
+func _closest_part(enemy: Enemy, point: Vector3) -> EnemyPart:
+	var best: EnemyPart = null
+	var best_dist: float = INF
+	for child: Node in enemy.find_children("*", "EnemyPart", true, false):
+		var part := child as EnemyPart
+		if part.destroyed:
+			continue
+		var dist: float = part.global_position.distance_to(point)
+		if dist < best_dist:
+			best_dist = dist
+			best = part
+	return best
+
+
+func _start_air_slash() -> void:
+	_air_t = 0.0
+	_air_hit.clear()
+	_air_cooldown = data.air_slash_cooldown
+	_cooldown = data.air_slash_time
+	_combo_timer = 0.0
+	var flat := Vector3(_player.velocity.x, 0.0, _player.velocity.z)
+	var boost_dir: Vector3 = flat.normalized() if flat.length() > 1.0 else -_camera.global_basis.z
+	_player.velocity += boost_dir * data.air_slash_boost
+	_show_trail(AIR_SLASH)
+	_trail.scale = Vector3(1.6, 1.0, 1.0)
+	Fx.play_sound(Fx.KATANA_AIR_SLASH, -2.0, 0.08)
+	_player.add_trauma(0.12)
+	air_slash_started.emit()
+
+
+## Co klatkę cięcia w locie: wszystko w promieniu wokół gracza, każdy wróg raz.
+func _air_sweep() -> void:
+	var center: Vector3 = _camera.global_position + Vector3.DOWN * 0.5
+	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = data.air_slash_radius
+	query.shape = sphere
+	query.transform = Transform3D(Basis.IDENTITY, center)
+	query.collision_mask = HIT_MASK
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var best_parts: Dictionary = {}
+	var best_dist: Dictionary = {}
+	for hit: Dictionary in space.intersect_shape(query, 32):
+		var part := hit["collider"] as EnemyPart
+		if part == null or part.destroyed:
+			continue
+		var enemy: Enemy = part.get_enemy()
+		if enemy == null or not enemy.is_alive() or _air_hit.has(enemy):
+			continue
+		var dist: float = part.global_position.distance_to(center)
+		if not best_dist.has(enemy) or dist < (best_dist[enemy] as float):
+			best_dist[enemy] = dist
+			best_parts[enemy] = part
+	if best_parts.is_empty():
+		return
+	var damage: float = data.damage * data.air_slash_damage_mult * get_speed_mult()
+	var cut_dir: Vector3 = _player.velocity.normalized() if _player.velocity.length() > 1.0 else -_camera.global_basis.z
+	for enemy: Enemy in best_parts.keys():
+		_air_hit.append(enemy)
+		var part := best_parts[enemy] as EnemyPart
+		var point: Vector3 = part.global_position
+		var normal: Vector3 = (center - point).normalized()
+		var result: HitResult = part.apply_hit(damage, point, normal, cut_dir, data.impact_force * 1.5,
+				data.part_damage_mult)
+		Fx.sparks(point, normal, COLOR_SPARK, 34, 10.0, 0.05, 0.45)
+		Fx.sparks(point, cut_dir, Color(1, 1, 1), 14, 14.0, 0.03, 0.25)
+		hit_landed.emit(result)
+	Fx.play_sound(Fx.KATANA_HIT, 0.0, 0.08)
+	_player.add_trauma(data.shake_on_hit)
+	Fx.hitstop(data.hitstop, 0.05)
 
 
 func _start_swing() -> void:
@@ -236,9 +406,11 @@ func _update_viewmodel(delta: float) -> void:
 	var dir: Vector3
 	var edge: Vector3
 	var rate: float = 14.0
-	if _swing_t >= 0.0:
-		var slash: Dictionary = SLASHES[combo_index]
-		var sweep: float = clampf((_swing_t - WINDUP) / (1.0 - WINDUP), 0.0, 1.0)
+	if _swing_t >= 0.0 or _air_t >= 0.0:
+		var air: bool = _air_t >= 0.0
+		var slash: Dictionary = AIR_SLASH if air else SLASHES[combo_index]
+		var progress: float = _air_t if air else _swing_t
+		var sweep: float = clampf((progress - (0.1 if air else WINDUP)) / (1.0 - (0.1 if air else WINDUP)), 0.0, 1.0)
 		var eased: float = 1.0 - pow(1.0 - sweep, 3.0)
 		var from_dir: Vector3 = (slash["from_dir"] as Vector3).normalized()
 		var to_dir: Vector3 = (slash["to_dir"] as Vector3).normalized()

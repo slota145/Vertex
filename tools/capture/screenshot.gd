@@ -242,6 +242,14 @@ func _run() -> void:
 	Input.action_press(&"grapple_right")
 	await _physics_frames(14)
 	await _shot(out_dir + "/shot_swing.png")
+	# Cięcie w locie: katana w dłoni podczas lotu na linkach.
+	player.switch_weapon(1)
+	await _physics_frames(10)
+	Input.action_press(&"fire")
+	await _physics_frames(7)
+	await _shot(out_dir + "/shot_air_slash.png")
+	Input.action_release(&"fire")
+	player.switch_weapon(0)
 	Input.action_release(&"grapple_left")
 	Input.action_release(&"grapple_right")
 

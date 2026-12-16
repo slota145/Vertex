@@ -228,6 +228,21 @@ func _update_hunt(delta: float) -> void:
 				_enter(State.CHASE)
 
 
+func parry_reflects() -> bool:
+	return false
+
+
+## Sparowane ugryzienie: pies odbija się mocno do tyłu i dłużej dochodzi do siebie.
+func on_parried(stagger: float) -> void:
+	_alert()
+	var away: Vector3 = global_position - _player.global_position
+	away.y = 0.0
+	away = away.normalized() if away.length_squared() > 0.01 else -global_basis.z
+	velocity = away * 9.0 + Vector3.UP * 3.0
+	_enter(State.RECOVER)
+	_state_time = -stagger
+
+
 func _enter(next: State) -> void:
 	state = next
 	_state_time = 0.0
@@ -288,7 +303,7 @@ func _check_bite() -> void:
 	if (global_position + Vector3(0, 0.7, 0)).distance_to(center) > bite_radius:
 		return
 	_bitten = true
-	_player.take_damage(bite_damage, global_position)
+	_player.take_damage(bite_damage, global_position, self)
 	_player.add_trauma(0.35)
 	Fx.sparks(center, (global_position - center).normalized(), COLOR_FIRE, 10, 4.0, 0.04, 0.3)
 	# Odbicie od gracza (nie przelatuje przez niego).

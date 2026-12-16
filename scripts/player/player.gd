@@ -328,11 +328,13 @@ func apply_lunge(lunge_velocity: Vector3, duration: float) -> void:
 		hook.release()
 
 
-func take_damage(amount: float, from: Vector3) -> void:
+func take_damage(amount: float, from: Vector3, source: Node3D = null) -> void:
 	if not health.is_alive():
 		return
 	var original: float = amount
-	amount = current_weapon.filter_damage(amount, from)
+	amount = current_weapon.filter_damage(amount, from, source)
+	if amount <= 0.0:
+		return
 	var to_health: float = shield.absorb(amount)
 	health.take_damage(to_health, from)
 	add_trauma(0.25 * (amount * 0.4 + to_health * 0.6) / original)

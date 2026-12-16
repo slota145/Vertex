@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -128,6 +128,12 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 - `MeleeWeapon` (katana, dane `MeleeData` w `resources/weapons/katana.tres`): kombinacja 3 cięć,
   trafienie kulą przed kamerą w część wroga najbliższą celownikowi, doskok (`Player.apply_lunge()`),
   premia za prędkość, blok pod `aim`. Pozy ostrza opisane wektorami (dłoń, kierunek ostrza, krawędź).
+  **Parada**: podniesienie bloku otwiera okno `parry_window` (odnowienie `parry_cooldown`, `is_parrying()`);
+  `Player.take_damage(amount, from, source)` → `Weapon.filter_damage(amount, from, source)` — trafienie ze
+  źródłem (`Enemy._shoot`, ugryzienie psa) w oknie = 0 obrażeń, sygnał `parried`, `Enemy.parry_reflects()`
+  (strzał wraca: `_reflect_shot`) i `Enemy.on_parried(stagger)` (pies: odrzut + RECOVER). Bez źródła (wybuchy) nie da się.
+  **Cięcie w locie**: `can_air_slash()` (w powietrzu, linka albo `air_slash_min_speed`) → `_start_air_slash()`,
+  co klatkę `_air_sweep()` (kula `air_slash_radius` wokół gracza, każdy wróg raz, `_air_hit`).
 - Wrogowie dziedziczą po `Enemy` (`scripts/enemies/enemy.gd`, CharacterBody3D w grupie `enemies`): części
   `EnemyPart` (Area3D na warstwie `hitbox`), zdrowie, wzrok, ostrzeżenie okiem + seria, eksplozja przy śmierci
   (`EventBus.enemy_killed`), odradzanie, własna `loot_table`. Podklasy budują ciało w `_build_body()` (`_add_part`,
