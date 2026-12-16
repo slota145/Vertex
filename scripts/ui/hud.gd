@@ -55,6 +55,7 @@ func _ready() -> void:
 	Inventory.delivered.connect(_on_delivered)
 	Inventory.carried_lost.connect(_on_carried_lost)
 	Inventory.ammo_picked_up.connect(_on_ammo_picked_up)
+	Inventory.shells_picked_up.connect(_on_shells_picked_up)
 	Inventory.recovered.connect(_on_recovered)
 	Inventory.keycards_picked_up.connect(func(amount: int) -> void:
 		_toast("+ PRZEPUSTKA KORPORACYJNA" + (" ×%d" % amount if amount > 1 else ""), COLOR_KEYCARD))
@@ -226,6 +227,11 @@ func _on_ammo_picked_up(amount: int) -> void:
 		_toast("+%d amunicji" % amount, COLOR_CRIT)
 
 
+func _on_shells_picked_up(amount: int) -> void:
+	if amount > 0:
+		_toast("+%d naboi do strzelby" % amount, COLOR_CRIT)
+
+
 func _loot_text(mod_count: int, scrap: int, credits: int, keycards: int = 0) -> String:
 	var text: String = "%d mod. · %d złomu" % [mod_count, scrap]
 	if credits > 0:
@@ -380,9 +386,15 @@ func _draw_crosshair(center: Vector2) -> void:
 	if katana != null:
 		_draw_melee_crosshair(center, katana)
 		return
-	var weapon: HitscanWeapon = _player.rifle
+	var weapon: HitscanWeapon = _player.get_firearm()
 	var half_fov: float = deg_to_rad(_player.camera.fov * 0.5)
 	var spread_px: float = tan(deg_to_rad(weapon.get_spread_deg())) / tan(half_fov) * size.y * 0.5
+	if weapon.data.pellets > 1:
+		# Strzelba: okrąg = stożek śrutu.
+		draw_arc(center, spread_px, 0.0, TAU, 48, COLOR_OUTLINE, 4.0, true)
+		draw_arc(center, spread_px, 0.0, TAU, 48, COLOR_TEXT, 2.0, true)
+		draw_circle(center, 2.0, COLOR_TEXT)
+		return
 	var gap: float = 4.0 + spread_px
 	var length: float = 8.0 if weapon.is_aiming else 12.0
 	for dir: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
@@ -544,13 +556,13 @@ func _draw_ammo() -> void:
 			var bonus_color: Color = COLOR_CRIT if mult > 1.5 else COLOR_TEXT
 			_text(pos + Vector2(0, -50), "PĘD ×%.1f" % mult, HORIZONTAL_ALIGNMENT_RIGHT, 220, 22, bonus_color)
 		return
-	var weapon: HitscanWeapon = _player.rifle
+	var weapon: HitscanWeapon = _player.get_firearm()
 	var empty: bool = weapon.ammo_in_magazine == 0
 	var low: bool = weapon.ammo_in_magazine <= weapon.data.magazine_size / 4
 	var color: Color = COLOR_KILL if empty else (COLOR_CRIT if low else COLOR_TEXT)
 	_text(pos, "%d" % weapon.ammo_in_magazine, HORIZONTAL_ALIGNMENT_RIGHT, 150, 48, color)
 	var reserve: int = weapon.reserve_ammo
-	var reserve_color: Color = COLOR_KILL if reserve == 0 else (COLOR_CRIT if reserve < 60 else COLOR_TEXT)
+	var reserve_color: Color = COLOR_KILL if reserve == 0 else (COLOR_CRIT if reserve < weapon.get_reserve_cap() / 6 else COLOR_TEXT)
 	_text(pos + Vector2(156, 0), "/ %d" % reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, reserve_color)
 	_text(pos + Vector2(0, -50), weapon.data.display_name, HORIZONTAL_ALIGNMENT_RIGHT, 150, 18, COLOR_IDLE)
 
@@ -563,7 +575,8 @@ func _draw_reload(center: Vector2) -> void:
 		var rect := Rect2(center + Vector2(-60, 46), Vector2(120, 5))
 		draw_rect(rect, COLOR_BAR_BG)
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x * weapon.reload_progress, rect.size.y)), COLOR_TEXT)
-		_text(center + Vector2(-100, 40), "PRZEŁADOWANIE", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, COLOR_TEXT)
+		var label: String = "ŁADOWANIE" if weapon.data.reload_per_round else "PRZEŁADOWANIE"
+		_text(center + Vector2(-100, 40), label, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, COLOR_TEXT)
 	elif weapon.ammo_in_magazine == 0 and weapon.reserve_ammo == 0:
 		_text(center + Vector2(-200, 50), "BRAK AMUNICJI — kup u handlarza", HORIZONTAL_ALIGNMENT_CENTER, 400, 20,
 				COLOR_KILL)

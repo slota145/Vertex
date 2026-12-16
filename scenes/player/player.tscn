@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/grapple_hook.gd" id="2_hook"]
@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://resources/weapons/rifle_ar7.tres" id="5_rifle"]
 [ext_resource type="Script" path="res://scripts/weapons/melee_weapon.gd" id="6_melee"]
 [ext_resource type="Resource" path="res://resources/weapons/katana.tres" id="7_katana"]
+[ext_resource type="Resource" path="res://resources/weapons/shotgun_sg12.tres" id="8_shotgun"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 resource_local_to_scene = true
@@ -43,6 +44,12 @@ data = ExtResource("5_rifle")
 unique_name_in_owner = true
 script = ExtResource("6_melee")
 data = ExtResource("7_katana")
+
+[node name="Shotgun" type="Node3D" parent="Head/Camera"]
+unique_name_in_owner = true
+script = ExtResource("4_weapon")
+data = ExtResource("8_shotgun")
+kind = &"shotgun"
 
 [node name="HookLeft" type="Node3D" parent="."]
 unique_name_in_owner = true

@@ -7,6 +7,7 @@ extends RigidBody3D
 const SCRAP_COLOR := Color(0.6, 0.62, 0.65)
 const AMMO_COLOR := Color(0.95, 0.75, 0.25)
 const KEYCARD_COLOR := Color(1.0, 0.35, 0.8)
+const SHELL_COLOR := Color(0.9, 0.22, 0.15)
 
 ## Moduł albo null, jeśli to złom.
 var mod: ModItem
@@ -15,6 +16,8 @@ var scrap: int = 0
 var ammo: int = 0
 ## Przepustki korporacyjne (otwierają kryjówki), 0 = to nie przepustka.
 var keycards: int = 0
+## Naboje do strzelby (czerwona skrzyneczka), 0 = to nie naboje.
+var shells: int = 0
 
 var _armed_in: float = 0.6
 var _magnet: bool = false
@@ -57,6 +60,8 @@ func _physics_process(delta: float) -> void:
 
 ## Pełny zapas amunicji = paczka leży i czeka.
 func _wanted() -> bool:
+	if shells > 0:
+		return Inventory.shells < Inventory.get_shell_cap()
 	return ammo <= 0 or Inventory.ammo < Inventory.get_ammo_cap()
 
 
@@ -65,7 +70,11 @@ func _magnet_radius() -> float:
 
 
 func _collect() -> void:
-	if ammo > 0:
+	if shells > 0:
+		var shells_added: int = Inventory.add_shells(shells)
+		Inventory.shells_picked_up.emit(shells_added)
+		Fx.play_sound(Fx.AMMO_PICKUP, -6.0, 0.1)
+	elif ammo > 0:
 		var added: int = Inventory.add_ammo(ammo)
 		Inventory.ammo_picked_up.emit(added)
 		Fx.play_sound(Fx.AMMO_PICKUP, -6.0, 0.1)
@@ -84,7 +93,7 @@ func _collect() -> void:
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	if ammo > 0:
+	if ammo > 0 or shells > 0:
 		_build_ammo_visual()
 		return
 	var shiny: bool = mod != null or keycards > 0
@@ -134,10 +143,12 @@ func _build_visual() -> void:
 	add_child(light)
 
 
-## Skrzyneczka amunicji: oliwkowe pudełko z żółtym paskiem i trzema nabojami na wierzchu.
+## Skrzyneczka amunicji: oliwkowe pudełko z żółtym paskiem i trzema nabojami na wierzchu
+## (naboje do strzelby: ciemne pudełko z czerwonym paskiem i grubszymi łuskami).
 func _build_ammo_visual() -> void:
+	var accent: Color = SHELL_COLOR if shells > 0 else AMMO_COLOR
 	var box_mat := StandardMaterial3D.new()
-	box_mat.albedo_color = Color(0.28, 0.33, 0.2)
+	box_mat.albedo_color = Color(0.2, 0.18, 0.18) if shells > 0 else Color(0.28, 0.33, 0.2)
 	box_mat.roughness = 0.7
 	var box := MeshInstance3D.new()
 	var box_mesh := BoxMesh.new()
@@ -146,9 +157,9 @@ func _build_ammo_visual() -> void:
 	box.mesh = box_mesh
 	_visual.add_child(box)
 	var stripe_mat := StandardMaterial3D.new()
-	stripe_mat.albedo_color = AMMO_COLOR
+	stripe_mat.albedo_color = accent
 	stripe_mat.emission_enabled = true
-	stripe_mat.emission = AMMO_COLOR
+	stripe_mat.emission = accent
 	stripe_mat.emission_energy_multiplier = 1.5
 	var stripe := MeshInstance3D.new()
 	var stripe_mesh := BoxMesh.new()
@@ -157,8 +168,8 @@ func _build_ammo_visual() -> void:
 	stripe.mesh = stripe_mesh
 	_visual.add_child(stripe)
 	var round_mesh := CylinderMesh.new()
-	round_mesh.top_radius = 0.008
-	round_mesh.bottom_radius = 0.016
+	round_mesh.top_radius = 0.022 if shells > 0 else 0.008
+	round_mesh.bottom_radius = 0.022 if shells > 0 else 0.016
 	round_mesh.height = 0.08
 	round_mesh.radial_segments = 6
 	round_mesh.rings = 1
@@ -169,7 +180,7 @@ func _build_ammo_visual() -> void:
 		bullet.position = Vector3(-0.06 + 0.06 * i, 0.11, 0.0)
 		_visual.add_child(bullet)
 	var light := OmniLight3D.new()
-	light.light_color = AMMO_COLOR
+	light.light_color = accent
 	light.light_energy = 0.6
 	light.omni_range = 1.5
 	add_child(light)

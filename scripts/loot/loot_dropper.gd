@@ -39,6 +39,9 @@ func drop_at(position: Vector3, source: LootTable = null) -> void:
 	# Przepustka po amunicji (stoły bez przepustek nie losują nic więcej).
 	if used.keycard_chance > 0.0 and _rng.randf() < used.keycard_chance:
 		_spawn(position, null, 0, 0, 1)
+	# Naboje do strzelby na samym końcu (stoły bez nich nie losują nic więcej).
+	if used.shell_chance > 0.0 and _rng.randf() < used.shell_chance:
+		_spawn(position, null, 0, 0, 0, _rng.randi_range(used.shell_min, used.shell_max))
 
 
 func _roll_mod(catalog: LootCatalog, used: LootTable) -> ModItem:
@@ -73,12 +76,14 @@ func _on_carried_dropped(mods: Array[ModItem], scrap: int, credits: int, keycard
 	cache.global_position = player.get_safe_position()
 
 
-func _spawn(position: Vector3, mod: ModItem, scrap: int, ammo: int = 0, keycards: int = 0) -> void:
+func _spawn(position: Vector3, mod: ModItem, scrap: int, ammo: int = 0, keycards: int = 0,
+		shells: int = 0) -> void:
 	var pickup := LootPickup.new()
 	pickup.mod = mod
 	pickup.scrap = scrap
 	pickup.ammo = ammo
 	pickup.keycards = keycards
+	pickup.shells = shells
 	var parent: Node = get_parent()
 	parent.add_child(pickup)
 	pickup.global_position = position + Vector3(_rng.randf_range(-0.3, 0.3), 0.0, _rng.randf_range(-0.3, 0.3))

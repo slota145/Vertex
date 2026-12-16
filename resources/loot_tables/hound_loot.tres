@@ -9,3 +9,6 @@ extra_mod_chance = 0.1
 scrap_min = 2
 scrap_max = 5
 ammo_chance = 0.3
+shell_chance = 0.3
+shell_min = 4
+shell_max = 8

@@ -12,3 +12,6 @@ ammo_chance = 0.6
 ammo_min = 25
 ammo_max = 45
 keycard_chance = 0.1
+shell_chance = 0.2
+shell_min = 4
+shell_max = 8

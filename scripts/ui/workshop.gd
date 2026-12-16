@@ -15,8 +15,10 @@ const FONT_SIZE: int = UiStyle.FONT_SIZE
 const TAB_CONTRACTS: StringName = &"contracts"
 const TAB_SHOP: StringName = &"shop"
 const TAB_RESISTANCE: StringName = &"resistance"
-const TABS: Array[StringName] = [&"rifle", &"katana", &"shield", &"contracts", &"resistance", &"shop"]
-const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"shield": "TARCZA",
+const TABS: Array[StringName] = [&"rifle", &"shotgun", &"katana", &"shield", &"contracts", &"resistance",
+		&"shop"]
+const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"shotgun": "STRZELBA", &"katana": "KATANA",
+		&"shield": "TARCZA",
 		&"contracts": "ZLECENIA", &"resistance": "RUCH OPORU", &"shop": "HANDLARZ"}
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_SCRAP := Color(0.85, 0.75, 0.55)
@@ -147,8 +149,8 @@ func _is_weapon_tab(kind: StringName) -> bool:
 
 func _refresh_header() -> void:
 	if _scrap_label != null:
-		_scrap_label.text = "ZŁOM: %d · KREDYTY: %d · AMUNICJA: %d/%d" % [Inventory.stash_scrap,
-				Inventory.stash_credits, Inventory.ammo, Inventory.get_ammo_cap()]
+		_scrap_label.text = "ZŁOM: %d · KREDYTY: %d · AMUNICJA: %d · NABOJE: %d" % [Inventory.stash_scrap,
+				Inventory.stash_credits, Inventory.ammo, Inventory.shells]
 
 
 func _select_slot(slot: StringName) -> void:
@@ -219,6 +221,8 @@ func _refresh() -> void:
 	_summary.text = _summary_text(Inventory.get_equipped_mods(_kind))
 	if _kind == EnergyShield.KIND:
 		_summary.text = _shield_stats_text() + "\n" + _summary.text
+	elif _kind == &"shotgun":
+		_summary.text = _shotgun_stats_text() + "\n" + _summary.text
 
 
 ## Panel wybranego modułu: cechy, porównanie z zamontowanym i akcje warsztatu (złom).
@@ -390,6 +394,14 @@ func _shield_stats_text() -> String:
 			data.recharge_delay]
 
 
+## Wynikowe statystyki strzelby z zamontowanymi modułami.
+func _shotgun_stats_text() -> String:
+	var base: WeaponData = preload("res://resources/weapons/shotgun_sg12.tres")
+	var data := ModGenerator.apply_mods(base, Inventory.get_equipped_mods(&"shotgun")) as WeaponData
+	return "SG-12: %d × %d obr. · pełne do %d m · %d naboi · odrzut w locie %.1f" % [data.pellets,
+			roundi(data.damage), roundi(data.falloff_start), data.magazine_size, data.air_knockback]
+
+
 func _summary_text(mods: Array[ModItem]) -> String:
 	var totals: Dictionary = ModGenerator.affix_totals(mods)
 	if totals.is_empty():
@@ -448,7 +460,7 @@ func _build() -> void:
 	for kind: StringName in TABS:
 		var tab: Button = _make_button(KIND_NAMES[kind] as String, Color.WHITE)
 		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(240, 64)
+		tab.custom_minimum_size = Vector2(210, 64)
 		tab.pressed.connect(_select_kind.bind(kind))
 		tabs.add_child(tab)
 		_kind_buttons[kind] = tab

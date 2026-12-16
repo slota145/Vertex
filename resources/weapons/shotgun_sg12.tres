@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "SG-12 TARAN"
+damage = 9.0
+fire_rate_rpm = 75.0
+automatic = false
+magazine_size = 6
+reload_time = 0.45
+max_range = 70.0
+impact_force = 7.0
+ammo_type = &"shells"
+pellets = 10
+reload_per_round = true
+falloff_start = 8.0
+falloff_end = 30.0
+falloff_min_mult = 0.25
+air_knockback = 7.0
+base_spread_deg = 5.5
+spread_per_shot_deg = 0.0
+max_spread_deg = 5.5
+spread_recovery_deg = 9.0
+ads_spread_mult = 0.7
+recoil_pitch_deg = 4.5
+recoil_yaw_deg = 0.8
+recoil_recovery = 0.65
+viewmodel_kick = 0.12
+ads_recoil_mult = 0.8
+shake_per_shot = 0.35
+ads_fov_mult = 0.85
+ads_sensitivity_mult = 0.85

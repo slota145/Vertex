@@ -188,6 +188,7 @@ func _run() -> void:
 		await _shot(out_dir + "/shot_loot.png")
 		player.respawn()
 		await _physics_frames(5)
+	await _shotgun_shots(player, out_dir)
 
 	# Dron: najpierw na swoim miejscu (przybliżenie), potem z bliska.
 	var drone: DroneEnemy = _nearest_drone(player)
@@ -279,6 +280,17 @@ func _run() -> void:
 	await _frames(3)
 	await _shot(out_dir + "/shot_workshop_shield.png")
 	workshop.call("close")
+	# Zakładka STRZELBA.
+	for i: int in 6:
+		Inventory.stash_mods.append(ModGenerator.roll(rng, Inventory.get_catalog(), &"shotgun"))
+	for mod: ModItem in Inventory.stash_mods.duplicate():
+		if mod.weapon_kind == &"shotgun" and Inventory.get_equipped(&"shotgun", mod.slot) == null:
+			Inventory.equip(mod)
+	workshop.call("open")
+	workshop.call("_select_kind", &"shotgun")
+	await _frames(3)
+	await _shot(out_dir + "/shot_workshop_shotgun.png")
+	workshop.call("close")
 	workshop.call("open_contracts")
 	await _frames(3)
 	await _shot(out_dir + "/shot_contracts.png")
@@ -360,6 +372,26 @@ func _run() -> void:
 
 
 ## Strażnik za niską osłoną: kuca, potem wychyla się do serii (gracz kilkanaście metrów dalej).
+## Strzelba: widok z biodra na najbliższego strażnika, strzał śrutem i strzał w locie.
+func _shotgun_shots(player: Player, out_dir: String) -> void:
+	player.switch_weapon(2)
+	await _physics_frames(30)
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard != null:
+		_aim_at(player, guard.global_position + Vector3(0, 1.2, 0))
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_shotgun.png")
+		Input.action_press(&"fire")
+		await _physics_frames(2)
+		Input.action_release(&"fire")
+		await _physics_frames(1)
+		await _shot(out_dir + "/shot_shotgun_fire.png")
+	player.respawn()
+	await _physics_frames(5)
+	player.switch_weapon(0)
+	await _physics_frames(30)
+
+
 func _guard_cover_shots(city: GrayboxCity, player: Player, out_dir: String) -> void:
 	if city.patrol_network == null:
 		await city.patrol_network_ready

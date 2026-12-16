@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="LootCatalog" load_steps=25 format=3]
+[gd_resource type="Resource" script_class="LootCatalog" load_steps=33 format=3]
 
 [ext_resource type="Script" path="res://scripts/loot/loot_catalog.gd" id="1_catalog"]
 [ext_resource type="Script" path="res://scripts/loot/affix_data.gd" id="2_affix"]
@@ -214,22 +214,105 @@ weight = 2.0
 quality_min = 0.75
 quality_max = 1.0
 
+[sub_resource type="Resource" id="shotgun_damage"]
+script = ExtResource("2_affix")
+id = &"shotgun_damage"
+label = "obrażeń śrutu"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("barrel", "chamber")
+properties = PackedStringArray("damage")
+min_percent = 5.0
+max_percent = 15.0
+
+[sub_resource type="Resource" id="shotgun_pellets"]
+script = ExtResource("2_affix")
+id = &"shotgun_pellets"
+label = "liczby śrucin"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("chamber")
+properties = PackedStringArray("pellets")
+min_percent = 10.0
+max_percent = 25.0
+
+[sub_resource type="Resource" id="shotgun_spread"]
+script = ExtResource("2_affix")
+id = &"shotgun_spread"
+label = "rozrzutu śrutu"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("choke")
+properties = PackedStringArray("base_spread_deg", "max_spread_deg")
+min_percent = -10.0
+max_percent = -25.0
+
+[sub_resource type="Resource" id="shotgun_range"]
+script = ExtResource("2_affix")
+id = &"shotgun_range"
+label = "zasięgu śrutu"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("choke", "barrel")
+properties = PackedStringArray("falloff_start", "falloff_end")
+min_percent = 15.0
+max_percent = 35.0
+
+[sub_resource type="Resource" id="shotgun_fire_rate"]
+script = ExtResource("2_affix")
+id = &"shotgun_fire_rate"
+label = "szybkostrzelności"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("chamber")
+properties = PackedStringArray("fire_rate_rpm")
+min_percent = 5.0
+max_percent = 12.0
+
+[sub_resource type="Resource" id="shotgun_reload"]
+script = ExtResource("2_affix")
+id = &"shotgun_reload"
+label = "czasu ładowania naboju"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("chamber", "barrel")
+properties = PackedStringArray("reload_time")
+min_percent = -10.0
+max_percent = -25.0
+
+[sub_resource type="Resource" id="shotgun_knockback"]
+script = ExtResource("2_affix")
+id = &"shotgun_knockback"
+label = "odrzutu w locie"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("barrel", "choke")
+properties = PackedStringArray("air_knockback")
+min_percent = 20.0
+max_percent = 50.0
+
+[sub_resource type="Resource" id="shotgun_magazine"]
+script = ExtResource("2_affix")
+id = &"shotgun_magazine"
+label = "pojemności magazynka"
+weapon_kind = &"shotgun"
+slots = PackedStringArray("chamber")
+properties = PackedStringArray("magazine_size")
+min_percent = 15.0
+max_percent = 35.0
+
 [resource]
 script = ExtResource("1_catalog")
 weapon_slots = {
 "katana": PackedStringArray("blade", "hilt", "core"),
 "rifle": PackedStringArray("barrel", "core", "sensor"),
-"shield": PackedStringArray("emitter", "capacitor", "regulator")
+"shield": PackedStringArray("emitter", "capacitor", "regulator"),
+"shotgun": PackedStringArray("barrel", "chamber", "choke")
 }
 slot_names = {
 "barrel": "Lufa",
 "blade": "Ostrze",
 "capacitor": "Kondensator",
+"chamber": "Komora",
+"choke": "Dławik",
 "core": "Rdzeń",
 "emitter": "Emiter",
 "hilt": "Rękojeść",
 "regulator": "Regulator",
 "sensor": "Sensor"
 }
-affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut"), SubResource("shield_capacity"), SubResource("shield_absorb"), SubResource("shield_recharge_rate"), SubResource("shield_recharge_delay")])
+affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut"), SubResource("shield_capacity"), SubResource("shield_absorb"), SubResource("shield_recharge_rate"), SubResource("shield_recharge_delay"), SubResource("shotgun_damage"), SubResource("shotgun_pellets"), SubResource("shotgun_spread"), SubResource("shotgun_range"), SubResource("shotgun_fire_rate"), SubResource("shotgun_reload"), SubResource("shotgun_knockback"), SubResource("shotgun_magazine")])
 rarities = Array[ExtResource("3_rarity")]([SubResource("common"), SubResource("uncommon"), SubResource("rare"), SubResource("legendary")])

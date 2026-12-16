@@ -21,6 +21,8 @@ signal equipped_changed(kind: StringName)
 signal base_presence_changed(in_base: bool)
 signal ammo_changed(ammo: int)
 signal ammo_picked_up(amount: int)
+signal shells_changed(shells: int)
+signal shells_picked_up(amount: int)
 ## Zmiana kredytów, ulepszeń, apteczek/kanistrów albo oferty handlarza.
 signal shop_changed
 ## Moduł ulepszony, przekuty albo rozebrany (warsztat).
@@ -60,6 +62,8 @@ var in_base: bool = false
 var in_safehouse: bool = false
 ## Zapas amunicji karabinu (poza magazynkiem).
 var ammo: int = SHOP.start_ammo
+## Zapas naboi do strzelby (jak `ammo`: zapisywany, nie przepada po śmierci).
+var shells: int = SHOP.start_shells
 var medkits: int = 0
 var gas_cans: int = 0
 ## id ulepszenia (String) -> poziom
@@ -280,6 +284,41 @@ func add_ammo(amount: int) -> int:
 	return ammo - before
 
 
+func get_shell_cap() -> int:
+	return SHOP.base_shell_cap + roundi(get_stat_bonus(&"shell_cap"))
+
+
+func set_shells(value: int) -> void:
+	var clamped: int = clampi(value, 0, get_shell_cap())
+	if clamped == shells:
+		return
+	shells = clamped
+	shells_changed.emit(shells)
+
+
+## Dodaje naboje do strzelby do limitu. Zwraca, ile faktycznie weszło.
+func add_shells(amount: int) -> int:
+	var before: int = shells
+	set_shells(shells + amount)
+	return shells - before
+
+
+## Zapas amunicji danego rodzaju (`WeaponData.ammo_type`): &"rifle" albo &"shells".
+func get_reserve(ammo_type: StringName) -> int:
+	return shells if ammo_type == &"shells" else ammo
+
+
+func set_reserve(ammo_type: StringName, value: int) -> void:
+	if ammo_type == &"shells":
+		set_shells(value)
+	else:
+		set_ammo(value)
+
+
+func get_reserve_cap(ammo_type: StringName) -> int:
+	return get_shell_cap() if ammo_type == &"shells" else get_ammo_cap()
+
+
 func spend_credits(price: int) -> bool:
 	if price > stash_credits:
 		return false
@@ -302,6 +341,24 @@ func buy_ammo_fill() -> bool:
 	if ammo >= get_ammo_cap() or not spend_credits(get_ammo_fill_price()):
 		return false
 	set_ammo(get_ammo_cap())
+	return _traded()
+
+
+func buy_shell_pack() -> bool:
+	if shells >= get_shell_cap() or not spend_credits(SHOP.shell_pack_price):
+		return false
+	add_shells(SHOP.shell_pack_size)
+	return _traded()
+
+
+func get_shell_fill_price() -> int:
+	return SHOP.get_shell_price(get_shell_cap() - shells)
+
+
+func buy_shell_fill() -> bool:
+	if shells >= get_shell_cap() or not spend_credits(get_shell_fill_price()):
+		return false
+	set_shells(get_shell_cap())
 	return _traded()
 
 
@@ -630,11 +687,13 @@ func reset() -> void:
 	stash_credits = 0
 	equipped.clear()
 	ammo = SHOP.start_ammo
+	shells = SHOP.start_shells
 	medkits = 0
 	gas_cans = 0
 	upgrades.clear()
 	refresh_shop_offer()
 	ammo_changed.emit(ammo)
+	shells_changed.emit(shells)
 	carried_changed.emit()
 	resistance_changed.emit()
 	for kind: Variant in CATALOG.weapon_slots.keys():
@@ -661,7 +720,7 @@ func save_game() -> void:
 			job_mods.append(mod.to_dict())
 		job = {"mods": job_mods, "scrap": collector_job["scrap"], "credits": collector_job["credits"],
 				"keycards": collector_job["keycards"], "time": collector_job["time"]}
-	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo,
+	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo, "shells": shells,
 			"stash_keycards": stash_keycards, "influence": influence, "projects": projects,
 			"safehouses": safehouses, "collector": job,
 			"medkits": medkits, "gas_cans": gas_cans, "upgrades": upgrades, "shop_offer": offer,
@@ -710,6 +769,7 @@ func load_game() -> void:
 	for id: Variant in saved_upgrades.keys():
 		upgrades[str(id)] = int(saved_upgrades[id])
 	ammo = clampi(int(data.get("ammo", SHOP.start_ammo)), 0, get_ammo_cap())
+	shells = clampi(int(data.get("shells", SHOP.start_shells)), 0, get_shell_cap())
 	shop_offer.clear()
 	for entry: Variant in data.get("shop_offer", []) as Array:
 		var offered: ModItem = ModItem.from_dict(entry as Dictionary, CATALOG)

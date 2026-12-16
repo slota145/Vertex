@@ -29,12 +29,21 @@ const GAS_REFILL: AudioStream = preload("res://assets/audio/sfx/gas_refill.wav")
 const SHIELD_HIT: AudioStream = preload("res://assets/audio/sfx/shield_hit.wav")
 const SHIELD_BREAK: AudioStream = preload("res://assets/audio/sfx/shield_break.wav")
 const SHIELD_RECHARGE: AudioStream = preload("res://assets/audio/sfx/shield_recharge.wav")
+const SHOTGUN_SHOT: AudioStream = preload("res://assets/audio/sfx/shotgun_shot.wav")
+const SHOTGUN_PUMP: AudioStream = preload("res://assets/audio/sfx/shotgun_pump.wav")
+const SHELL_INSERT: AudioStream = preload("res://assets/audio/sfx/shell_insert.wav")
 
 const MAX_DECALS: int = 80
 
 static var _decals: Array[Decal] = []
 static var _materials: Dictionary = {}
 static var _hole_texture: Texture2D
+## Zbiorcze liczby obrażeń (śrut): suma per pozycja-trafienia, pokazana w end_number_batch().
+static var _batching: bool = false
+static var _batch_amount: float = 0.0
+static var _batch_crit: bool = false
+static var _batch_position: Vector3 = Vector3.ZERO
+static var _batch_hits: int = 0
 static var _flash_texture: Texture2D
 
 
@@ -167,7 +176,29 @@ static func casing(position: Vector3, basis: Basis) -> void:
 
 
 ## Liczba obrażeń unosząca się nad punktem trafienia.
+## Od teraz liczby obrażeń są sumowane w jedną (do end_number_batch()).
+static func begin_number_batch() -> void:
+	_batching = true
+	_batch_amount = 0.0
+	_batch_crit = false
+	_batch_position = Vector3.ZERO
+	_batch_hits = 0
+
+
+## Pokazuje sumę obrażeń z partii w średnim punkcie trafień.
+static func end_number_batch() -> void:
+	_batching = false
+	if _batch_hits > 0:
+		damage_number(_batch_position / _batch_hits, _batch_amount, _batch_crit)
+
+
 static func damage_number(position: Vector3, amount: float, crit: bool) -> void:
+	if _batching:
+		_batch_amount += amount
+		_batch_crit = _batch_crit or crit
+		_batch_position += position
+		_batch_hits += 1
+		return
 	var label := Label3D.new()
 	label.text = "%d" % roundi(amount)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

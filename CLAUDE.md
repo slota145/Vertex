@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -115,11 +115,16 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   linki tylko `snap_rope()`. Gaz bez linki = zwykły ciąg w kierunku patrzenia (`_update_boost`).
 - HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
   Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
-- Bronie dziedziczą po `Weapon` (`scripts/weapons/weapon.gd`) i wiszą pod kamerą (`%Rifle`, `%Katana`).
-  Aktywna jest jedna (`Player.current_weapon`, przełączanie 1/2/kółko); tylko ona dostaje `tick()` w fizyce.
+- Bronie dziedziczą po `Weapon` (`scripts/weapons/weapon.gd`) i wiszą pod kamerą (`%Rifle`, `%Katana`, `%Shotgun`).
+  Aktywna jest jedna (`Player.current_weapon`, przełączanie 1/2/3/kółko; `get_weapons()` = [karabin, katana,
+  strzelba]); tylko ona dostaje `tick()` w fizyce. HUD bierze broń palną z `Player.get_firearm()`.
   Wirtualne: `get_fov_mult`, `get_sensitivity_mult`, `get_move_speed_mult`, `filter_damage` (blok).
 - `HitscanWeapon` (karabin, dane `WeaponData` w `resources/weapons/rifle_ar7.tres`) woła `Player.apply_recoil()`
   i `add_trauma()`. Promień strzału: maska `world | hitbox`, `collide_with_areas = true`.
+  Ta sama klasa to **strzelba** (`kind = &"shotgun"`, `resources/weapons/shotgun_sg12.tres`): `WeaponData.pellets`
+  promieni w stożku rozrzutu, obrażenia × `get_falloff_mult(dystans)`, `reload_per_round` (po jednym naboju,
+  strzał przerywa), `air_knockback` (strzał w powietrzu odpycha gracza do tyłu), `ammo_type` (&"rifle"/&"shells")
+  wybiera zapas w `Inventory`. Liczby obrażeń śrutu sumuje `Fx.begin_number_batch()`/`end_number_batch()`.
 - `MeleeWeapon` (katana, dane `MeleeData` w `resources/weapons/katana.tres`): kombinacja 3 cięć,
   trafienie kulą przed kamerą w część wroga najbliższą celownikowi, doskok (`Player.apply_lunge()`),
   premia za prędkość, blok pod `aim`. Pozy ostrza opisane wektorami (dłoń, kierunek ostrza, krawędź).
@@ -228,7 +233,9 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Sieć informatorów: `ContractManager.get_board_size()`, `_signal_mult()`, `rarity_bonus` w
   `ContractGenerator.make`, znaczniki mechów w HUD.
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
-  `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka. Paczki z wrogów: `LootTable.ammo_*`, losowane na końcu
+  naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
+  `get_reserve(ammo_type)`/`set_reserve`; `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka.
+  Z wrogów: `LootTable.shell_*` (losowane po przepustce), `LootPickup.shells`. Paczki z wrogów: `LootTable.ammo_*`, losowane na końcu
   `LootDropper.drop_at` (żeby nie przesuwać wcześniejszych losowań), `LootPickup.ammo` (bez magnesu przy pełnym zapasie).
 - **Id cech i rzadkości trafiają do zapisu** — nie zmieniaj ich, dodawaj nowe.
 
@@ -286,7 +293,7 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 ## Input (zdefiniowane w `project.godot`)
 
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
-`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3`, `inventory`, `pause`,
+`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3` (3 = strzelba), `inventory`, `pause`,
 `use_medkit` (H / krzyżak góra), `use_gas_can` (G / krzyżak dół).
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).
 `jump` w powietrzu = doładowanie gazem (w kierunku patrzenia, przyspiesza zwijanie linek).

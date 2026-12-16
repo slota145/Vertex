@@ -295,6 +295,32 @@ def shield_recharge() -> np.ndarray:
     return tone * shape * 0.6 + shimmer
 
 
+def shotgun_shot() -> np.ndarray:
+    """Strzał śrutem: szeroki huk, głęboki dół i długi ogon."""
+    d = 0.9
+    t = t_axis(d)
+    crack = highpass(noise(d), 1800) * env(t, 0.012) * 1.3
+    body = lowpass(noise(d), 1200) * env(t, 0.07) * 2.0
+    thump = sweep(t, 110, 38, 0.05) * env(t, 0.14, 0.002) * 2.2
+    tail = lowpass(noise(d), 450) * env(t, 0.35, 0.01) * 0.5
+    return crack + body + thump + tail
+
+
+def shotgun_pump() -> np.ndarray:
+    """Pompka: dwa suche kliknięcia z szurnięciem."""
+    d = 0.42
+    t = t_axis(d)
+    slide = lowpass(noise(d), 2500) * env(np.maximum(t - 0.03, 0), 0.05) * (t > 0.03) * 0.4
+    return click(d, 0.0, 1400) * 1.1 + slide + click(d, 0.2, 1800) * 1.2
+
+
+def shell_insert() -> np.ndarray:
+    """Wsunięcie naboju do magazynka."""
+    d = 0.18
+    t = t_axis(d)
+    return click(d, 0.0, 1100) + np.sin(2 * np.pi * 420 * t) * env(t, 0.03) * 0.4
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -321,3 +347,6 @@ if __name__ == "__main__":
     save("shield_hit", shield_hit(), 0.6)
     save("shield_break", shield_break(), 0.85)
     save("shield_recharge", shield_recharge(), 0.5)
+    save("shotgun_shot", shotgun_shot())
+    save("shotgun_pump", shotgun_pump(), 0.7)
+    save("shell_insert", shell_insert(), 0.6)

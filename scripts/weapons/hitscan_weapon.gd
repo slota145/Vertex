@@ -2,6 +2,8 @@ class_name HitscanWeapon
 extends Weapon
 ## Broń z natychmiastowym trafieniem (bez lecącego pocisku), przyczepiona do kamery gracza.
 ## Obsługuje ogień, amunicję, przeładowanie, celowanie (ADS), rozrzut i odrzut.
+## Karabin (`kind` &"rifle") i strzelba (&"shotgun": śrut `pellets`, spadek obrażeń z odległością,
+## przeładowanie po jednym naboju, odrzut gracza w powietrzu). Zapas amunicji wg `WeaponData.ammo_type`.
 ## Model w dłoni jest na razie złożony z brył (do czasu modelu z Blendera).
 
 signal fired
@@ -15,8 +17,13 @@ const COLOR_ORANGE := Color(1.0, 0.5, 0.12)
 const COLOR_TRACER := Color(1.0, 0.72, 0.35)
 const COLOR_METAL_SPARK := Color(1.0, 0.62, 0.2)
 const COLOR_DUST := Color(0.75, 0.72, 0.68)
+const COLOR_SHELL := Color(0.75, 0.16, 0.12)
+## Najwyżej tyle dziur po śrucie na strzał (budżet naklejek).
+const MAX_HOLES_PER_SHOT: int = 4
 
 @export var data: WeaponData
+## Rodzaj broni dla modułów i wygląd modelu: &"rifle" albo &"shotgun".
+@export var kind: StringName = &"rifle"
 @export var hip_position: Vector3 = Vector3(0.17, -0.17, -0.36)
 ## Pozycja przy celowaniu: kropka kolimatora (y = 0.1 w modelu) ląduje na środku ekranu.
 @export var ads_position: Vector3 = Vector3(0.0, -0.075, -0.3)
@@ -26,9 +33,9 @@ var ammo_in_magazine: int = 0
 ## Zapas amunicji poza magazynkiem: trzyma go `Inventory` (zapisywany, kupowany u handlarza).
 var reserve_ammo: int:
 	get:
-		return Inventory.ammo
+		return Inventory.get_reserve(_ammo_type())
 	set(value):
-		Inventory.set_ammo(value)
+		Inventory.set_reserve(_ammo_type(), value)
 var current_spread_deg: float = 0.0
 var is_reloading: bool = false
 ## 0..1 w trakcie przeładowania.
@@ -47,6 +54,8 @@ var _muzzle: Node3D
 var _ejector: Node3D
 var _flash: MeshInstance3D
 var _flash_light: OmniLight3D
+var _pump_node: Node3D
+var _pump_time: float = 0.0
 
 
 func _process(delta: float) -> void:
@@ -58,7 +67,9 @@ func _process(delta: float) -> void:
 func setup(player: Player, camera: Camera3D) -> void:
 	super.setup(player, camera)
 	if data == null:
-		data = load("res://resources/weapons/rifle_ar7.tres") as WeaponData
+		var path: String = "res://resources/weapons/shotgun_sg12.tres" if kind == &"shotgun" \
+				else "res://resources/weapons/rifle_ar7.tres"
+		data = load(path) as WeaponData
 	_base_data = data
 	ammo_in_magazine = data.magazine_size
 	current_spread_deg = data.base_spread_deg
@@ -73,11 +84,15 @@ func tick(delta: float) -> void:
 	current_spread_deg = move_toward(current_spread_deg, data.base_spread_deg, data.spread_recovery_deg * delta)
 
 	if is_reloading:
-		_reload_left -= delta
-		reload_progress = 1.0 - _reload_left / data.reload_time
-		if _reload_left <= 0.0:
-			_finish_reload()
-		return
+		# Strzelba: strzał przerywa ładowanie po jednym naboju.
+		if data.reload_per_round and ammo_in_magazine > 0 and Input.is_action_just_pressed("fire"):
+			_stop_reload()
+		else:
+			_reload_left -= delta
+			reload_progress = 1.0 - _reload_left / data.reload_time
+			if _reload_left <= 0.0:
+				_finish_reload()
+			return
 
 	if Input.is_action_just_pressed("reload"):
 		start_reload()
@@ -109,7 +124,11 @@ func get_display_name() -> String:
 
 
 func get_kind() -> StringName:
-	return &"rifle"
+	return kind
+
+
+func get_reserve_cap() -> int:
+	return Inventory.get_reserve_cap(_ammo_type())
 
 
 func apply_mods(mods: Array[ModItem]) -> void:
@@ -136,17 +155,38 @@ func start_reload() -> void:
 	is_reloading = true
 	_reload_left = data.reload_time
 	reload_progress = 0.0
-	Fx.play_sound(Fx.RELOAD, -4.0, 0.02)
+	if not data.reload_per_round:
+		Fx.play_sound(Fx.RELOAD, -4.0, 0.02)
 
 
 func _finish_reload() -> void:
+	if data.reload_per_round:
+		# Jeden nabój; ładowanie trwa dalej, dopóki jest miejsce i zapas.
+		ammo_in_magazine += 1
+		reserve_ammo -= 1
+		Fx.play_sound(Fx.SHELL_INSERT, -6.0, 0.08)
+		ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+		if ammo_in_magazine < data.magazine_size and reserve_ammo > 0:
+			_reload_left = data.reload_time
+			reload_progress = 0.0
+			return
+		_stop_reload()
+		return
 	var needed: int = data.magazine_size - ammo_in_magazine
 	var taken: int = mini(needed, reserve_ammo)
 	ammo_in_magazine += taken
 	reserve_ammo -= taken
+	_stop_reload()
+	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+
+
+func _stop_reload() -> void:
 	is_reloading = false
 	reload_progress = 0.0
-	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+
+
+func _ammo_type() -> StringName:
+	return data.ammo_type if data != null else &"rifle"
 
 
 func _fire() -> void:
@@ -155,27 +195,48 @@ func _fire() -> void:
 
 	var from: Vector3 = _camera.global_position
 	var forward: Vector3 = -_camera.global_basis.z
-	var dir: Vector3 = Fx.random_in_cone(forward, deg_to_rad(get_spread_deg()))
-	var end: Vector3 = from + dir * data.max_range
-	var query := PhysicsRayQueryParameters3D.create(from, end, SHOT_MASK, [_player.get_rid()])
-	query.collide_with_areas = true
-	var hit: Dictionary = _player.get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty():
-		end = hit["position"] as Vector3
-		var normal: Vector3 = hit["normal"] as Vector3
-		var part := hit["collider"] as EnemyPart
-		if part != null:
-			var result: HitResult = part.apply_hit(data.damage, end, normal, dir, data.impact_force)
-			Fx.sparks(end, normal, COLOR_METAL_SPARK, 16, 8.0)
-			_on_hit_confirmed(result)
-		else:
-			Fx.sparks(end, normal, COLOR_DUST, 8, 5.0, 0.04, 0.3)
-			Fx.bullet_hole(end, normal)
+	var pellets: int = maxi(1, data.pellets)
+	var best: HitResult
+	var holes: int = 0
+	# Śrut: jedna zbiorcza liczba obrażeń zamiast kilkunastu.
+	if pellets > 1:
+		Fx.begin_number_batch()
+	for i: int in pellets:
+		var dir: Vector3 = Fx.random_in_cone(forward, deg_to_rad(get_spread_deg()))
+		var end: Vector3 = from + dir * data.max_range
+		var query := PhysicsRayQueryParameters3D.create(from, end, SHOT_MASK, [_player.get_rid()])
+		query.collide_with_areas = true
+		var hit: Dictionary = _player.get_world_3d().direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			end = hit["position"] as Vector3
+			var normal: Vector3 = hit["normal"] as Vector3
+			var part := hit["collider"] as EnemyPart
+			if part != null:
+				var damage: float = data.damage * data.get_falloff_mult(from.distance_to(end))
+				var result: HitResult = part.apply_hit(damage, end, normal, dir, data.impact_force / pellets)
+				Fx.sparks(end, normal, COLOR_METAL_SPARK, 16 if pellets == 1 else 5, 8.0)
+				best = _better_hit(best, result)
+			else:
+				Fx.sparks(end, normal, COLOR_DUST, 8 if pellets == 1 else 3, 5.0, 0.04, 0.3)
+				if holes < MAX_HOLES_PER_SHOT:
+					Fx.bullet_hole(end, normal)
+					holes += 1
+		Fx.tracer(_muzzle.global_position, end, COLOR_TRACER, 0.01 if pellets == 1 else 0.006, 0.05)
+	if pellets > 1:
+		Fx.end_number_batch()
+	if best != null:
+		_on_hit_confirmed(best)
 
-	Fx.tracer(_muzzle.global_position, end, COLOR_TRACER, 0.01, 0.05)
-	Fx.casing(_ejector.global_position, _camera.global_basis)
-	Fx.play_sound(Fx.RIFLE_SHOT, -3.0, 0.07)
+	if kind == &"shotgun":
+		Fx.play_sound(Fx.SHOTGUN_SHOT, -1.0, 0.06)
+		get_tree().create_timer(0.32, false).timeout.connect(_pump)
+	else:
+		Fx.casing(_ejector.global_position, _camera.global_basis)
+		Fx.play_sound(Fx.RIFLE_SHOT, -3.0, 0.07)
 	_show_muzzle_flash()
+	# Odrzut śrutu w powietrzu pcha gracza do tyłu (przedłużenie lotu, hamowanie przed krawędzią).
+	if data.air_knockback > 0.0 and not _player.is_on_floor():
+		_player.velocity -= forward * data.air_knockback
 
 	current_spread_deg = minf(data.max_spread_deg, current_spread_deg + data.spread_per_shot_deg)
 	var recoil_mult: float = data.ads_recoil_mult if is_aiming else 1.0
@@ -185,6 +246,26 @@ func _fire() -> void:
 	_kick += data.viewmodel_kick * (0.6 if is_aiming else 1.0)
 	fired.emit()
 	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+
+
+## Najważniejsze trafienie strzału (zabicie > krytyk > zwykłe) — jeden dźwięk i jeden znacznik.
+func _better_hit(current: HitResult, candidate: HitResult) -> HitResult:
+	if current == null:
+		return candidate
+	if candidate.killed and not current.killed:
+		return candidate
+	if candidate.is_crit and not current.is_crit and not current.killed:
+		return candidate
+	return current
+
+
+## Przeładowanie pompką po strzale: dźwięk, łuska i drgnięcie modelu.
+func _pump() -> void:
+	if not visible:
+		return
+	Fx.play_sound(Fx.SHOTGUN_PUMP, -6.0, 0.05)
+	Fx.casing(_ejector.global_position, _camera.global_basis)
+	_pump_time = 0.18
 
 
 func _on_hit_confirmed(result: HitResult) -> void:
@@ -229,6 +310,9 @@ func _update_viewmodel(delta: float) -> void:
 		var amount: float = 0.01 * (0.25 if is_aiming else 1.0)
 		bob = Vector3(sin(_bob_time) * amount, -absf(cos(_bob_time)) * amount, 0.0)
 
+	if _pump_node != null:
+		_pump_time = maxf(0.0, _pump_time - delta)
+		_pump_node.position.z = sin(_pump_time / 0.18 * PI) * 0.09
 	var reload_dip: float = sin(reload_progress * PI) if is_reloading else 0.0
 	_model.position = _base_position + bob + Vector3(_sway.x, _sway.y - reload_dip * 0.08, _kick)
 	_model.rotation = Vector3(_kick * 2.2 - reload_dip * 0.6, _sway.x * 2.0, -_sway.x * 1.5 + reload_dip * 0.5)
@@ -247,6 +331,10 @@ func _build_model() -> void:
 	core.emission = COLOR_ORANGE
 	core.emission_energy_multiplier = 3.0
 
+	if kind == &"shotgun":
+		_build_shotgun(graphite, dark, orange, core)
+		_add_flash()
+		return
 	_box(Vector3(0.07, 0.1, 0.42), Vector3(0, 0, -0.05), graphite)          # komora
 	_box(Vector3(0.075, 0.08, 0.2), Vector3(0, 0.005, -0.32), graphite)     # łoże
 	_box(Vector3(0.077, 0.014, 0.12), Vector3(0, 0.03, -0.32), orange)      # akcent
@@ -270,7 +358,49 @@ func _build_model() -> void:
 	_ejector = Node3D.new()
 	_ejector.position = Vector3(0.05, 0.03, -0.06)
 	_model.add_child(_ejector)
+	_add_flash()
 
+
+## Strzelba: krótka, gruba lufa nad rurą magazynka, pompka z pomarańczowym akcentem, muszka-kulka.
+func _build_shotgun(graphite: Material, dark: Material, orange: Material, core: Material) -> void:
+	_box(Vector3(0.085, 0.11, 0.36), Vector3(0, 0, -0.02), graphite)        # komora
+	_box(Vector3(0.05, 0.05, 0.5), Vector3(0, 0.03, -0.42), dark)           # lufa
+	_box(Vector3(0.04, 0.04, 0.42), Vector3(0, -0.03, -0.38), dark)         # rura magazynka
+	_box(Vector3(0.06, 0.06, 0.05), Vector3(0, 0.03, -0.66), graphite)      # wylot
+	_pump_node = Node3D.new()
+	_pump_node.position = Vector3.ZERO
+	_model.add_child(_pump_node)
+	var pump := MeshInstance3D.new()
+	var pump_mesh := BoxMesh.new()
+	pump_mesh.size = Vector3(0.075, 0.065, 0.17)
+	pump_mesh.material = graphite
+	pump.mesh = pump_mesh
+	pump.position = Vector3(0, -0.035, -0.36)
+	pump.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pump_node.add_child(pump)
+	var pump_stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.077, 0.014, 0.1)
+	stripe_mesh.material = orange
+	pump_stripe.mesh = stripe_mesh
+	pump_stripe.position = Vector3(0, -0.005, -0.36)
+	pump_stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pump_node.add_child(pump_stripe)
+	_box(Vector3(0.05, 0.12, 0.06), Vector3(0, -0.1, 0.1), dark, Vector3(-0.3, 0, 0))     # chwyt
+	_box(Vector3(0.06, 0.09, 0.2), Vector3(0, -0.035, 0.27), graphite)      # kolba
+	_box(Vector3(0.062, 0.016, 0.1), Vector3(0, -0.07, 0.3), orange)        # akcent kolby
+	_box(Vector3(0.086, 0.028, 0.08), Vector3(0, -0.01, 0.06), core)        # rdzeń energii
+	_box(Vector3(0.012, 0.012, 0.012), Vector3(0, 0.062, -0.64), core)      # muszka
+	_box(Vector3(0.03, 0.012, 0.03), Vector3(0, 0.06, 0.1), dark)           # szczerbinka
+	_muzzle = Node3D.new()
+	_muzzle.position = Vector3(0, 0.03, -0.7)
+	_model.add_child(_muzzle)
+	_ejector = Node3D.new()
+	_ejector.position = Vector3(0.06, 0.02, -0.02)
+	_model.add_child(_ejector)
+
+
+func _add_flash() -> void:
 	var flash_mat := StandardMaterial3D.new()
 	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -278,7 +408,7 @@ func _build_model() -> void:
 	flash_mat.albedo_texture = Fx.get_flash_texture()
 	flash_mat.albedo_color = Color(1.0, 0.75, 0.35)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.28, 0.28)
+	quad.size = Vector2(0.42, 0.42) if kind == &"shotgun" else Vector2(0.28, 0.28)
 	quad.material = flash_mat
 	_flash = MeshInstance3D.new()
 	_flash.mesh = quad

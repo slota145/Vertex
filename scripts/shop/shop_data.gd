@@ -8,6 +8,11 @@ extends Resource
 @export var base_ammo_cap: int = 360
 @export var ammo_pack_size: int = 30
 @export var ammo_pack_price: int = 20
+## Naboje do strzelby (osobny zapas).
+@export var start_shells: int = 24
+@export var base_shell_cap: int = 48
+@export var shell_pack_size: int = 8
+@export var shell_pack_price: int = 24
 
 @export_group("Consumables")
 @export var medkit_price: int = 40
@@ -40,6 +45,11 @@ func get_sell_price(mod: ModItem) -> int:
 ## Cena uzupełnienia `missing` naboi (ta sama stawka za nabój co w paczce, w górę).
 func get_ammo_price(missing: int) -> int:
 	return ceili(float(missing) * ammo_pack_price / ammo_pack_size)
+
+
+## Cena uzupełnienia `missing` naboi do strzelby.
+func get_shell_price(missing: int) -> int:
+	return ceili(float(missing) * shell_pack_price / shell_pack_size)
 
 
 func get_upgrade(id: StringName) -> ShopUpgradeData:

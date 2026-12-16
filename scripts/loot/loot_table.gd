@@ -17,3 +17,7 @@ extends Resource
 @export var keycard_chance: float = 0.0
 ## Wpływy ruchu oporu za zniszczenie (od razu, nie trzeba dowozić).
 @export var influence: int = 0
+## Szansa na paczkę naboi do strzelby (do zapasu, jak amunicja).
+@export var shell_chance: float = 0.0
+@export var shell_min: int = 4
+@export var shell_max: int = 8

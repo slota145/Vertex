@@ -155,6 +155,14 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   z losowymi cechami. Montujesz je w swojej broni. Zostaje emocja lootu, ale bez mielenia statystyk.
 - 💡 Mały arsenał bazowy (np. pistolet, karabin, strzelba, broń ciężka i broń biała), a każda broń
   ma drzewko ulepszeń i sloty modów.
+- ✅ **Strzelba SG-12 „Taran”** (slot 3): 10 śrucin po 9 obrażeń, pełne obrażenia do 8 m, potem spadek
+  do 25% przy 30 m; 6 naboi, ładowanie po jednym naboju (strzał przerywa ładowanie), pompka po strzale.
+  **Ruch:** strzał w powietrzu odpycha gracza do tyłu (7 m/s) — przedłużenie lotu, hamowanie przed
+  krawędzią, mały „rocket jump” w bok. Osobny zapas **naboi do strzelby** (24 na start, limit 48,
+  ulepszenie „Pas na naboje” +12), paczki u handlarza (8 za 24 kr) i z wrogów (czerwona skrzyneczka; mech zawsze).
+  Zakładka **STRZELBA** w warsztacie, sloty **lufa / komora / dławik**; cechy: obrażenia śrutu, liczba śrucin,
+  rozrzut, zasięg (próg spadku), szybkostrzelność, czas ładowania naboju, odrzut w locie, magazynek.
+  HUD: okrąg celownika = stożek śrutu, jedna zbiorcza liczba obrażeń na strzał.
 - ✅ Kilka broni białych. Na pewno **katana** i **ostrza energetyczne**.
 - ✅ **Tarcza energetyczna** (jak *energy shield* w Path of Exile): osobna pula przed zdrowiem (50 pkt),
   dopóki ma ładunek przejmuje 70% każdego trafienia (reszta w zdrowie), po 3 s bez trafień odnawia się
@@ -254,7 +262,7 @@ w powietrze, a strzał w locie go kończy.
 3. 🚧 **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
    - ✅ Moduły z maszyn: 4 rzadkości (zwykły, niepospolity, rzadki, legendarny; 1–3 cechy), słup światła
      w kolorze rzadkości, przyciąganie do gracza. Złom wydawany w warsztacie (rozbiórka, ulepszanie, przekucie).
-   - ✅ **3 sloty na broń**: karabin — lufa, rdzeń, sensor; katana — ostrze, rękojeść, rdzeń.
+   - ✅ **3 sloty na broń**: karabin — lufa, rdzeń, sensor; strzelba — lufa, komora, dławik; katana — ostrze, rękojeść, rdzeń.
    - ✅ Baza oporu **ukryta w dużym budynku** (koncepty G1–G3): kładka z rurami prowadzi do zabitej bramy,
      w środku hala z punktem kontrolnym, antresolą z pryczami, warsztatem, klatką na łup, tablicą zleceń
      i kontenerem handlarza; na dachu punkt obserwacyjny. Wejście do hali dostarcza łup, warsztat [F].

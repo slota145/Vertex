@@ -37,6 +37,7 @@ func _ready() -> void:
 	# Odświeżanie odroczone: przyciski są przebudowywane, a sygnał może przyjść z ich własnego `pressed`.
 	Inventory.shop_changed.connect(_queue_refresh)
 	Inventory.ammo_changed.connect(func(_a: int) -> void: _queue_refresh())
+	Inventory.shells_changed.connect(func(_a: int) -> void: _queue_refresh())
 	visibility_changed.connect(_queue_refresh)
 
 
@@ -70,6 +71,12 @@ func _build_buy() -> void:
 	var missing: int = cap - Inventory.ammo
 	_offer(_buy_list, "UZUPEŁNIJ AMUNICJĘ DO PEŁNA (+%d)" % missing, Inventory.get_ammo_fill_price(),
 			Color.WHITE, full, Inventory.buy_ammo_fill)
+	var shell_cap: int = Inventory.get_shell_cap()
+	var shells_full: bool = Inventory.shells >= shell_cap
+	_offer(_buy_list, "NABOJE DO STRZELBY +%d   (zapas %d/%d)" % [shop.shell_pack_size, Inventory.shells, shell_cap],
+			shop.shell_pack_price, Color.WHITE, shells_full, Inventory.buy_shell_pack)
+	_offer(_buy_list, "UZUPEŁNIJ NABOJE DO PEŁNA (+%d)" % (shell_cap - Inventory.shells),
+			Inventory.get_shell_fill_price(), Color.WHITE, shells_full, Inventory.buy_shell_fill)
 	_offer(_buy_list, "APTECZKA — leczy %d HP, klawisz [H]   (masz %d/%d)" % [
 			roundi(shop.medkit_heal), Inventory.medkits, shop.max_consumables],
 			shop.medkit_price, Color.WHITE, Inventory.medkits >= shop.max_consumables, Inventory.buy_medkit)

@@ -125,6 +125,7 @@ var _base_max_health: float = 0.0
 @onready var hook_right: GrappleHook = %HookRight
 @onready var rifle: HitscanWeapon = %Rifle
 @onready var katana: MeleeWeapon = %Katana
+@onready var shotgun: HitscanWeapon = %Shotgun
 ## Tarcza energetyczna (tworzona w `_ready`), pochłania część obrażeń przed zdrowiem.
 var shield: EnergyShield
 @onready var health: HealthComponent = %Health
@@ -298,7 +299,13 @@ func add_trauma(amount: float) -> void:
 
 
 func get_weapons() -> Array[Weapon]:
-	return [rifle, katana]
+	return [rifle, katana, shotgun]
+
+
+## Broń palna do HUD: aktywna, a przy katanie — karabin.
+func get_firearm() -> HitscanWeapon:
+	var firearm := current_weapon as HitscanWeapon
+	return firearm if firearm != null else rifle
 
 
 func switch_weapon(index: int) -> void:
@@ -524,6 +531,8 @@ func _update_weapon_switch() -> void:
 		switch_weapon(0)
 	elif Input.is_action_just_pressed("weapon_slot_2"):
 		switch_weapon(1)
+	elif Input.is_action_just_pressed("weapon_slot_3"):
+		switch_weapon(2)
 	elif Input.is_action_just_pressed("weapon_next"):
 		switch_weapon(index + 1)
 	elif Input.is_action_just_pressed("weapon_prev"):
