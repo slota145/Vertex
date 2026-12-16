@@ -1,5 +1,6 @@
 extends Control
-## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach karabinu i katany),
+## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach karabinu i katany,
+## ulepszanie, przekucie cechy i rozbiórka modułów za złom, porównanie z zamontowanym),
 ## tablica zleceń (zakładka ZLECENIA) i handlarz (zakładka HANDLARZ, `ShopPanel`).
 ## Otwierany akcją `interact`, gdy gracz stoi w bazie (przy handlarzu — od razu na jego zakładce). Pauzuje grę.
 ## Interfejs budowany w kodzie ze zwykłych kontrolek (działa myszą i dotykiem).
@@ -17,21 +18,30 @@ const TABS: Array[StringName] = [&"rifle", &"katana", &"contracts", &"shop"]
 const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"contracts": "ZLECENIA",
 		&"shop": "HANDLARZ"}
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
+const COLOR_SCRAP := Color(0.85, 0.75, 0.55)
+const COLOR_BETTER := Color(0.45, 0.95, 0.6)
+const COLOR_WORSE := Color(1.0, 0.45, 0.4)
 
 var is_open: bool = false
 
 var _kind: StringName = &"rifle"
 var _slot: StringName = &""
+## Moduł wybrany w warsztacie (ze schowka albo zamontowany).
+var _selected: ModItem
+var _confirm_dismantle: bool = false
 var _scrap_label: Label
 var _kind_buttons: Dictionary = {}
 var _slot_box: VBoxContainer
 var _stash_box: VBoxContainer
 var _stash_title: Label
 var _summary: Label
+var _detail_box: VBoxContainer
+var _slot_column: VBoxContainer
 var _columns: HBoxContainer
 var _board: VBoxContainer
 var _board_scroll: ScrollContainer
 var _shop: ShopPanel
+var _refresh_queued: bool = false
 
 
 func _ready() -> void:
@@ -39,7 +49,8 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	_build()
-	Inventory.equipped_changed.connect(func(_k: StringName) -> void: _refresh())
+	Inventory.equipped_changed.connect(func(_k: StringName) -> void: _queue_refresh())
+	Inventory.mod_crafted.connect(func(_m: ModItem) -> void: _queue_refresh())
 	EventBus.contract_started.connect(func(_c: RefCounted) -> void: _refresh())
 	Inventory.shop_changed.connect(_refresh_header)
 
@@ -67,6 +78,8 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _is_weapon_tab(_kind):
 		_slot = Inventory.get_catalog().get_slots(_kind)[0]
+		_selected = Inventory.get_equipped(_kind, _slot)
+		_confirm_dismantle = false
 	_refresh()
 	opened.emit()
 
@@ -82,10 +95,18 @@ func close() -> void:
 	closed.emit()
 
 
+## Odświeżenie odroczone: sygnały przychodzą z `pressed` przycisków, które `_refresh` przebudowuje.
+func _queue_refresh() -> void:
+	if not _refresh_queued:
+		_refresh_queued = true
+		_refresh.call_deferred()
+
+
 func _select_kind(kind: StringName) -> void:
 	_kind = kind
 	if _is_weapon_tab(kind):
-		_slot = Inventory.get_catalog().get_slots(kind)[0]
+		_select_slot(Inventory.get_catalog().get_slots(kind)[0])
+		return
 	_refresh()
 
 
@@ -115,10 +136,13 @@ func _refresh_header() -> void:
 
 func _select_slot(slot: StringName) -> void:
 	_slot = slot
+	_selected = Inventory.get_equipped(_kind, slot)
+	_confirm_dismantle = false
 	_refresh()
 
 
 func _refresh() -> void:
+	_refresh_queued = false
 	if not is_open:
 		return
 	var catalog: LootCatalog = Inventory.get_catalog()
@@ -145,7 +169,7 @@ func _refresh() -> void:
 		var button: Button = _make_button(text, mod.rarity.color if mod != null else COLOR_DIM)
 		button.toggle_mode = true
 		button.button_pressed = slot == _slot
-		button.custom_minimum_size = Vector2(520, 150)
+		button.custom_minimum_size = Vector2(460, 130)
 		button.pressed.connect(_select_slot.bind(slot))
 		_slot_box.add_child(button)
 
@@ -153,10 +177,6 @@ func _refresh() -> void:
 		child.queue_free()
 	var mods: Array[ModItem] = Inventory.stash_for_slot(_kind, _slot)
 	_stash_title.text = "SCHOWEK: %s (%d)" % [catalog.get_slot_name(_slot).to_upper(), mods.size()]
-	if Inventory.get_equipped(_kind, _slot) != null:
-		var remove: Button = _make_button("Zdejmij zamontowany moduł", COLOR_DIM)
-		remove.pressed.connect(func() -> void: Inventory.unequip(_kind, _slot))
-		_stash_box.add_child(remove)
 	if mods.is_empty():
 		var empty := Label.new()
 		empty.text = "Brak modułów do tego slotu.\nZdobądź je z maszyn i dostarcz do bazy."
@@ -164,12 +184,131 @@ func _refresh() -> void:
 		empty.add_theme_color_override("font_color", COLOR_DIM)
 		_stash_box.add_child(empty)
 	for mod: ModItem in mods:
-		var button: Button = _make_button("ZAMONTUJ  " + _mod_text(mod, catalog), mod.rarity.color)
+		var button: Button = _make_button(_mod_text(mod, catalog), mod.rarity.color)
+		button.toggle_mode = true
+		button.button_pressed = mod == _selected
 		button.custom_minimum_size = Vector2(0, 110)
-		button.pressed.connect(func() -> void: Inventory.equip(mod))
+		button.pressed.connect(_select_mod.bind(mod))
 		_stash_box.add_child(button)
 
+	_refresh_detail(catalog)
 	_summary.text = _summary_text(Inventory.get_equipped_mods(_kind))
+
+
+## Panel wybranego modułu: cechy, porównanie z zamontowanym i akcje warsztatu (złom).
+func _refresh_detail(catalog: LootCatalog) -> void:
+	for child: Node in _detail_box.get_children():
+		child.queue_free()
+	if _selected != null and not Inventory.owns_mod(_selected):
+		_selected = null
+	var mod: ModItem = _selected
+	if mod == null:
+		_detail_box.add_child(_make_label("Wybierz moduł ze schowka albo slot z zamontowanym modułem.", COLOR_DIM))
+		return
+	var crafting: CraftingData = Inventory.get_crafting()
+	var equipped: bool = Inventory.is_equipped(mod)
+	_detail_box.add_child(UiStyle.make_label(mod.get_display_name(catalog).to_upper(), mod.rarity.color, 28))
+	_detail_box.add_child(_make_label("%s · poziom %d/%d" % ["ZAMONTOWANY" if equipped else "W SCHOWKU",
+			mod.level, crafting.max_level], COLOR_DIM))
+
+	var reforge_cost: int = Inventory.get_reforge_cost(mod)
+	for i: int in mod.affixes.size():
+		var entry: Dictionary = mod.affixes[i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var line: Label = _make_label((entry["affix"] as AffixData).format_value(mod.get_value(entry)), Color.WHITE)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(line)
+		var reforge: Button = _make_button("PRZEKUJ · %d" % reforge_cost, COLOR_SCRAP)
+		reforge.autowrap_mode = TextServer.AUTOWRAP_OFF
+		reforge.custom_minimum_size = Vector2(190, 0)
+		reforge.tooltip_text = "Wymienia tę cechę na losową inną (%d złomu)" % reforge_cost
+		reforge.disabled = not Inventory.can_reforge(mod, i)
+		reforge.pressed.connect(_reforge.bind(mod, i))
+		row.add_child(reforge)
+		_detail_box.add_child(row)
+
+	if not equipped:
+		_detail_box.add_child(UiStyle.make_label("PO ZAMONTOWANIU", COLOR_ACCENT))
+		for line: Array in _compare_lines(mod):
+			_detail_box.add_child(_make_label(line[0] as String, line[1] as Color))
+
+	var install: Button
+	if equipped:
+		install = _make_button("ZDEJMIJ", COLOR_DIM)
+		install.pressed.connect(func() -> void: Inventory.unequip(mod.weapon_kind, mod.slot))
+	else:
+		install = _make_button("ZAMONTUJ", COLOR_ACCENT)
+		install.pressed.connect(func() -> void: Inventory.equip(mod))
+	_detail_box.add_child(install)
+
+	var upgrade: Button
+	if mod.level >= crafting.max_level:
+		upgrade = _make_button("MAKSYMALNY POZIOM", COLOR_DIM)
+		upgrade.disabled = true
+	else:
+		upgrade = _make_button("ULEPSZ DO +%d (+%d%% cech) · %d złomu" % [mod.level + 1,
+				roundi(crafting.level_bonus * 100.0), Inventory.get_upgrade_cost(mod)], COLOR_SCRAP)
+		upgrade.disabled = not Inventory.can_upgrade(mod)
+		upgrade.pressed.connect(func() -> void: Inventory.upgrade_mod(mod))
+	_detail_box.add_child(upgrade)
+
+	if not equipped:
+		var scrap: int = Inventory.get_dismantle_scrap(mod)
+		var text: String = "POTWIERDŹ ROZBIÓRKĘ (+%d złomu)" % scrap if _confirm_dismantle \
+				else "ROZBIERZ NA ZŁOM (+%d)" % scrap
+		var dismantle: Button = _make_button(text, Color(1.0, 0.4, 0.35))
+		dismantle.pressed.connect(_dismantle.bind(mod))
+		_detail_box.add_child(dismantle)
+
+
+## Zmiana premii broni po zamontowaniu `mod` zamiast modułu w jego slocie: [tekst, kolor].
+func _compare_lines(mod: ModItem) -> Array[Array]:
+	var current: Array[ModItem] = Inventory.get_equipped_mods(mod.weapon_kind)
+	var swapped: Array[ModItem] = []
+	for other: ModItem in current:
+		if other.slot != mod.slot:
+			swapped.append(other)
+	swapped.append(mod)
+	var before: Dictionary = ModGenerator.affix_totals(current)
+	var after: Dictionary = ModGenerator.affix_totals(swapped)
+	var keys: Array = before.keys()
+	for affix: Variant in after.keys():
+		if not keys.has(affix):
+			keys.append(affix)
+	var lines: Array[Array] = []
+	for key: Variant in keys:
+		var affix := key as AffixData
+		var delta: float = (after.get(affix, 0.0) as float) - (before.get(affix, 0.0) as float)
+		if absf(delta) < 0.5:
+			continue
+		var better: bool = (delta < 0.0) == affix.lower_is_better()
+		lines.append([affix.format_value(delta), COLOR_BETTER if better else COLOR_WORSE])
+	if lines.is_empty():
+		lines.append(["bez zmian", COLOR_DIM])
+	return lines
+
+
+func _select_mod(mod: ModItem) -> void:
+	_selected = mod
+	_confirm_dismantle = false
+	_refresh()
+
+
+func _reforge(mod: ModItem, index: int) -> void:
+	_confirm_dismantle = false
+	Inventory.reforge_mod(mod, index)
+
+
+## Rozbiórka wymaga drugiego kliknięcia (potwierdzenia).
+func _dismantle(mod: ModItem) -> void:
+	if not _confirm_dismantle:
+		_confirm_dismantle = true
+		_refresh()
+		return
+	_confirm_dismantle = false
+	_selected = null
+	Inventory.dismantle_mod(mod)
 
 
 func _refresh_board() -> void:
@@ -215,21 +354,14 @@ func _mod_text(mod: ModItem, catalog: LootCatalog) -> String:
 	return "%s\n%s" % [mod.get_display_name(catalog), ", ".join(mod.get_affix_lines())]
 
 
-## Suma cech zamontowanych modułów (np. „+23% obrażeń”).
+## Suma cech zamontowanych modułów (np. „+23% obrażeń”), z premią z poziomów ulepszeń.
 func _summary_text(mods: Array[ModItem]) -> String:
-	var totals: Dictionary = {}
-	var order: Array[AffixData] = []
-	for mod: ModItem in mods:
-		for entry: Dictionary in mod.affixes:
-			var affix := entry["affix"] as AffixData
-			if not totals.has(affix):
-				order.append(affix)
-			totals[affix] = (totals.get(affix, 0.0) as float) + (entry["value"] as float)
-	if order.is_empty():
+	var totals: Dictionary = ModGenerator.affix_totals(mods)
+	if totals.is_empty():
 		return "Brak premii z modułów."
 	var lines := PackedStringArray()
-	for affix: AffixData in order:
-		lines.append(affix.format_value(totals[affix] as float))
+	for affix: Variant in totals.keys():
+		lines.append((affix as AffixData).format_value(totals[affix] as float))
 	return "\n".join(lines)
 
 
@@ -304,9 +436,12 @@ func _build() -> void:
 	_shop.visible = false
 	root.add_child(_shop)
 
+	_slot_column = VBoxContainer.new()
+	_slot_column.add_theme_constant_override("separation", 12)
+	columns.add_child(_slot_column)
 	_slot_box = VBoxContainer.new()
 	_slot_box.add_theme_constant_override("separation", 12)
-	columns.add_child(_slot_box)
+	_slot_column.add_child(_slot_box)
 
 	var stash_column := VBoxContainer.new()
 	stash_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -323,18 +458,19 @@ func _build() -> void:
 	_stash_box.add_theme_constant_override("separation", 10)
 	scroll.add_child(_stash_box)
 
-	var summary_column := VBoxContainer.new()
-	summary_column.custom_minimum_size = Vector2(360, 0)
-	columns.add_child(summary_column)
+	var detail_column := VBoxContainer.new()
+	detail_column.custom_minimum_size = Vector2(500, 0)
+	columns.add_child(detail_column)
+	_detail_box = UiStyle.make_scroll_list(detail_column, 10)
 	var summary_title := Label.new()
 	summary_title.text = "PREMIE Z MODUŁÓW"
 	summary_title.add_theme_font_size_override("font_size", FONT_SIZE)
 	summary_title.add_theme_color_override("font_color", COLOR_ACCENT)
-	summary_column.add_child(summary_title)
+	_slot_column.add_child(summary_title)
 	_summary = Label.new()
 	_summary.add_theme_font_size_override("font_size", FONT_SIZE)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD
-	summary_column.add_child(_summary)
+	_slot_column.add_child(_summary)
 
 
 func _make_button(text: String, color: Color) -> Button:

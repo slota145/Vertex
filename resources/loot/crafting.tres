@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="CraftingData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/crafting_data.gd" id="1_crafting"]
+
+[resource]
+script = ExtResource("1_crafting")
+max_level = 5
+level_bonus = 0.08
+dismantle_scrap = {
+"common": 5,
+"legendary": 70,
+"rare": 30,
+"uncommon": 12
+}
+dismantle_refund = 0.5
+upgrade_base = {
+"common": 8,
+"legendary": 60,
+"rare": 30,
+"uncommon": 15
+}
+reforge_base = {
+"common": 10,
+"legendary": 80,
+"rare": 40,
+"uncommon": 20
+}
+reforge_growth = 0.5

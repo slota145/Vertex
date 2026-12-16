@@ -246,10 +246,18 @@ func _run() -> void:
 	rng.seed = 5
 	for i: int in 8:
 		Inventory.stash_mods.append(ModGenerator.roll(rng, Inventory.get_catalog(), &"rifle"))
-	Inventory.equip(Inventory.stash_mods[0])
+	var first: ModItem = Inventory.stash_mods[0]
+	Inventory.equip(first)
+	Inventory.stash_scrap = 240
+	Inventory.upgrade_mod(first)
+	Inventory.upgrade_mod(first)
 	Inventory.set_in_base(true)
 	var workshop := level.get_node("%Workshop") as Control
 	workshop.call("open")
+	workshop.call("_select_slot", first.slot)
+	var spare: Array[ModItem] = Inventory.stash_for_slot(first.weapon_kind, first.slot)
+	if not spare.is_empty():
+		workshop.call("_select_mod", spare[0])
 	await _frames(3)
 	await _shot(out_dir + "/shot_workshop.png")
 	workshop.call("close")

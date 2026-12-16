@@ -16,10 +16,47 @@ static func roll(rng: RandomNumberGenerator, catalog: LootCatalog, kind: StringN
 	var pool: Array[AffixData] = catalog.affixes_for(item.weapon_kind, item.slot)
 	for i: int in mini(item.rarity.affix_count, pool.size()):
 		var affix: AffixData = pool.pop_at(rng.randi() % pool.size())
-		var quality: float = rng.randf_range(item.rarity.quality_min, item.rarity.quality_max)
-		var value: float = roundf(lerpf(affix.min_percent, affix.max_percent, quality))
-		item.affixes.append({"affix": affix, "value": value})
+		item.affixes.append({"affix": affix, "value": roll_value(rng, affix, item.rarity)})
 	return item
+
+
+## Wartość cechy w zakresie jakości danej rzadkości.
+static func roll_value(rng: RandomNumberGenerator, affix: AffixData, rarity: RarityData) -> float:
+	var quality: float = rng.randf_range(rarity.quality_min, rarity.quality_max)
+	return roundf(lerpf(affix.min_percent, affix.max_percent, quality))
+
+
+## Cechy, na które można przekuć cechę `index`: z puli slotu, bez tych, które moduł już ma.
+## Gdy innych nie ma, zostaje ta sama cecha (przekucie losuje wtedy tylko wartość).
+static func reforge_pool(catalog: LootCatalog, mod: ModItem, index: int) -> Array[AffixData]:
+	var pool: Array[AffixData] = catalog.affixes_for(mod.weapon_kind, mod.slot)
+	for entry: Dictionary in mod.affixes:
+		pool.erase(entry["affix"] as AffixData)
+	if pool.is_empty():
+		pool.append(mod.affixes[index]["affix"] as AffixData)
+	return pool
+
+
+## Przekucie: cecha `index` zostaje wymieniona na losową z `reforge_pool`, z nową wartością.
+static func reforge(rng: RandomNumberGenerator, catalog: LootCatalog, mod: ModItem, index: int) -> bool:
+	if index < 0 or index >= mod.affixes.size():
+		return false
+	var pool: Array[AffixData] = reforge_pool(catalog, mod, index)
+	var affix: AffixData = pool[rng.randi() % pool.size()]
+	mod.affixes[index] = {"affix": affix, "value": roll_value(rng, affix, mod.rarity)}
+	return true
+
+
+## Suma cech modułów (z premią z poziomów): AffixData -> procent. Kolejność kluczy = kolejność pojawienia się.
+static func affix_totals(mods: Array[ModItem]) -> Dictionary:
+	var totals: Dictionary = {}
+	for mod: ModItem in mods:
+		if mod == null:
+			continue
+		for entry: Dictionary in mod.affixes:
+			var affix := entry["affix"] as AffixData
+			totals[affix] = (totals.get(affix, 0.0) as float) + mod.get_value(entry)
+	return totals
 
 
 static func roll_rarity(rng: RandomNumberGenerator, catalog: LootCatalog) -> RarityData:
@@ -60,7 +97,7 @@ static func apply_mods(base: Resource, mods: Array[ModItem]) -> Resource:
 		for entry: Dictionary in mod.affixes:
 			var affix := entry["affix"] as AffixData
 			for property: String in affix.properties:
-				totals[property] = (totals.get(property, 0.0) as float) + (entry["value"] as float)
+				totals[property] = (totals.get(property, 0.0) as float) + mod.get_value(entry)
 	for property: String in totals:
 		var current: Variant = result.get(property)
 		var mult: float = maxf(0.05, 1.0 + (totals[property] as float) / 100.0)

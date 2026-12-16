@@ -4,7 +4,8 @@ extends Node
 ## - schowek (stash): dostarczone do bazy; bezpieczne,
 ## - zamontowane (equipped): moduły w slotach broni; bezpieczne,
 ## - wyposażenie: zapas amunicji, apteczki, kanistry gazu, ulepszenia; nie przepada po śmierci.
-## Tu jest też handel z handlarzem w bazie (ceny w `resources/shop/shop.tres`).
+## Tu jest też handel z handlarzem w bazie (ceny w `resources/shop/shop.tres`)
+## i warsztat: rozbiórka, ulepszanie i przekucie modułów za złom (ceny w `resources/loot/crafting.tres`).
 
 signal carried_changed
 signal mod_picked_up(mod: ModItem)
@@ -16,9 +17,12 @@ signal ammo_changed(ammo: int)
 signal ammo_picked_up(amount: int)
 ## Zmiana kredytów, ulepszeń, apteczek/kanistrów albo oferty handlarza.
 signal shop_changed
+## Moduł ulepszony, przekuty albo rozebrany (warsztat).
+signal mod_crafted(mod: ModItem)
 
 const CATALOG: LootCatalog = preload("res://resources/loot/loot_catalog.tres")
 const SHOP: ShopData = preload("res://resources/shop/shop.tres")
+const CRAFTING: CraftingData = preload("res://resources/loot/crafting.tres")
 const SAVE_VERSION: int = 1
 
 ## Ścieżkę i zapisywanie można zmienić w testach.
@@ -306,6 +310,85 @@ func sell_scrap(amount: int) -> int:
 	stash_credits += amount * SHOP.scrap_sell_price
 	_traded()
 	return amount * SHOP.scrap_sell_price
+
+
+# --- warsztat: złom --------------------------------------------------------
+
+func get_crafting() -> CraftingData:
+	return CRAFTING
+
+
+## Czy moduł jest w schowku albo zamontowany (tylko takie można obrabiać w warsztacie).
+func owns_mod(mod: ModItem) -> bool:
+	return stash_mods.has(mod) or is_equipped(mod)
+
+
+func is_equipped(mod: ModItem) -> bool:
+	return mod != null and get_equipped(mod.weapon_kind, mod.slot) == mod
+
+
+func get_upgrade_cost(mod: ModItem) -> int:
+	return CRAFTING.get_upgrade_cost(mod.rarity.id, mod.level)
+
+
+func can_upgrade(mod: ModItem) -> bool:
+	return owns_mod(mod) and mod.level < CRAFTING.max_level and stash_scrap >= get_upgrade_cost(mod)
+
+
+## Ulepszenie modułu o poziom (wszystkie cechy rosną o `level_bonus`).
+func upgrade_mod(mod: ModItem) -> bool:
+	if not can_upgrade(mod):
+		return false
+	var cost: int = get_upgrade_cost(mod)
+	stash_scrap -= cost
+	mod.invested_scrap += cost
+	mod.level += 1
+	return _crafted(mod)
+
+
+func get_reforge_cost(mod: ModItem) -> int:
+	return CRAFTING.get_reforge_cost(mod.rarity.id, mod.reforges)
+
+
+func can_reforge(mod: ModItem, index: int) -> bool:
+	return owns_mod(mod) and index >= 0 and index < mod.affixes.size() and stash_scrap >= get_reforge_cost(mod)
+
+
+## Przekucie cechy `index` na losową inną (pozostałe cechy zostają).
+func reforge_mod(mod: ModItem, index: int) -> bool:
+	if not can_reforge(mod, index):
+		return false
+	var cost: int = get_reforge_cost(mod)
+	stash_scrap -= cost
+	mod.invested_scrap += cost
+	mod.reforges += 1
+	ModGenerator.reforge(_rng, CATALOG, mod, index)
+	return _crafted(mod)
+
+
+func get_dismantle_scrap(mod: ModItem) -> int:
+	return CRAFTING.get_dismantle_scrap(mod.rarity.id, mod.invested_scrap)
+
+
+## Rozbiórka modułu ze schowka (zamontowanego nie da się rozebrać). Zwraca odzyskany złom.
+func dismantle_mod(mod: ModItem) -> int:
+	var index: int = stash_mods.find(mod)
+	if index < 0:
+		return 0
+	stash_mods.remove_at(index)
+	var scrap: int = get_dismantle_scrap(mod)
+	stash_scrap += scrap
+	_crafted(mod)
+	return scrap
+
+
+func _crafted(mod: ModItem) -> bool:
+	if is_equipped(mod):
+		equipped_changed.emit(mod.weapon_kind)
+	mod_crafted.emit(mod)
+	shop_changed.emit()
+	_autosave()
+	return true
 
 
 func refresh_shop_offer() -> void:

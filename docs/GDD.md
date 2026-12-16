@@ -125,6 +125,25 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - 💡 Mały arsenał bazowy (np. pistolet, karabin, strzelba, broń ciężka i broń biała), a każda broń
   ma drzewko ulepszeń i sloty modów.
 - ✅ Kilka broni białych. Na pewno **katana** i **ostrza energetyczne**.
+- 📝 **Na później: tarcza energetyczna** (jak *energy shield* w Path of Exile): osobna pula przed zdrowiem,
+  pochłania część obrażeń i odnawia się po chwili bez trafień. Ma własne sloty modułów
+  (pojemność, szybkość odnowy, opóźnienie odnowy, odsetek pochłanianych obrażeń…).
+
+### Waluty: złom i kredyty ✅
+- **Złom = sprzęt.** Wydawany w warsztacie na moduły (rozwój buildu, główny postęp).
+- **Kredyty = ludzie i usługi.** Wydawane u handlarza (zapasy, moduły, stałe ulepszenia), a później
+  na ruch oporu (kryjówki, informatorzy, zbieracz łupu).
+- Wymiana tylko w jedną stronę: złom można sprzedać za kredyty, za kredyty nie kupisz złomu.
+- ✅ **Warsztat (złom):**
+  - **rozbiórka** modułu ze schowka: 5 / 12 / 30 / 70 złomu wg rzadkości + połowa złomu włożonego w moduł;
+  - **ulepszanie** +1…+5: każdy poziom wzmacnia wszystkie cechy modułu o 8% ich wartości,
+    koszt = baza rzadkości (8 / 15 / 30 / 60) × numer poziomu;
+  - **przekucie cechy**: wybrana cecha zmienia się na losową inną z puli slotu (bez powtórek),
+    pozostałe zostają; każde przekucie tego modułu podnosi cenę kolejnego o 50%;
+  - **porównanie** przed montażem: zmiana premii broni po zamianie modułu (zielone = lepiej).
+  - ❌ Odrzucone: strojenie wartości, podnoszenie rzadkości, wytwarzanie zapasów ze złomu.
+  - Ceny w `resources/loot/crafting.tres`.
+- 📝 Na później (razem z ulepszeniami ruchu oporu): kryjówki w mieście, płatny zbieracz łupu.
 - ❓ Ile broni na starcie i jak je odblokowujemy?
 
 ### Śmierć i ekstrakcja ✅
@@ -196,14 +215,15 @@ w powietrze, a strzał w locie go kończy.
      cięcie w locie z linki jako osobny atak, animacje zamachu zależne od kierunku ruchu kamery.
 3. 🚧 **Pętla łupu:** surowce i części, ulepszanie broni, baza (na razie menu).
    - ✅ Moduły z maszyn: 4 rzadkości (zwykły, niepospolity, rzadki, legendarny; 1–3 cechy), słup światła
-     w kolorze rzadkości, przyciąganie do gracza. Złom (surowiec) zbierany, na razie bez zastosowania.
+     w kolorze rzadkości, przyciąganie do gracza. Złom wydawany w warsztacie (rozbiórka, ulepszanie, przekucie).
    - ✅ **3 sloty na broń**: karabin — lufa, rdzeń, sensor; katana — ostrze, rękojeść, rdzeń.
    - ✅ Baza oporu **ukryta w dużym budynku** (koncepty G1–G3): kładka z rurami prowadzi do zabitej bramy,
      w środku hala z punktem kontrolnym, antresolą z pryczami, warsztatem, klatką na łup, tablicą zleceń
      i kontenerem handlarza; na dachu punkt obserwacyjny. Wejście do hali dostarcza łup, warsztat [F].
      Śmierć = utrata niesionego łupu. Schowek i zamontowane moduły zapisywane na dysk.
-   - 📝 Do zrobienia: zastosowanie złomu, rozbiórka niepotrzebnych modułów, porównanie statystyk przed montażem,
-     znacznik bazy na HUD, odzyskanie łupu z miejsca śmierci.
+   - ✅ Warsztat za złom: rozbiórka, ulepszanie modułów +1…+5, przekucie cechy, porównanie przed montażem
+     (szczegóły w „Waluty: złom i kredyty”).
+   - 📝 Do zrobienia: znacznik bazy na HUD, odzyskanie łupu z miejsca śmierci.
 4. 🚧 **Więcej wrogów i zadania:**
    - ✅ Dron latający: patroluje między budynkami, krąży 14 m od gracza i ~6 m nad nim, strzela seriami z góry.
      Części: sensor (krytyk ×2, zniszczenie = śmierć), działko (zniszczenie = atak kamikaze z narastającym piskiem),

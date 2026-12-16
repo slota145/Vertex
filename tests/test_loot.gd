@@ -25,6 +25,8 @@ func _run() -> void:
 	_test_apply_mods()
 	_test_inventory()
 	_test_save_load()
+	_test_crafting()
+	await _test_workshop_crafting()
 	await _test_arena()
 
 	Inventory.reset()
@@ -111,6 +113,129 @@ func _test_save_load() -> void:
 	_check(Inventory.stash_mods.size() == before_stash and Inventory.stash_scrap == 5, "zapis odtwarza schowek")
 	var loaded: ModItem = Inventory.get_equipped(&"rifle", &"core")
 	_check(loaded != null and loaded.to_dict() == equipped_dict, "zapis odtwarza zamontowane moduły")
+
+
+## Warsztat: ulepszanie, przekucie i rozbiórka za złom (ceny z `resources/loot/crafting.tres`).
+func _test_crafting() -> void:
+	Inventory.reset()
+	var crafting: CraftingData = Inventory.get_crafting()
+	var mod: ModItem = _make_mod(&"rifle", &"barrel", {&"rifle_damage": 10.0, &"rifle_recoil": -20.0})
+	Inventory.stash_mods.append(mod)
+	var cost: int = Inventory.get_upgrade_cost(mod)
+	_check(not Inventory.upgrade_mod(mod) and mod.level == 0, "bez złomu nie ulepszysz modułu")
+
+	Inventory.stash_scrap = 1000
+	_check(Inventory.upgrade_mod(mod) and mod.level == 1 and Inventory.stash_scrap == 1000 - cost,
+			"ulepszenie kosztuje %d złomu i podnosi poziom" % cost)
+	_check(Inventory.get_upgrade_cost(mod) > cost, "kolejny poziom jest droższy (%d)" % Inventory.get_upgrade_cost(mod))
+	_check(is_equal_approx(mod.get_value(mod.affixes[0]), 10.0 * crafting.get_level_mult(1)),
+			"poziom wzmacnia cechy (%s)" % ", ".join(mod.get_affix_lines()))
+	var base: WeaponData = load("res://resources/weapons/rifle_ar7.tres") as WeaponData
+	var result := ModGenerator.apply_mods(base, [mod] as Array[ModItem]) as WeaponData
+	_check(is_equal_approx(result.damage, base.damage * (1.0 + 0.1 * crafting.get_level_mult(1))),
+			"broń dostaje cechy z premią z poziomu (%.2f)" % result.damage)
+	while Inventory.upgrade_mod(mod):
+		pass
+	_check(mod.level == crafting.max_level, "ulepszanie kończy się na +%d" % crafting.max_level)
+
+	var reforge_cost: int = Inventory.get_reforge_cost(mod)
+	var kept: AffixData = mod.affixes[1]["affix"] as AffixData
+	var scrap: int = Inventory.stash_scrap
+	_check(Inventory.reforge_mod(mod, 0) and Inventory.stash_scrap == scrap - reforge_cost,
+			"przekucie kosztuje %d złomu" % reforge_cost)
+	var new_affix := mod.affixes[0]["affix"] as AffixData
+	var pool: Array[AffixData] = _catalog.affixes_for(&"rifle", &"barrel")
+	_check(new_affix != kept and pool.has(new_affix) and mod.affixes[1]["affix"] == kept,
+			"przekucie wymienia tylko wybraną cechę, bez powtórek (%s)" % new_affix.id)
+	_check(Inventory.get_reforge_cost(mod) > reforge_cost, "każde przekucie podnosi cenę kolejnego")
+	var valid: bool = true
+	for i: int in 30:
+		Inventory.stash_scrap = 100000
+		Inventory.reforge_mod(mod, i % 2)
+		if mod.affixes[0]["affix"] == mod.affixes[1]["affix"]:
+			valid = false
+	_check(valid, "30 przekuć nigdy nie daje dwóch takich samych cech")
+
+	var saved: Dictionary = mod.to_dict()
+	var loaded: ModItem = ModItem.from_dict(saved, _catalog)
+	_check(loaded.level == mod.level and loaded.reforges == mod.reforges and loaded.invested_scrap == mod.invested_scrap,
+			"zapis pamięta poziom, przekucia i włożony złom")
+	var old_save: Dictionary = saved.duplicate()
+	old_save.erase("level")
+	old_save.erase("reforges")
+	old_save.erase("invested")
+	_check(ModItem.from_dict(old_save, _catalog).level == 0, "stary zapis bez poziomu wczytuje moduł +0")
+
+	var fresh: ModItem = _make_mod(&"rifle", &"core", {&"rifle_damage": 10.0})
+	Inventory.stash_mods.append(fresh)
+	Inventory.equip(fresh)
+	Inventory.stash_scrap = 0
+	_check(Inventory.dismantle_mod(fresh) == 0 and Inventory.is_equipped(fresh), "zamontowanego modułu nie rozbierzesz")
+	var refund: int = Inventory.get_dismantle_scrap(mod)
+	_check(refund > int(crafting.dismantle_scrap["uncommon"]), "rozbiórka zwraca część włożonego złomu (%d)" % refund)
+	_check(Inventory.dismantle_mod(mod) == refund and Inventory.stash_scrap == refund
+			and not Inventory.stash_mods.has(mod), "rozbiórka zamienia moduł na złom")
+
+	# Ulepszenie zamontowanego modułu od razu przelicza broń (sygnał equipped_changed).
+	var changed: Array[StringName] = []
+	var on_changed := func(kind: StringName) -> void: changed.append(kind)
+	Inventory.equipped_changed.connect(on_changed)
+	Inventory.stash_scrap = 1000
+	Inventory.upgrade_mod(fresh)
+	Inventory.equipped_changed.disconnect(on_changed)
+	_check(changed.has(&"rifle"), "ulepszenie zamontowanego modułu odświeża broń")
+
+
+## Panel modułu w warsztacie: porównanie z zamontowanym, ulepszanie i rozbiórka z potwierdzeniem.
+func _test_workshop_crafting() -> void:
+	Inventory.reset()
+	Inventory.stash_scrap = 500
+	var worn: ModItem = _make_mod(&"rifle", &"core", {&"rifle_damage": 10.0})
+	var spare: ModItem = _make_mod(&"rifle", &"core", {&"rifle_damage": 4.0, &"rifle_magazine": 20.0})
+	Inventory.stash_mods.append(worn)
+	Inventory.equip(worn)
+	Inventory.stash_mods.append(spare)
+	var workshop := (load("res://scenes/ui/workshop.tscn") as PackedScene).instantiate() as Control
+	add_child(workshop)
+	Inventory.set_in_base(true)
+	workshop.call("open")
+	workshop.call("_select_slot", &"core")
+	workshop.call("_select_mod", spare)
+	await get_tree().process_frame
+	var lines: Array = workshop.call("_compare_lines", spare) as Array
+	var texts := PackedStringArray()
+	for line: Variant in lines:
+		texts.append((line as Array)[0] as String)
+	_check(texts.size() == 2 and "−6% obrażeń" in texts and "+20% pojemności magazynka" in texts,
+			"porównanie z zamontowanym: %s" % ", ".join(texts))
+	var detail := workshop.get("_detail_box") as VBoxContainer
+	var upgrade: Button = _find_button(detail, "ULEPSZ")
+	_check(upgrade != null and not upgrade.disabled, "panel modułu ma przycisk ulepszenia")
+	if upgrade != null:
+		upgrade.pressed.emit()
+	await get_tree().process_frame
+	_check(spare.level == 1, "przycisk ulepsza moduł")
+	var dismantle: Button = _find_button(detail, "ROZBIERZ")
+	if dismantle != null:
+		dismantle.pressed.emit()
+	await get_tree().process_frame
+	_check(Inventory.stash_mods.has(spare), "pierwsze kliknięcie rozbiórki tylko pyta o potwierdzenie")
+	dismantle = _find_button(detail, "POTWIERDŹ")
+	if dismantle != null:
+		dismantle.pressed.emit()
+	await get_tree().process_frame
+	_check(not Inventory.stash_mods.has(spare), "potwierdzenie rozbiera moduł")
+	workshop.call("close")
+	workshop.queue_free()
+	Inventory.set_in_base(false)
+
+
+func _find_button(box: Node, prefix: String) -> Button:
+	for child: Node in box.get_children():
+		var button := child as Button
+		if button != null and not button.is_queued_for_deletion() and button.text.begins_with(prefix):
+			return button
+	return null
 
 
 func _test_arena() -> void:

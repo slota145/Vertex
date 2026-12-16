@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka i czworonóg)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka i czworonóg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -166,7 +166,13 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `Weapon.apply_mods()` przelicza broń, gdy `Inventory.equipped_changed`.
   `LootDropper` (węzeł w poziomie) słucha `EventBus.enemy_killed` i rzuca `LootPickup` (RigidBody3D, warstwa `loot`).
   `ExtractionPoint` (Area3D, warstwa `trigger`) = hala bazy oporu: dostarcza łup.
-  Warsztat `scenes/ui/workshop.tscn` (zwykłe kontrolki, pauzuje grę, `PROCESS_MODE_ALWAYS`).
+  Warsztat `scenes/ui/workshop.tscn` (zwykłe kontrolki, pauzuje grę, `PROCESS_MODE_ALWAYS`): wybór modułu
+  (slot albo schowek) → panel z porównaniem (`_compare_lines`) i akcjami za złom.
+  **Złom = sprzęt (warsztat), kredyty = ludzie i usługi (handlarz, ruch oporu).** Ceny warsztatu: `CraftingData`
+  (`resources/loot/crafting.tres`). `ModItem.level` (+1…+5, `get_value(entry)` = wartość × `get_level_mult`;
+  zawsze używaj jej zamiast `entry["value"]`), `reforges`, `invested_scrap` (zapisywane). Logika w `Inventory`:
+  `upgrade_mod`, `reforge_mod(mod, index)` (`ModGenerator.reforge`, pula bez cech, które moduł ma),
+  `dismantle_mod` (tylko schowek); sygnał `mod_crafted`. `ModGenerator.affix_totals()` = suma cech modułów.
 - Zlecenia (`scripts/contracts/`): typy to `ContractTypeData` w `resources/contracts/` (elite, sabotage, data, race).
   `ContractGenerator` (czysty kod) losuje `Contract` (dach-cel, nagroda: moduł o z góry wylosowanej rzadkości
   + złom + kredyty, trasa wyścigu). `ContractManager` (węzeł poziomu „Contracts”, grupa `contracts`): tablica
