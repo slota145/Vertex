@@ -29,6 +29,8 @@ const LEG_HEIGHT: float = 0.9
 @export var run_speed: float = 4.6
 ## Jak daleko od miejsca startu strażnik wybiera cele patrolu.
 @export var patrol_radius: float = 35.0
+## Jeśli niepusty: cele patrolu tylko w tym prostokącie (np. piętro wieży); do walki strażnik i tak wychodzi.
+@export var patrol_zone: AABB = AABB()
 @export var patrol_pause: Vector2 = Vector2(1.5, 4.0)
 ## Promień szukania osłony po wykryciu gracza.
 @export var cover_search_radius: float = 16.0
@@ -193,6 +195,8 @@ func _pick_patrol_target() -> void:
 	if here < 0:
 		return
 	var candidates: Array[int] = network.points_near(_home, patrol_radius)
+	if patrol_zone.size != Vector3.ZERO:
+		candidates = candidates.filter(func(id: int) -> bool: return patrol_zone.has_point(network.get_point(id)))
 	for attempt: int in 6:
 		if candidates.is_empty():
 			return

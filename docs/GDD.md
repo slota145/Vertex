@@ -262,6 +262,9 @@ w powietrze, a strzał w locie go kończy.
      - ✅ **Strażnicy korzystają z dachów:** patrolują po sieci punktów (kładki, schody między poziomami),
        w walce biegną do osłony od strony gracza, kucają za attyką/skrzyniami i wstają do serii, zza wyższych
        przeszkód wychylają się w bok. Wokół bazy strefa bez wrogów (~55 m i dach przed bramą).
+     - ✅ **Strażnicy we wnętrzach wież:** sieć obejmuje pomieszczenia i tunele (łącza przez drzwi
+       i kładki do drzwi). Część strażników pilnuje swojego pomieszczenia, kuca pod oknami i strzela
+       na zewnątrz; w walce może wyjść drzwiami, a strażnicy z dachów potrafią wejść do środka.
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

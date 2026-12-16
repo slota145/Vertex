@@ -21,6 +21,7 @@ func _run() -> void:
 	await _shot(out_dir + "/shot_spawn.png")
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
+	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 
 	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
@@ -432,6 +433,45 @@ func _turret_hound_shots(city: GrayboxCity, player: Player, out_dir: String) -> 
 	player.health.max_health = 100.0
 	player.respawn()
 	await _physics_frames(2)
+
+
+## Strażnik w pomieszczeniu wieży: gracz w tym samym pomieszczeniu, strażnik chowa się i wychyla.
+func _interior_guard_shot(city: GrayboxCity, player: Player, out_dir: String) -> void:
+	var network: PatrolNetwork = city.patrol_network
+	var space: PhysicsDirectSpaceState3D = city.get_world_3d().direct_space_state
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var guard := node as GuardEnemy
+		if guard == null or guard.patrol_zone.size == Vector3.ZERO:
+			continue
+		var eye: Vector3 = guard.global_position + Vector3.UP * 1.6
+		var spot: Vector3 = Vector3.INF
+		for id: int in network.points_near(guard.global_position, 16.0):
+			var p: Vector3 = network.get_point(id)
+			if not guard.patrol_zone.has_point(p + Vector3.UP * 0.2) or p.distance_to(guard.global_position) < 9.0:
+				continue
+			if space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.6, eye, 1)).is_empty():
+				spot = p
+				break
+		if not spot.is_finite():
+			continue
+		player.health.max_health = 100000.0
+		player.health.reset()
+		var taken: bool = false
+		for t: int in 60 * 10:
+			player.global_position = spot + Vector3.UP * 0.1
+			player.velocity = Vector3.ZERO
+			_aim_at(player, guard.global_position + Vector3.UP * 1.0)
+			await get_tree().physics_frame
+			if guard.state == GuardEnemy.State.PEEK and guard.get("_telegraph_left") as float > 0.0:
+				await _shot(out_dir + "/shot_interior_guard.png")
+				taken = true
+				break
+		if not taken:
+			await _shot(out_dir + "/shot_interior_guard.png")
+		player.health.max_health = 100.0
+		player.respawn()
+		await _physics_frames(2)
+		return
 
 
 func _nearest_guard(player: Player) -> GuardEnemy:

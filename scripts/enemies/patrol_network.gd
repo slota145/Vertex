@@ -109,6 +109,8 @@ func add_link(points: PackedVector3Array) -> bool:
 		if anchor < 0:
 			return false
 		ends.append(anchor)
+	if ends[0] == ends[1] and points.size() == 2:
+		return false
 	var previous: int = ends[0]
 	for k: int in range(1, points.size() - 1):
 		var id: int = _add_point(points[k], true)

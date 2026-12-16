@@ -79,9 +79,25 @@ func _run() -> void:
 	for guard: GuardEnemy in guards:
 		_check(guard.network == network, "strażnik %s dostał sieć" % guard.name)
 		guard.queue_free()
+
+	# Strażnicy w pomieszczeniach wież: stoją w środku bryły na podłodze piętra, z dala od bazy.
+	var zones: Array[AABB] = []
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
-		if not node is GuardEnemy:
-			node.queue_free()
+		var guard := node as GuardEnemy
+		if guard != null and not guards.has(guard) and guard.patrol_zone.size != Vector3.ZERO:
+			if guard.patrol_zone.has_point(guard.global_position + Vector3.UP * 0.2) \
+					and not _city.in_safe_zone(guard.global_position) and guard.network == network:
+				zones.append(guard.patrol_zone)
+	_check(zones.size() >= 3, "strażnicy w pomieszczeniach wież: %d" % zones.size())
+	# Pod oknami są niskie osłony (parapet), od strony zewnątrz.
+	var window_cover: int = 0
+	for zone: AABB in zones:
+		for id: int in network.points_near(zone.get_center(), zone.size.length() * 0.5):
+			if zone.has_point(network.get_point(id) + Vector3.UP * 0.2) and network.has_cover(id):
+				window_cover += 1
+	_check(window_cover >= 10, "osłony w pomieszczeniach (okna, skrzynie): %d punktów" % window_cover)
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		node.queue_free()
 
 	# Gracz z dala od testów (na dachu bazy, bezpieczny).
 	_player.global_position = _city.get_base_roof_point() + Vector3.UP * 0.2
@@ -150,6 +166,42 @@ func _run() -> void:
 			stair_done = true
 			break
 	_check(stair_done, "schody między poziomami dachu w sieci")
+
+	# Strażnik wchodzi z zewnątrz (dach albo kładka) drzwiami do pomieszczenia w wieży.
+	var entered: int = 0
+	for zone: AABB in zones:
+		if entered >= 2:
+			break
+		var inside: int = network.nearest(zone.get_center() - Vector3(0, zone.size.y * 0.5 - 0.5, 0), 10.0, 0.6)
+		if inside < 0:
+			continue
+		var outside: int = -1
+		for id: int in network.points_near(zone.get_center(), 40.0):
+			var p: Vector3 = network.get_point(id)
+			if network.is_link(id) or zone.grow(1.0).has_point(p + Vector3.UP * 0.2) \
+					or Vector2(p.x - zone.get_center().x, p.z - zone.get_center().z).length() < zone.size.x * 0.5 + 3.0:
+				continue
+			var path: PackedVector3Array = network.find_path(id, inside)
+			if path.size() >= 2 and PatrolNetwork.path_length(path) < 50.0:
+				outside = id
+				break
+		if outside < 0:
+			continue
+		var guard := _spawn_guard(network.get_point(outside))
+		await _frames(3)
+		guard.set_network(network)
+		guard.walk_to(network.get_point(inside))
+		var arrived: bool = false
+		for t: int in 60 * 40:
+			await get_tree().physics_frame
+			if guard.global_position.distance_to(network.get_point(inside)) < 1.0:
+				arrived = true
+				break
+		_check(arrived, "strażnik wszedł drzwiami do pomieszczenia (%.1f m), jest w %s" % [network.get_point(inside).y,
+				guard.global_position])
+		guard.queue_free()
+		entered += 1
+	_check(entered >= 2, "wejścia do wież: %d" % entered)
 
 	await _test_cover(network)
 	_finish()

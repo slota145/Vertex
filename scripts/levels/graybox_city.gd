@@ -79,6 +79,8 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var guard_count: int = 8
 ## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
 @export var guard_max_roof: float = 70.0
+## Strażnicy pilnujący pomieszczeń w wieżach (patrolują swoje piętro, do walki wychodzą).
+@export var interior_guard_count: int = 6
 @export var turret_count: int = 6
 ## Wieżyczki i psy stoją dalej od bazy niż strażnicy (o tyle metrów za strefą bez wrogów).
 @export var heavy_enemy_margin: float = 15.0
@@ -1506,6 +1508,60 @@ func _spawn_turrets() -> void:
 			break
 
 
+## Strażnicy w pomieszczeniach połączonych z siecią (drzwiami z dachu albo kładką), po jednym na piętro.
+func _spawn_interior_guards(network: PatrolNetwork) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 909
+	var rooms: Array[Dictionary] = []
+	for index: int in _blocks.size():
+		if index == _base_block or index == _gate_block:
+			continue
+		var block: CityBlock = _blocks[index]
+		for storey: InteriorFloor in block.floors:
+			if storey.kind != InteriorFloor.Kind.ROOM or storey.doors.size() == storey.balconies.size():
+				continue
+			var inside: Array[int] = []
+			for id: int in network.points_near(block.mass.get_center(), block.mass.size.length() * 0.5):
+				var p: Vector3 = network.get_point(id)
+				if not network.is_link(id) and absf(p.y - storey.y) < 0.3 and _inside_xz(p, block.mass.grow(-0.5)):
+					inside.append(id)
+			if inside.size() < 6:
+				continue
+			# Pomieszczenie musi mieć wyjście do reszty sieci (punkt poza budynkiem osiągalny ścieżką).
+			var door: Vector3 = storey.doors[0]
+			for candidate: Vector3 in storey.doors:
+				if not storey.balconies.has(candidate):
+					door = candidate
+			var outside: Vector3 = CityBlock.edge_point(block.mass, int(door.x), door.y, storey.y) \
+					+ CityBlock.outward(int(door.x)) * 4.0
+			var exit: int = network.nearest(outside, 6.0, 8.0)
+			if exit < 0 or _inside_xz(network.get_point(exit), block.mass) \
+					or network.find_path(inside[0], exit).size() < 2:
+				continue
+			rooms.append({"block": block, "floor": storey, "points": inside})
+	for k: int in range(rooms.size() - 1, 0, -1):
+		var swap: int = rng.randi() % (k + 1)
+		var tmp: Dictionary = rooms[k]
+		rooms[k] = rooms[swap]
+		rooms[swap] = tmp
+	for k: int in mini(interior_guard_count, rooms.size()):
+		var room: Dictionary = rooms[k]
+		var block: CityBlock = room["block"] as CityBlock
+		var storey: InteriorFloor = room["floor"] as InteriorFloor
+		var points: Array[int] = room["points"] as Array[int]
+		var guard := GUARD_SCENE.instantiate() as GuardEnemy
+		guard.position = network.get_point(points[rng.randi() % points.size()]) + Vector3.UP * 0.05
+		guard.rotation.y = rng.randf() * TAU
+		guard.patrol_zone = AABB(Vector3(block.mass.position.x, storey.y - 0.5, block.mass.position.z),
+				Vector3(block.mass.size.x, InteriorFloor.HEIGHT, block.mass.size.z))
+		add_child(guard)
+		guard.set_network(network)
+
+
+func _inside_xz(p: Vector3, box: AABB) -> bool:
+	return p.x > box.position.x and p.x < box.end.x and p.z > box.position.z and p.z < box.end.z
+
+
 ## Stada psów na otwartych punktach sieci (z dala od bazy, od strażników i od siebie).
 func _spawn_hounds(network: PatrolNetwork) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -1596,19 +1652,38 @@ func _setup_patrols() -> void:
 	network.set_safe_zone(_base_center(), enemy_safe_radius)
 	for area: RoofArea in _enemy_areas(walkway_max_roof):
 		network.add_roof(area.walk)
+	# Wnętrza: podłogi pomieszczeń i tuneli (ściany, rdzenie i skrzynie odpadają w sprawdzaniu fizyką).
+	for index: int in _blocks.size():
+		if index == _base_block or index == _gate_block:
+			continue
+		var mass: AABB = _blocks[index].mass
+		for storey: InteriorFloor in _blocks[index].floors:
+			network.add_roof(AABB(Vector3(mass.position.x, storey.y, mass.position.z), Vector3(mass.size.x, 0.0, mass.size.z)))
 	var links: int = 0
+	# Kładki dach–dach i do drzwi (koniec przy drzwiach doczepia się do punktów w środku budynku).
 	for walk: Dictionary in walkways:
-		if walk["kind"] == "roof" and network.add_link(_walkway_route(walk)):
+		if network.add_link(_walkway_route(walk)):
 			links += 1
 	for block: CityBlock in _blocks:
 		for plan: Dictionary in block.wing_stairs + block.notch_stairs:
 			if network.add_link(_stairs_route(plan)):
 				links += 1
+		# Drzwi prosto z dachu (np. ze skrzydła do wieży albo z tunelu na dach sąsiada).
+		for storey: InteriorFloor in block.floors:
+			for door: Vector3 in storey.doors:
+				if storey.balconies.has(door):
+					continue
+				var edge: int = int(door.x)
+				var sill: Vector3 = CityBlock.edge_point(block.mass, edge, door.y, storey.y)
+				var out: Vector3 = CityBlock.outward(edge)
+				if network.add_link(PackedVector3Array([sill + out * 1.2, sill - out * 1.2])):
+					links += 1
 	patrol_network = network
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		var guard := node as GuardEnemy
 		if guard != null and guard.network == null:
 			guard.set_network(network)
+	_spawn_interior_guards(network)
 	_spawn_hounds(network)
 	print("Sieć patrolowa: %d punktów, %d łączy, %d ms" % [network.point_count(), links,
 			Time.get_ticks_msec() - started])

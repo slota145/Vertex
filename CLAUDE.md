@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, test_enemies — wieżyczka i czworonóg)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka i czworonóg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -148,6 +148,10 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
     głowa = krytyk, spadnięcie z dachu = śmierć. Stada spawnuje `_spawn_hounds()` po zbudowaniu sieci (`hound_packs`,
     ziarno `+ 808`). Ruch po sieci (strażnik i pies) prowadzi `PathFollower` (`scripts/enemies/path_follower.gd`).
     Wieżyczki i psy stoją co najmniej `enemy_safe_radius + heavy_enemy_margin` od bazy.
+  - **Strażnicy we wnętrzach**: sieć ma też podłogi pięter `floors` (ROOM i TUNNEL; parapet okna = osłona LOW),
+    łącza przez każde drzwi (poza balkonowymi) i po wszystkich kładkach (także „door”).
+    `_spawn_interior_guards()` (`interior_guard_count`, ziarno `+ 909`) stawia strażników w pomieszczeniach
+    z wyjściem drzwiami; `GuardEnemy.patrol_zone` (AABB) ogranicza patrol do piętra, walka może wyprowadzić na zewnątrz.
   - **Strefa bez wrogów**: `GrayboxCity.enemy_safe_radius` (55 m od środka bazy, `in_safe_zone()`) + dach przed
     bramą — bez spawnu strażników, punktów sieci i celów zleceń (`_enemy_areas()`).
   - `DroneEnemy` (`scenes/enemies/drone.tscn`): `MOTION_MODE_FLOATING`, tryby PATROL → COMBAT (krąży nad graczem
