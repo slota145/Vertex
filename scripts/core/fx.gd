@@ -26,6 +26,9 @@ const WALL_STEP: AudioStream = preload("res://assets/audio/sfx/wall_step.wav")
 const AMMO_PICKUP: AudioStream = preload("res://assets/audio/sfx/ammo_pickup.wav")
 const MEDKIT_USE: AudioStream = preload("res://assets/audio/sfx/medkit_use.wav")
 const GAS_REFILL: AudioStream = preload("res://assets/audio/sfx/gas_refill.wav")
+const SHIELD_HIT: AudioStream = preload("res://assets/audio/sfx/shield_hit.wav")
+const SHIELD_BREAK: AudioStream = preload("res://assets/audio/sfx/shield_break.wav")
+const SHIELD_RECHARGE: AudioStream = preload("res://assets/audio/sfx/shield_recharge.wav")
 
 const MAX_DECALS: int = 80
 

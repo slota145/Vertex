@@ -263,6 +263,21 @@ func _run() -> void:
 	await _frames(3)
 	await _shot(out_dir + "/shot_workshop.png")
 	workshop.call("close")
+	# Zakładka TARCZA: moduły tarczy energetycznej.
+	for i: int in 6:
+		Inventory.stash_mods.append(ModGenerator.roll(rng, Inventory.get_catalog(), EnergyShield.KIND))
+	var emitters: Array[ModItem] = Inventory.stash_for_slot(EnergyShield.KIND, &"emitter")
+	for mod: ModItem in Inventory.stash_mods.duplicate():
+		if mod.weapon_kind == EnergyShield.KIND and mod.slot != &"emitter" \
+				and Inventory.get_equipped(EnergyShield.KIND, mod.slot) == null:
+			Inventory.equip(mod)
+	workshop.call("open")
+	workshop.call("_select_kind", EnergyShield.KIND)
+	if not emitters.is_empty():
+		workshop.call("_select_mod", emitters[0])
+	await _frames(3)
+	await _shot(out_dir + "/shot_workshop_shield.png")
+	workshop.call("close")
 	workshop.call("open_contracts")
 	await _frames(3)
 	await _shot(out_dir + "/shot_contracts.png")
@@ -490,6 +505,14 @@ func _mech_shots(city: GrayboxCity, player: Player, out_dir: String) -> void:
 			await _physics_frames(20)
 			await _shot(out_dir + "/shot_mech.png")
 			break
+	# Tarcza energetyczna przejmuje trafienie: cyjanowy pasek i błysk na brzegach ekranu.
+	mech.set_physics_process(false)
+	player.health.max_health = 100.0
+	player.health.reset()
+	player.take_damage(30.0, mech.global_position)
+	await _physics_frames(3)
+	await _shot(out_dir + "/shot_shield_hit.png")
+	mech.set_physics_process(true)
 	player.health.max_health = 100.0
 	player.respawn()
 	await _physics_frames(2)

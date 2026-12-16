@@ -1,5 +1,5 @@
 extends Control
-## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach karabinu i katany,
+## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach karabinu, katany i tarczy,
 ## ulepszanie, przekucie cechy i rozbiórka modułów za złom, porównanie z zamontowanym),
 ## tablica zleceń (zakładka ZLECENIA) i handlarz (zakładka HANDLARZ, `ShopPanel`).
 ## Otwierany akcją `interact`, gdy gracz stoi w bazie (przy handlarzu — od razu na jego zakładce). Pauzuje grę.
@@ -14,8 +14,9 @@ const COLOR_DIM := UiStyle.COLOR_DIM
 const FONT_SIZE: int = UiStyle.FONT_SIZE
 const TAB_CONTRACTS: StringName = &"contracts"
 const TAB_SHOP: StringName = &"shop"
-const TABS: Array[StringName] = [&"rifle", &"katana", &"contracts", &"shop"]
-const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"contracts": "ZLECENIA",
+const TABS: Array[StringName] = [&"rifle", &"katana", &"shield", &"contracts", &"shop"]
+const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"shield": "TARCZA",
+		&"contracts": "ZLECENIA",
 		&"shop": "HANDLARZ"}
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_SCRAP := Color(0.85, 0.75, 0.55)
@@ -193,6 +194,8 @@ func _refresh() -> void:
 
 	_refresh_detail(catalog)
 	_summary.text = _summary_text(Inventory.get_equipped_mods(_kind))
+	if _kind == EnergyShield.KIND:
+		_summary.text = _shield_stats_text() + "\n" + _summary.text
 
 
 ## Panel wybranego modułu: cechy, porównanie z zamontowanym i akcje warsztatu (złom).
@@ -355,6 +358,15 @@ func _mod_text(mod: ModItem, catalog: LootCatalog) -> String:
 
 
 ## Suma cech zamontowanych modułów (np. „+23% obrażeń”), z premią z poziomów ulepszeń.
+## Wynikowe statystyki tarczy z zamontowanymi modułami.
+func _shield_stats_text() -> String:
+	var base: ShieldData = preload("res://resources/items/energy_shield.tres")
+	var data := ModGenerator.apply_mods(base, Inventory.get_equipped_mods(EnergyShield.KIND)) as ShieldData
+	return "TARCZA: %d pkt · pochłania %d%% · odnowa %d/s po %.1f s" % [roundi(data.capacity),
+			roundi(minf(data.absorb_fraction, EnergyShield.MAX_ABSORB) * 100.0), roundi(data.recharge_rate),
+			data.recharge_delay]
+
+
 func _summary_text(mods: Array[ModItem]) -> String:
 	var totals: Dictionary = ModGenerator.affix_totals(mods)
 	if totals.is_empty():

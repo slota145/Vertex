@@ -264,6 +264,37 @@ def gas_refill() -> np.ndarray:
     return rush + rise + click(d, 0.0, 2200) * 0.7
 
 
+def shield_hit() -> np.ndarray:
+    """Elektryczne „bzyk” trafienia w tarczę: wysoki dzwonek + szum."""
+    d = 0.25
+    t = t_axis(d)
+    ring = (np.sin(2 * np.pi * 1850 * t) + 0.6 * np.sin(2 * np.pi * 2770 * t)) * env(t, 0.05)
+    fizz = highpass(noise(d), 4000) * env(t, 0.03) * 0.5
+    wobble = 1.0 + 0.4 * np.sin(2 * np.pi * 70 * t)
+    return (ring * wobble) * 0.6 + fizz
+
+
+def shield_break() -> np.ndarray:
+    """Pęknięcie tarczy: opadający ton i trzask szkła."""
+    d = 0.6
+    t = t_axis(d)
+    fall = sweep(t, 1600, 120, 0.12) * env(t, 0.25, 0.002)
+    crack = highpass(noise(d), 2500) * env(t, 0.08) * 0.8
+    low = np.sin(2 * np.pi * 90 * t) * env(t, 0.15, 0.003) * 0.5
+    return fall * 0.7 + crack + low
+
+
+def shield_recharge() -> np.ndarray:
+    """Start odnowy tarczy: narastający ton."""
+    d = 0.7
+    t = t_axis(d)
+    freq = 300 + 1100 * (t / d) ** 1.5
+    tone = np.sin(2 * np.pi * np.cumsum(freq) / SR)
+    shape = np.clip(t / 0.05, 0, 1) * np.clip((d - t) / 0.15, 0, 1)
+    shimmer = highpass(noise(d), 5000) * 0.15 * shape
+    return tone * shape * 0.6 + shimmer
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -287,3 +318,6 @@ if __name__ == "__main__":
     save("ammo_pickup", ammo_pickup(), 0.7)
     save("medkit_use", medkit_use(), 0.7)
     save("gas_refill", gas_refill(), 0.7)
+    save("shield_hit", shield_hit(), 0.6)
+    save("shield_break", shield_break(), 0.85)
+    save("shield_recharge", shield_recharge(), 0.5)

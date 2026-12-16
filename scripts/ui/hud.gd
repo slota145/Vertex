@@ -16,6 +16,7 @@ const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_BASE := Color(1.0, 0.5, 0.12)
 const COLOR_ELITE := Color(1.0, 0.78, 0.2)
 const COLOR_CACHE := LootCache.COLOR_CACHE
+const COLOR_SHIELD := Color(0.3, 0.9, 1.0)
 const RETICLE_SIZE: float = 15.0
 const HIT_MARKER_TIME: float = 0.16
 const KILL_MARKER_TIME: float = 0.4
@@ -31,6 +32,9 @@ var _hit_marker: float = 0.0
 var _hit_marker_crit: bool = false
 var _kill_marker: float = 0.0
 var _damage_flash: float = 0.0
+## Błysk trafienia w tarczę (cyjanowy brzeg ekranu) i pęknięcia tarczy (miganie paska).
+var _shield_flash: float = 0.0
+var _shield_break_flash: float = 0.0
 ## Ostatnie źródła obrażeń: pozycja i pozostały czas wyświetlania.
 var _damage_sources: Array[Vector3] = []
 var _damage_times: Array[float] = []
@@ -60,6 +64,8 @@ func _process(delta: float) -> void:
 			for weapon: Weapon in _player.get_weapons():
 				weapon.hit_landed.connect(_on_hit_landed)
 			_player.damaged.connect(_on_player_damaged)
+			_player.shield.hit.connect(_on_shield_hit)
+			_player.shield.broken.connect(_on_shield_broken)
 	if _contracts == null or not is_instance_valid(_contracts):
 		_contracts = get_tree().get_first_node_in_group("contracts") as ContractManager
 	if _base == null or not is_instance_valid(_base):
@@ -67,6 +73,8 @@ func _process(delta: float) -> void:
 	_hit_marker = maxf(0.0, _hit_marker - delta)
 	_kill_marker = maxf(0.0, _kill_marker - delta)
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.6)
+	_shield_flash = maxf(0.0, _shield_flash - delta * 2.2)
+	_shield_break_flash = maxf(0.0, _shield_break_flash - delta)
 	for i: int in range(_toast_times.size() - 1, -1, -1):
 		_toast_times[i] -= delta
 		if _toast_times[i] <= 0.0:
@@ -299,10 +307,20 @@ func _draw_base_prompt(center: Vector2) -> void:
 	_text(center + Vector2(-300, 140), hint, HORIZONTAL_ALIGNMENT_CENTER, 600, 24, COLOR_ACTIVE)
 
 
-func _on_player_damaged(_amount: float, from: Vector3) -> void:
-	_damage_flash = minf(1.0, _damage_flash + 0.45)
+func _on_player_damaged(amount: float, from: Vector3) -> void:
+	if amount > 0.0:
+		_damage_flash = minf(1.0, _damage_flash + 0.45)
 	_damage_sources.append(from)
 	_damage_times.append(DAMAGE_ARC_TIME)
+
+
+func _on_shield_hit(_absorbed: float) -> void:
+	_shield_flash = minf(1.0, _shield_flash + 0.5)
+
+
+func _on_shield_broken() -> void:
+	_shield_break_flash = 1.0
+	_toast("TARCZA PĘKŁA", COLOR_SHIELD)
 
 
 func _draw_crosshair(center: Vector2) -> void:
@@ -345,13 +363,18 @@ func _draw_hit_markers(center: Vector2) -> void:
 func _draw_damage_vignette() -> void:
 	var low_health: float = clampf(1.0 - _player.health.get_ratio() / 0.4, 0.0, 1.0) * 0.5
 	var strength: float = maxf(_damage_flash, low_health)
+	_draw_vignette(COLOR_SHIELD, _shield_flash * 0.8)
+	_draw_vignette(COLOR_DAMAGE, strength)
+
+
+func _draw_vignette(base: Color, strength: float) -> void:
 	if strength <= 0.01:
 		return
 	var steps: int = 10
 	var depth: float = minf(size.x, size.y) * 0.22
 	for i: int in steps:
 		var t: float = float(i) / steps
-		var color := Color(COLOR_DAMAGE, strength * 0.09 * (1.0 - t))
+		var color := Color(base, strength * 0.09 * (1.0 - t))
 		var inset: float = depth * t
 		var thickness: float = depth / steps
 		draw_rect(Rect2(inset, inset, size.x - inset * 2.0, thickness), color)
@@ -420,6 +443,7 @@ func _draw_health_bar() -> void:
 	draw_rect(rect, COLOR_IDLE, false, 1.0)
 	_text(rect.position + Vector2(0, -10), "ZDROWIE  %d" % ceili(_player.health.health),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
+	_draw_shield_bar(Vector2(40, y + 52.0) if Platform.is_mobile else Vector2(40, y - 44.0))
 	# Zapasy od handlarza: apteczki i kanistry gazu.
 	var supplies: String = "APTECZKI %d · KANISTRY %d" % [Inventory.medkits, Inventory.gas_cans]
 	if not Platform.is_mobile:
@@ -427,6 +451,24 @@ func _draw_health_bar() -> void:
 	var any: bool = Inventory.medkits > 0 or Inventory.gas_cans > 0
 	_text(rect.position + Vector2(rect.size.x + 16, 16), supplies, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
 			COLOR_TEXT if any else COLOR_IDLE)
+
+
+## Pasek tarczy energetycznej (cyjan): miga po pęknięciu, pulsuje podczas odnowy.
+func _draw_shield_bar(origin: Vector2) -> void:
+	var shield: EnergyShield = _player.shield
+	var rect := Rect2(origin, Vector2(320, 10))
+	draw_rect(rect, COLOR_BAR_BG)
+	var fill: Rect2 = rect
+	fill.size.x *= shield.get_ratio()
+	var color: Color = COLOR_SHIELD
+	if shield.is_recharging():
+		color = color.lightened(0.25 + 0.2 * sin(Time.get_ticks_msec() * 0.012))
+	draw_rect(fill, color)
+	if _shield_break_flash > 0.0:
+		draw_rect(rect, Color(COLOR_SHIELD, _shield_break_flash * 0.6))
+	draw_rect(rect, COLOR_IDLE, false, 1.0)
+	_text(rect.position + Vector2(0, -8), "TARCZA  %d" % ceili(shield.shield),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COLOR_SHIELD if shield.shield > 0.0 else COLOR_IDLE)
 
 
 func _draw_melee_crosshair(center: Vector2, katana: MeleeWeapon) -> void:

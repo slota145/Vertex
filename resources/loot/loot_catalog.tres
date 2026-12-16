@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="LootCatalog" load_steps=21 format=3]
+[gd_resource type="Resource" script_class="LootCatalog" load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://scripts/loot/loot_catalog.gd" id="1_catalog"]
 [ext_resource type="Script" path="res://scripts/loot/affix_data.gd" id="2_affix"]
@@ -134,6 +134,46 @@ properties = PackedStringArray("part_damage_mult")
 min_percent = 10.0
 max_percent = 25.0
 
+[sub_resource type="Resource" id="shield_capacity"]
+script = ExtResource("2_affix")
+id = &"shield_capacity"
+label = "pojemności tarczy"
+weapon_kind = &"shield"
+slots = PackedStringArray("emitter", "capacitor")
+properties = PackedStringArray("capacity")
+min_percent = 10.0
+max_percent = 30.0
+
+[sub_resource type="Resource" id="shield_absorb"]
+script = ExtResource("2_affix")
+id = &"shield_absorb"
+label = "pochłaniania"
+weapon_kind = &"shield"
+slots = PackedStringArray("emitter")
+properties = PackedStringArray("absorb_fraction")
+min_percent = 5.0
+max_percent = 15.0
+
+[sub_resource type="Resource" id="shield_recharge_rate"]
+script = ExtResource("2_affix")
+id = &"shield_recharge_rate"
+label = "szybkości odnowy"
+weapon_kind = &"shield"
+slots = PackedStringArray("capacitor", "regulator")
+properties = PackedStringArray("recharge_rate")
+min_percent = 10.0
+max_percent = 35.0
+
+[sub_resource type="Resource" id="shield_recharge_delay"]
+script = ExtResource("2_affix")
+id = &"shield_recharge_delay"
+label = "opóźnienia odnowy"
+weapon_kind = &"shield"
+slots = PackedStringArray("regulator", "emitter")
+properties = PackedStringArray("recharge_delay")
+min_percent = -8.0
+max_percent = -25.0
+
 [sub_resource type="Resource" id="common"]
 script = ExtResource("3_rarity")
 id = &"common"
@@ -178,14 +218,18 @@ quality_max = 1.0
 script = ExtResource("1_catalog")
 weapon_slots = {
 "katana": PackedStringArray("blade", "hilt", "core"),
-"rifle": PackedStringArray("barrel", "core", "sensor")
+"rifle": PackedStringArray("barrel", "core", "sensor"),
+"shield": PackedStringArray("emitter", "capacitor", "regulator")
 }
 slot_names = {
 "barrel": "Lufa",
 "blade": "Ostrze",
+"capacitor": "Kondensator",
 "core": "Rdzeń",
+"emitter": "Emiter",
 "hilt": "Rękojeść",
+"regulator": "Regulator",
 "sensor": "Sensor"
 }
-affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut")])
+affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut"), SubResource("shield_capacity"), SubResource("shield_absorb"), SubResource("shield_recharge_rate"), SubResource("shield_recharge_delay")])
 rarities = Array[ExtResource("3_rarity")]([SubResource("common"), SubResource("uncommon"), SubResource("rare"), SubResource("legendary")])

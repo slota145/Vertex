@@ -6,7 +6,8 @@ extends CharacterBody3D
 ## Odpowiada za odrzut, wstrząsy kamery i doskok przy cięciu.
 ## Z linką zaczepioną wyżej na ścianie i „do przodu” gracz wbiega pionowo po ścianie.
 
-## Gracz dostał obrażenia; `from` to pozycja źródła (dla wskaźnika kierunku w HUD).
+## Gracz dostał obrażenia; `amount` = część, która przeszła na zdrowie (po bloku i tarczy),
+## `from` to pozycja źródła (dla wskaźnika kierunku w HUD).
 signal damaged(amount: float, from: Vector3)
 signal weapon_switched(weapon: Weapon)
 
@@ -124,6 +125,8 @@ var _base_max_health: float = 0.0
 @onready var hook_right: GrappleHook = %HookRight
 @onready var rifle: HitscanWeapon = %Rifle
 @onready var katana: MeleeWeapon = %Katana
+## Tarcza energetyczna (tworzona w `_ready`), pochłania część obrażeń przed zdrowiem.
+var shield: EnergyShield
 @onready var health: HealthComponent = %Health
 @onready var _capsule: CapsuleShape3D = collision.shape as CapsuleShape3D
 
@@ -133,6 +136,9 @@ func _ready() -> void:
 	_safe_position = global_position
 	_base_gas_max = gas_max
 	_base_max_health = health.max_health
+	shield = EnergyShield.new()
+	shield.name = "Shield"
+	add_child(shield)
 	_apply_upgrades()
 	gas = gas_max
 	camera.fov = base_fov
@@ -320,10 +326,12 @@ func take_damage(amount: float, from: Vector3) -> void:
 		return
 	var original: float = amount
 	amount = current_weapon.filter_damage(amount, from)
-	health.take_damage(amount, from)
-	add_trauma(0.25 * amount / original)
-	Fx.play_sound(Fx.PLAYER_HURT, -4.0, 0.1)
-	damaged.emit(amount, from)
+	var to_health: float = shield.absorb(amount)
+	health.take_damage(to_health, from)
+	add_trauma(0.25 * (amount * 0.4 + to_health * 0.6) / original)
+	if to_health > amount * 0.5:
+		Fx.play_sound(Fx.PLAYER_HURT, -4.0, 0.1)
+	damaged.emit(to_health, from)
 
 
 ## Apteczka z ekwipunku: leczy, jeśli gracz jest ranny. Zwraca, czy użyto.
@@ -368,6 +376,7 @@ func respawn() -> void:
 	_wall_running = false
 	_lunge_time = 0.0
 	health.reset()
+	shield.reset()
 	_trauma = 0.0
 	_recoil_pending = Vector2.ZERO
 
@@ -466,9 +475,13 @@ func _rotate_view(delta_radians: Vector2) -> void:
 func _apply_all_mods() -> void:
 	for weapon: Weapon in get_weapons():
 		weapon.apply_mods(Inventory.get_equipped_mods(weapon.get_kind()))
+	shield.apply_mods(Inventory.get_equipped_mods(EnergyShield.KIND))
 
 
 func _on_equipped_changed(kind: StringName) -> void:
+	if kind == EnergyShield.KIND:
+		shield.apply_mods(Inventory.get_equipped_mods(kind))
+		return
 	for weapon: Weapon in get_weapons():
 		if weapon.get_kind() == kind:
 			weapon.apply_mods(Inventory.get_equipped_mods(kind))

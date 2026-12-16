@@ -6,7 +6,7 @@ extends Resource
 ## Stały identyfikator (zapisywany w save, nie zmieniać po wydaniu).
 @export var id: StringName = &""
 @export var label: String = ""
-## &"rifle" albo &"katana".
+## &"rifle", &"katana" albo &"shield" (tarcza energetyczna).
 @export var weapon_kind: StringName = &""
 ## Sloty, na których cecha może się wylosować.
 @export var slots: PackedStringArray = PackedStringArray()

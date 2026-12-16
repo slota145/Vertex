@@ -63,14 +63,15 @@ func _run() -> void:
 	var gun: EnemyPart = kamikaze.get_part(&"gun")
 	gun.apply_hit(40.0, gun.global_position, Vector3.UP, Vector3.FORWARD, 1.0)
 	_check(kamikaze.mode == DroneEnemy.Mode.KAMIKAZE and not kamikaze.is_armed, "bez działka dron przechodzi w kamikaze")
-	var hp_full: float = _player.health.health
+	# Zdrowie + tarcza: tarcza przejmuje część wybuchu.
+	var hp_full: float = _player.health.health + _player.shield.shield
 	for i: int in 480:
 		if not kamikaze.is_alive():
 			break
 		await _physics_frames(1)
 	_check(not kamikaze.is_alive(), "kamikaze wybucha")
-	_check(_player.health.health < hp_full - 10.0,
-			"wybuch kamikaze rani gracza (%.0f -> %.0f)" % [hp_full, _player.health.health])
+	var hp_after: float = _player.health.health + _player.shield.shield
+	_check(hp_after < hp_full - 10.0, "wybuch kamikaze rani gracza (%.0f -> %.0f)" % [hp_full, hp_after])
 
 	await _test_safe_zone()
 

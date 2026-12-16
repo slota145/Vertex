@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ShieldData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/shield_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "TARCZA ENERGETYCZNA"
+capacity = 50.0
+absorb_fraction = 0.7
+recharge_delay = 3.0
+recharge_rate = 25.0

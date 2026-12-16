@@ -161,7 +161,7 @@ func _test_mech() -> void:
 	for target: Vector3 in targets:
 		in_circle = in_circle or Vector2(target.x, target.z).length() < 3.6
 	_check(in_circle and absf(targets[0].y) < 0.2, "krąg celu leży na ziemi pod graczem")
-	hp = _player.health.health
+	hp = _player.health.health + _player.shield.shield
 	var rockets_seen: bool = false
 	for i: int in 300:
 		_player.global_position = Vector3.ZERO
@@ -171,8 +171,8 @@ func _test_mech() -> void:
 		if rockets_seen and not _has_rockets():
 			break
 		await _physics_frames(1)
-	_check(rockets_seen and _player.health.health < hp - 15.0,
-			"rakiety wybuchają w kręgach i ranią (%.0f -> %.0f)" % [hp, _player.health.health])
+	var hp_after: float = _player.health.health + _player.shield.shield
+	_check(rockets_seen and hp_after < hp - 15.0, "rakiety wybuchają w kręgach i ranią (%.0f -> %.0f)" % [hp, hp_after])
 
 	# Od frontu rdzeń zasłania płyta pancerza; z tyłu radiator to krytyk.
 	var core: EnemyPart = mech.get_part(&"core")
@@ -188,15 +188,15 @@ func _test_mech() -> void:
 			"radiator z tyłu to krytyk ×2, który nie zabija od razu")
 
 	# Tupnięcie: gracz tuż przy mechu dostaje i zostaje odrzucony.
-	hp = _player.health.health
+	hp = _player.health.health + _player.shield.shield
 	_player.global_position = mech.global_position - forward * 0.0 + mech.global_basis.x * 2.4
 	var stomped: bool = false
 	for i: int in 120:
 		stomped = stomped or mech.state == MechEnemy.State.STOMP
-		if _player.health.health < hp - 20.0:
+		if _player.health.health + _player.shield.shield < hp - 20.0:
 			break
 		await _physics_frames(1)
-	_check(stomped and _player.health.health < hp - 20.0 and _player.velocity.y > 2.0,
+	_check(stomped and _player.health.health + _player.shield.shield < hp - 20.0 and _player.velocity.y > 2.0,
 			"tupnięcie rani i odrzuca gracza stojącego obok")
 	_player.global_position = Vector3.ZERO
 	_player.velocity = Vector3.ZERO

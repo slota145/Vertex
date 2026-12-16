@@ -125,9 +125,13 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - 💡 Mały arsenał bazowy (np. pistolet, karabin, strzelba, broń ciężka i broń biała), a każda broń
   ma drzewko ulepszeń i sloty modów.
 - ✅ Kilka broni białych. Na pewno **katana** i **ostrza energetyczne**.
-- 📝 **Na później: tarcza energetyczna** (jak *energy shield* w Path of Exile): osobna pula przed zdrowiem,
-  pochłania część obrażeń i odnawia się po chwili bez trafień. Ma własne sloty modułów
-  (pojemność, szybkość odnowy, opóźnienie odnowy, odsetek pochłanianych obrażeń…).
+- ✅ **Tarcza energetyczna** (jak *energy shield* w Path of Exile): osobna pula przed zdrowiem (50 pkt),
+  dopóki ma ładunek przejmuje 70% każdego trafienia (reszta w zdrowie), po 3 s bez trafień odnawia się
+  (25 pkt/s). Pęknięcie i odnowa mają dźwięk, HUD: cyjanowy pasek nad zdrowiem i cyjanowy błysk.
+  Zakładka **TARCZA** w warsztacie, 3 sloty: **emiter** (pojemność, pochłanianie, opóźnienie odnowy),
+  **kondensator** (pojemność, szybkość odnowy), **regulator** (opóźnienie i szybkość odnowy).
+  Moduły tarczy wypadają z wrogów, są u handlarza i w nagrodach; ulepszanie, przekucie i rozbiórka jak przy broni.
+  Pochłanianie ma górną granicę 95%.
 
 ### Waluty: złom i kredyty ✅
 - **Złom = sprzęt.** Wydawany w warsztacie na moduły (rozwój buildu, główny postęp).
