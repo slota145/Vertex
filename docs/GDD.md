@@ -151,7 +151,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - **Tracisz wszystko, co niesiesz**: surowce, kredyty, nowe moduły i modyfikatory.
 - ✅ Zapas amunicji, apteczki i kanistry gazu **zostają** (to wyposażenie, nie łup).
 - Łup liczy się dopiero po **dostarczeniu do bazy**. Każda wyprawa ma klimat extraction.
-- 💡 Rozszerzenia: odzyskanie zgubionego łupu z miejsca śmierci (jedna szansa), kryjówki ruchu oporu
+- ✅ **Odzyskanie łupu (jedna szansa):** po śmierci niesiony łup zostaje w skrzynce z czerwonym słupem
+  w ostatnim miejscu, gdzie gracz stał (znacznik „TWÓJ ŁUP” na HUD). Podejście oddaje łup do niesionych;
+  kolejna śmierć przed odzyskaniem kasuje starą skrzynkę. Skrzynka nie przetrwa wyjścia z gry.
+- 💡 Rozszerzenia: kryjówki ruchu oporu
   w mieście jako dodatkowe punkty zdania łupu (odblokowywane wraz z rozwojem oporu),
   rosnące ryzyko: im więcej niesiesz, tym bardziej polują na ciebie maszyny.
 
@@ -223,7 +226,7 @@ w powietrze, a strzał w locie go kończy.
      Śmierć = utrata niesionego łupu. Schowek i zamontowane moduły zapisywane na dysk.
    - ✅ Warsztat za złom: rozbiórka, ulepszanie modułów +1…+5, przekucie cechy, porównanie przed montażem
      (szczegóły w „Waluty: złom i kredyty”).
-   - 📝 Do zrobienia: znacznik bazy na HUD, odzyskanie łupu z miejsca śmierci.
+   - ✅ Znacznik bazy na HUD (jaśniejszy, gdy niesiesz łup) i odzyskanie łupu z miejsca śmierci.
 4. 🚧 **Więcej wrogów i zadania:**
    - ✅ Dron latający: patroluje między budynkami, krąży 14 m od gracza i ~6 m nad nim, strzela seriami z góry.
      Części: sensor (krytyk ×2, zniszczenie = śmierć), działko (zniszczenie = atak kamikaze z narastającym piskiem),

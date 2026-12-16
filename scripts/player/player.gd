@@ -93,6 +93,8 @@ var is_boosting: bool = false
 var _pitch: float = 0.0
 var _boost_armed: bool = false
 var _spawn_transform: Transform3D = Transform3D.IDENTITY
+## Ostatnia pozycja na podłodze (skrzynka z łupem po śmierci).
+var _safe_position: Vector3 = Vector3.ZERO
 var _trauma: float = 0.0
 var _tilt: float = 0.0
 var _shake_time: float = 0.0
@@ -127,6 +129,7 @@ var _base_max_health: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
+	_safe_position = global_position
 	_base_gas_max = gas_max
 	_base_max_health = health.max_health
 	_apply_upgrades()
@@ -231,6 +234,8 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		_try_mantle(input_dir)
+	elif not _mantling:
+		_safe_position = global_position
 	_update_camera_effects(delta)
 	if global_position.y < fall_reset_y:
 		respawn()
@@ -346,10 +351,16 @@ func set_spawn(spawn: Transform3D) -> void:
 	_spawn_transform = spawn
 
 
+## Ostatnie miejsce, w którym gracz stał na podłodze (tu zostaje łup po śmierci).
+func get_safe_position() -> Vector3:
+	return _safe_position
+
+
 func respawn() -> void:
 	for hook: GrappleHook in get_hooks():
 		hook.release()
 	global_transform = _spawn_transform
+	_safe_position = _spawn_transform.origin
 	velocity = Vector3.ZERO
 	gas = gas_max
 	_mantling = false

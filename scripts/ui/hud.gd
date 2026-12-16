@@ -13,6 +13,8 @@ const COLOR_KILL := Color(1.0, 0.2, 0.15)
 const COLOR_HEALTH := Color(0.92, 0.94, 0.95)
 const COLOR_DAMAGE := Color(0.9, 0.08, 0.05)
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
+const COLOR_BASE := Color(1.0, 0.5, 0.12)
+const COLOR_CACHE := LootCache.COLOR_CACHE
 const RETICLE_SIZE: float = 15.0
 const HIT_MARKER_TIME: float = 0.16
 const KILL_MARKER_TIME: float = 0.4
@@ -22,6 +24,7 @@ const MAX_TOASTS: int = 6
 
 var _player: Player
 var _contracts: ContractManager
+var _base: ExtractionPoint
 var _font: Font
 var _hit_marker: float = 0.0
 var _hit_marker_crit: bool = false
@@ -43,6 +46,7 @@ func _ready() -> void:
 	Inventory.delivered.connect(_on_delivered)
 	Inventory.carried_lost.connect(_on_carried_lost)
 	Inventory.ammo_picked_up.connect(_on_ammo_picked_up)
+	Inventory.recovered.connect(_on_recovered)
 	EventBus.contract_started.connect(_on_contract_started)
 	EventBus.contract_completed.connect(_on_contract_completed)
 	EventBus.contract_failed.connect(_on_contract_failed)
@@ -57,6 +61,8 @@ func _process(delta: float) -> void:
 			_player.damaged.connect(_on_player_damaged)
 	if _contracts == null or not is_instance_valid(_contracts):
 		_contracts = get_tree().get_first_node_in_group("contracts") as ContractManager
+	if _base == null or not is_instance_valid(_base):
+		_base = get_tree().get_first_node_in_group(ExtractionPoint.GROUP) as ExtractionPoint
 	_hit_marker = maxf(0.0, _hit_marker - delta)
 	_kill_marker = maxf(0.0, _kill_marker - delta)
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.6)
@@ -93,6 +99,7 @@ func _draw() -> void:
 	_draw_toasts()
 	_draw_base_prompt(center)
 	_draw_contract()
+	_draw_base_markers()
 	_text(Vector2(24, 40), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 			COLOR_TEXT)
 
@@ -119,7 +126,21 @@ func _on_delivered(mod_count: int, scrap: int, credits: int) -> void:
 
 
 func _on_carried_lost(mod_count: int, scrap: int, credits: int) -> void:
-	_toast("UTRACONO ŁUP: " + _loot_text(mod_count, scrap, credits), COLOR_KILL)
+	_toast("UTRACONO ŁUP: " + _loot_text(mod_count, scrap, credits) + " — wróć po niego (jedna szansa)", COLOR_KILL)
+
+
+func _on_recovered(mod_count: int, scrap: int, credits: int) -> void:
+	_toast("ODZYSKANO ŁUP: " + _loot_text(mod_count, scrap, credits), COLOR_CACHE)
+
+
+## Znacznik bazy (poza bazą; jaśniejszy, gdy niesiesz łup) i skrzynki z łupem po śmierci.
+func _draw_base_markers() -> void:
+	var cache: LootCache = LootCache.find(get_tree())
+	if cache != null:
+		_draw_world_marker(cache.global_position + Vector3.UP * 1.2, "TWÓJ ŁUP", COLOR_CACHE)
+	if _base != null and not Inventory.in_base:
+		var color: Color = COLOR_BASE if Inventory.has_carried() else Color(COLOR_BASE, 0.45)
+		_draw_world_marker(_base.get_marker_position(), "BAZA", color)
 
 
 func _on_ammo_picked_up(amount: int) -> void:

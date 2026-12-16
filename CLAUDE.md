@@ -165,7 +165,10 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   i nakłada cechy na kopię `WeaponData`/`MeleeData` (procenty mnożą wskazane właściwości).
   `Weapon.apply_mods()` przelicza broń, gdy `Inventory.equipped_changed`.
   `LootDropper` (węzeł w poziomie) słucha `EventBus.enemy_killed` i rzuca `LootPickup` (RigidBody3D, warstwa `loot`).
-  `ExtractionPoint` (Area3D, warstwa `trigger`) = hala bazy oporu: dostarcza łup.
+  `ExtractionPoint` (Area3D, warstwa `trigger`, grupa `extraction`) = hala bazy oporu: dostarcza łup;
+  `get_marker_position()` = znacznik „BAZA” na HUD. Śmierć: `Inventory.lose_carried()` emituje `carried_dropped`,
+  `LootDropper` stawia `LootCache` (`scripts/loot/loot_cache.gd`, grupa `loot_cache`, najwyżej jedna) w
+  `Player.get_safe_position()` (ostatnia pozycja na podłodze); podejście → `Inventory.recover()`.
   Warsztat `scenes/ui/workshop.tscn` (zwykłe kontrolki, pauzuje grę, `PROCESS_MODE_ALWAYS`): wybór modułu
   (slot albo schowek) → panel z porównaniem (`_compare_lines`) i akcjami za złom.
   **Złom = sprzęt (warsztat), kredyty = ludzie i usługi (handlarz, ruch oporu).** Ceny warsztatu: `CraftingData`

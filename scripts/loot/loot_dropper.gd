@@ -1,6 +1,7 @@
 class_name LootDropper
 extends Node
-## Wyrzuca łup z zabitych wrogów (nasłuchuje `EventBus.enemy_killed`).
+## Wyrzuca łup z zabitych wrogów (nasłuchuje `EventBus.enemy_killed`) i zostawia skrzynkę z łupem
+## zgubionym przy śmierci gracza (`Inventory.carried_dropped` → `LootCache`, stara skrzynka znika).
 
 @export var table: LootTable
 @export var random_seed: int = 0
@@ -16,6 +17,7 @@ func _ready() -> void:
 	else:
 		_rng.randomize()
 	EventBus.enemy_killed.connect(_on_enemy_killed)
+	Inventory.carried_dropped.connect(_on_carried_dropped)
 
 
 func drop_at(position: Vector3, source: LootTable = null) -> void:
@@ -42,6 +44,22 @@ func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:
 		drop_at(machine.get_aim_point(), machine.loot_table)
 	else:
 		drop_at(enemy.global_position + Vector3(0, 1.2, 0))
+
+
+func _on_carried_dropped(mods: Array[ModItem], scrap: int, credits: int) -> void:
+	var old: LootCache = LootCache.find(get_tree())
+	if old != null:
+		old.remove_from_group(LootCache.GROUP)
+		old.queue_free()
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player == null:
+		return
+	var cache := LootCache.new()
+	cache.mods = mods
+	cache.scrap = scrap
+	cache.credits = credits
+	get_parent().add_child(cache)
+	cache.global_position = player.get_safe_position()
 
 
 func _spawn(position: Vector3, mod: ModItem, scrap: int, ammo: int = 0) -> void:

@@ -11,6 +11,10 @@ signal carried_changed
 signal mod_picked_up(mod: ModItem)
 signal delivered(mod_count: int, scrap: int, credits: int)
 signal carried_lost(mod_count: int, scrap: int, credits: int)
+## Przy śmierci, przed wyczyszczeniem niesionych: z tego `LootDropper` robi skrzynkę do odzyskania.
+signal carried_dropped(mods: Array[ModItem], scrap: int, credits: int)
+## Odzyskano łup ze skrzynki po śmierci.
+signal recovered(mod_count: int, scrap: int, credits: int)
 signal equipped_changed(kind: StringName)
 signal base_presence_changed(in_base: bool)
 signal ammo_changed(ammo: int)
@@ -109,18 +113,28 @@ func deliver() -> void:
 	_autosave()
 
 
-## Śmierć: wszystko, co niesione, przepada.
+## Śmierć: wszystko, co niesione, przepada (jedna szansa na odzyskanie: `LootCache`).
 func lose_carried() -> void:
 	if not has_carried():
 		return
 	var count: int = carried_mods.size()
 	var scrap: int = carried_scrap
 	var credits: int = carried_credits
+	carried_dropped.emit(carried_mods.duplicate(), scrap, credits)
 	carried_mods.clear()
 	carried_scrap = 0
 	carried_credits = 0
 	carried_changed.emit()
 	carried_lost.emit(count, scrap, credits)
+
+
+## Łup ze skrzynki po śmierci wraca do niesionych rzeczy.
+func recover(mods: Array[ModItem], scrap: int, credits: int) -> void:
+	carried_mods.append_array(mods)
+	carried_scrap += scrap
+	carried_credits += credits
+	carried_changed.emit()
+	recovered.emit(mods.size(), scrap, credits)
 
 
 func set_in_base(value: bool) -> void:

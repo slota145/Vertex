@@ -5,6 +5,7 @@ extends Area3D
 ## i napis w `label_offset`.
 
 const COLOR_RESISTANCE := Color(1.0, 0.5, 0.12)
+const GROUP: StringName = &"extraction"
 
 @export var pad_size: Vector2 = Vector2(9.0, 9.0)
 @export var beacon_height: float = 120.0
@@ -18,6 +19,7 @@ var _player_inside: bool = false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	collision_layer = 128
 	collision_mask = 2
 	monitoring = true
@@ -30,6 +32,11 @@ func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_build_visual()
+
+
+## Punkt znacznika bazy na HUD: nad płytą albo przy napisie (brama ukrytej bazy).
+func get_marker_position() -> Vector3:
+	return global_position + (Vector3.UP * 3.0 if show_pad else label_offset)
 
 
 func _physics_process(_delta: float) -> void:

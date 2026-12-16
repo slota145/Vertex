@@ -22,6 +22,7 @@ func _run() -> void:
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
+	await _death_cache_shot(level as GrayboxCity, player, out_dir)
 
 	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
@@ -438,6 +439,47 @@ func _turret_hound_shots(city: GrayboxCity, player: Player, out_dir: String) -> 
 				if hound.state == HoundEnemy.State.LEAP and hound.get("_state_time") as float > 0.12:
 					await _shot(out_dir + "/shot_hound.png")
 					break
+	player.health.max_health = 100.0
+	player.respawn()
+	await _physics_frames(2)
+
+
+## Skrzynka z łupem po śmierci (czerwony słup i znacznik „TWÓJ ŁUP”) oraz znacznik bazy na HUD.
+func _death_cache_shot(city: GrayboxCity, player: Player, out_dir: String) -> void:
+	var base: Vector3 = player.global_position
+	var best: AABB
+	var best_dist: float = INF
+	for roof: AABB in city.get_roofs():
+		var center: Vector3 = roof.get_center()
+		var dist: float = Vector2(center.x - base.x, center.z - base.z).length()
+		if roof.size.x > 14.0 and roof.size.z > 14.0 and not city.in_safe_zone(center) and dist < best_dist:
+			best = roof
+			best_dist = dist
+	if best_dist == INF:
+		return
+	var spot := Vector3(best.get_center().x, best.end.y + 0.2, best.get_center().z)
+	player.global_position = spot
+	player.velocity = Vector3.ZERO
+	await _physics_frames(20)
+	Inventory.add_scrap(14)
+	Inventory.add_mod(ModGenerator.roll(RandomNumberGenerator.new(), Inventory.get_catalog()))
+	player.health.take_damage(100000.0)
+	await _physics_frames(3)
+	var cache: LootCache = LootCache.find(get_tree())
+	if cache == null:
+		return
+	var away: Vector3 = (base - cache.global_position) * Vector3(1, 0, 1)
+	var offset: Vector3 = away.normalized() * 6.0 if away.length() > 1.0 else Vector3(6, 0, 0)
+	player.health.max_health = 100000.0
+	player.health.reset()
+	for i: int in 20:
+		player.global_position = cache.global_position + offset + Vector3.UP * 0.1
+		player.velocity = Vector3.ZERO
+		_aim_at(player, cache.global_position + Vector3.UP * 0.3 - offset.normalized().cross(Vector3.UP) * 3.0)
+		await _physics_frames(1)
+	await _frames(2)
+	await _shot(out_dir + "/shot_death_cache.png")
+	cache.queue_free()
 	player.health.max_health = 100.0
 	player.respawn()
 	await _physics_frames(2)

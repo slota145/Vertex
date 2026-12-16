@@ -304,7 +304,55 @@ func _test_arena() -> void:
 	workshop.call("close")
 	_check(not get_tree().paused, "zamknięcie warsztatu wznawia grę")
 	Inventory.set_in_base(false)
+	await _physics_frames(10)
+	await _test_death_cache(player)
 	await _physics_frames(60)
+
+
+## Śmierć zostawia skrzynkę z niesionym łupem w ostatnim miejscu na podłodze; jedna szansa na odzyskanie.
+func _test_death_cache(player: Player) -> void:
+	player.set_spawn(Transform3D(Basis.IDENTITY, Vector3(-20, 0.1, 0)))
+	player.global_position = Vector3(10, 0.1, 10)
+	for child: Node in get_children():
+		if child is LootPickup:
+			child.queue_free()
+	await _physics_frames(10)
+	Inventory.carried_mods.clear()
+	Inventory.carried_scrap = 0
+	Inventory.carried_credits = 0
+	var lost: ModItem = _make_mod(&"rifle", &"core", {&"rifle_damage": 7.0})
+	Inventory.add_mod(lost)
+	Inventory.add_scrap(9)
+	Inventory.add_credits(30)
+	# Gracz zeskakuje z „dachu” i ginie w powietrzu: skrzynka zostaje tam, gdzie ostatnio stał.
+	player.global_position = Vector3(10, 6.0, 14)
+	await _physics_frames(2)
+	player.health.take_damage(10000.0)
+	await _physics_frames(2)
+	var cache: LootCache = LootCache.find(get_tree())
+	_check(not Inventory.has_carried(), "śmierć zabiera niesiony łup")
+	_check(cache != null and cache.mods.has(lost) and cache.scrap == 9 and cache.credits == 30,
+			"po śmierci zostaje skrzynka z łupem (%s)" % (cache.get_summary() if cache != null else "brak"))
+	_check(cache != null and cache.global_position.distance_to(Vector3(10, 0, 10)) < 1.0,
+			"skrzynka stoi w ostatnim miejscu na podłodze (%s)" % (cache.global_position if cache != null else Vector3.INF))
+	if cache == null:
+		return
+	player.global_position = cache.global_position + Vector3(0, 0.1, 0)
+	await _physics_frames(10)
+	_check(Inventory.carried_mods.has(lost) and Inventory.carried_scrap == 9 and Inventory.carried_credits == 30
+			and LootCache.find(get_tree()) == null, "podejście do skrzynki oddaje łup do niesionych")
+
+	# Druga śmierć przed odzyskaniem: stara skrzynka znika, nowa ma tylko to, co niesione teraz.
+	Inventory.lose_carried()
+	var first: LootCache = LootCache.find(get_tree())
+	Inventory.add_scrap(4)
+	Inventory.lose_carried()
+	await get_tree().process_frame
+	var second: LootCache = LootCache.find(get_tree())
+	_check(not is_instance_valid(first) and second != null and second.scrap == 4 and second.mods.is_empty(),
+			"kolejna śmierć kasuje starą skrzynkę (jedna szansa)")
+	if second != null:
+		second.queue_free()
 
 
 func _make_mod(kind: StringName, slot: StringName, values: Dictionary) -> ModItem:
