@@ -63,6 +63,9 @@ func add_prism(points: PackedVector2Array, bottom: float, top: float, mat: Mater
 			normal = -normal
 		_triangle(tool, low[k], low[n], high[n], normal)
 		_triangle(tool, low[k], high[n], high[k], normal)
+	# Indeksy są konieczne: scalana siatka kawałka jest indeksowana (BoxMesh), a `append_from` nie doda
+	# do niej trójkątów z siatki bez indeksów (wierzchołki byłyby, ale nic by się nie rysowało).
+	tool.index()
 	_append(tool.commit(), Transform3D(Basis.IDENTITY, origin), mat, shadow)
 	if collide:
 		var shape := ConvexPolygonShape3D.new()

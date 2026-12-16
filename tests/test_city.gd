@@ -69,6 +69,23 @@ func _run() -> void:
 			bodies += 1
 	_check(Merchant.find_near(_player) == null, "na starcie [F] otwiera warsztat, nie handlarza")
 	_check(bodies < 80, "geometria scalona w kawałki (%d ciał statycznych)" % bodies)
+	# Każdy wierzchołek scalonych siatek należy do trójkąta (inaczej geometria ma kolizję, ale jej nie widać).
+	var unused: int = 0
+	for child: Node in _city.get_children():
+		var instance := child as MeshInstance3D
+		if instance == null or instance.mesh == null:
+			continue
+		var arrays: Array = instance.mesh.surface_get_arrays(0)
+		var vertex_count: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var indices: Variant = arrays[Mesh.ARRAY_INDEX]
+		if indices == null or (indices as PackedInt32Array).is_empty():
+			continue
+		var used := PackedByteArray()
+		used.resize(vertex_count)
+		for index: int in indices as PackedInt32Array:
+			used[index] = 1
+		unused += vertex_count - used.count(1)
+	_check(unused == 0, "cała scalona geometria jest rysowana (wierzchołki poza trójkątami: %d)" % unused)
 
 	# Kształty dachów (koncept F6): korony L/T/U z tarasami i ścięte narożniki.
 	var shapes: Dictionary = {"L": 0, "T": 0, "U": 0}
