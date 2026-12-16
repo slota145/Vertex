@@ -154,6 +154,16 @@ func _run() -> void:
 	print("  węzły: %d, schody między skrzydłami: %d, drzwi ze skrzydeł do wieży: %d, najwięcej poziomów skrzydeł: %d" \
 			% [hubs.size(), wing_stairs.size(), wing_doors.size(), levels])
 	_check(hubs.size() >= 4, "węzły (wieża ze skrzydłami): %d" % hubs.size())
+	# Kładki dach–dach, które startują albo kończą się na dachu skrzydła (nie bryły głównej).
+	var wing_roof_walks: int = 0
+	for walk: Dictionary in walkways:
+		if walk["kind"] != "roof":
+			continue
+		for block: CityBlock in hubs:
+			for wing: BuildingWing in block.wings:
+				if wing.box == (walk["from_box"] as AABB) or wing.box == (walk["to_box"] as AABB):
+					wing_roof_walks += 1
+	_check(wing_roof_walks >= 4, "kładki dach–dach ze skrzydeł węzłów: %d" % wing_roof_walks)
 	_check(wing_stairs.size() >= 4, "schody między poziomami skrzydeł: %d" % wing_stairs.size())
 	_check(wing_doors.size() >= 4, "drzwi z dachów skrzydeł do wieży: %d" % wing_doors.size())
 	_check(levels >= 3, "węzeł z co najmniej 3 poziomami dachów skrzydeł: %d" % levels)

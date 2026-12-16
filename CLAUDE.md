@@ -72,6 +72,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   (`CityBlock.wing_stairs`: {top, inward, rise, upper, lower}), z dachów skrzydeł drzwi prowadzą do wieży
   (pomieszczenia/tunele na wylot). Dachy bloku adresuje id: `CityBlock.MASS` (-1) albo indeks skrzydła
   (`roof_box(id)`, `roof_area(id)`, `add_gap(id, gap)`); zewnętrzne lica: `faces(edge)` / `face_at(edge, lateral)`.
+  Skrzydło od strony ulicy zwykle dostaje wysokość pod dach sąsiada (`hub_wing_match_chance`, ziarno `+ 606`),
+  a para z węzłem ma szansę na kładkę `hub_walkway_chance` (do 2 kładek z różnych skrzydeł).
   `wing_blocks_door()` i `blind_edges(level)` pilnują, żeby drzwi i okna nie wychodziły w skrzydło.
   `RoofArea.walk` = prostokąt na pewno pod nogami (bez wycięć i ścięć); `get_roofs()` zwraca właśnie te prostokąty.
   Wysokości komórek planuje `_plan_heights` (sąsiad zwykle ±6 m). Wokół bazy `mid_rings` pierścieni dachów

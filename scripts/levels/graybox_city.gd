@@ -40,6 +40,10 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var hub_tower_rise: Vector2 = Vector2(26.0, 50.0)
 ## Szansa na piętro (mniejszą bryłę ze schodami) na skrzydle węzła przy wieży.
 @export var hub_tier_chance: float = 0.6
+## Szansa, że skrzydło węzła dostaje wysokość pod dach sąsiada naprzeciwko (kładka dach–dach ze schodami).
+@export var hub_wing_match_chance: float = 0.75
+## Szansa na kładkę między węzłem a sąsiadem (zamiast zwykłej `walkway_chance_*`).
+@export var hub_walkway_chance: float = 0.9
 ## Szansa na niższą przybudówkę przy bryle wyższej niż `annex_min_height` (poza węzłami).
 @export var annex_chance: float = 0.45
 @export var annex_min_height: float = 40.0
@@ -103,6 +107,7 @@ var _gate_edge: int = RooftopKit.Edge.MIN_Z
 var _gate_block: int = -1
 var _shape_rng := RandomNumberGenerator.new()
 var _hub_rng := RandomNumberGenerator.new()
+var _match_rng := RandomNumberGenerator.new()
 
 @onready var player: Player = %Player
 
@@ -255,6 +260,7 @@ func _plan_blocks() -> void:
 	_base_block = _new_block([base_cell], BaseKit.roof_height(start_height), true)
 	_gate_block = _new_block([gate_cell], start_height)
 	_hub_rng.seed = random_seed + 505
+	_match_rng.seed = random_seed + 606
 	var merges_left: int = merge_count
 	var attempts: int = 0
 	while merges_left > 0 and attempts < 200:
@@ -458,7 +464,10 @@ func _plan_hub(block: CityBlock) -> void:
 				if _touch_edge(split[j], split[k]) >= 0:
 					near = heights[j]
 			var touches_tower: bool = _touch_edge(tower, split[k]) >= 0
-			if not is_nan(near) and (rng.randf() < 0.7 or not touches_tower):
+			var matched: float = _wing_height_for_neighbours(block, foot, split[k], near)
+			if not is_nan(matched):
+				h = matched
+			elif not is_nan(near) and (rng.randf() < 0.7 or not touches_tower):
 				h = near + [-6.0, -4.5, -3.0, 3.0, 4.5, 6.0][rng.randi() % 6]
 			else:
 				h = base_h + rng.randf_range(7.5, 14.0)
@@ -494,6 +503,31 @@ func _plan_hub(block: CityBlock) -> void:
 		var center: float = (span.x + span.y) * 0.5
 		if not is_nan(level) and not _door_blocked(block, level, edge, center):
 			block.get_floor(level).add_door(edge, center, true)
+
+
+## Wysokość skrzydła `piece` dopasowana do dachu sąsiedniej komórki, na którą wychodzi (różnica ≤ 6 m, czyli
+## kładka ze schodami), i w zasięgu schodów od skrzydła obok (`near`); NAN = brak dopasowania.
+func _wing_height_for_neighbours(block: CityBlock, foot: AABB, piece: AABB, near: float) -> float:
+	var rng: RandomNumberGenerator = _match_rng
+	if rng.randf() > hub_wing_match_chance:
+		return NAN
+	var steps: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]
+	var candidates: Array[float] = []
+	for edge: int in 4:
+		# Tylko krawędzie skrzydła leżące na obrysie bloku (od strony ulicy).
+		if CityBlock.edge_point(piece, edge, 0.0, 0.0).distance_to(CityBlock.edge_point(foot, edge, 0.0, 0.0)) > 0.01:
+			continue
+		var cell: Vector2i = block.cells[0] + steps[edge]
+		if not _mid_heights.has(cell):
+			continue
+		var other: float = _mid_heights[cell] as float
+		for offset: float in [0.0, -3.0, 3.0, -4.5, 4.5, -6.0, 6.0]:
+			var h: float = other + offset
+			if is_nan(near) or (absf(h - near) > 2.4 and absf(h - near) <= stair_max_rise):
+				candidates.append(h)
+	if candidates.is_empty():
+		return NAN
+	return candidates[rng.randi() % candidates.size()]
 
 
 func _rect(xs: Vector2, zs: Vector2) -> AABB:
@@ -815,6 +849,8 @@ func _build_walkways() -> void:
 		var chance: float = walkway_chance_mid if ring <= mid_rings else walkway_chance_outer
 		if a == _gate_block or b == _gate_block:
 			chance = maxf(chance, 0.75)
+		if _blocks[a].is_hub() or _blocks[b].is_hub():
+			chance = maxf(chance, hub_walkway_chance)
 		if _rng.randf() < chance:
 			_try_walkway(a, b, other.x != cell.x)
 	_build_gate_walkway()
