@@ -198,7 +198,9 @@ w powietrze, a strzał w locie go kończy.
    - ✅ Moduły z maszyn: 4 rzadkości (zwykły, niepospolity, rzadki, legendarny; 1–3 cechy), słup światła
      w kolorze rzadkości, przyciąganie do gracza. Złom (surowiec) zbierany, na razie bez zastosowania.
    - ✅ **3 sloty na broń**: karabin — lufa, rdzeń, sensor; katana — ostrze, rękojeść, rdzeń.
-   - ✅ Baza oporu na dachu startowym: wejście dostarcza łup, warsztat [F] do montowania modułów.
+   - ✅ Baza oporu **ukryta w dużym budynku** (koncepty G1–G3): kładka z rurami prowadzi do zabitej bramy,
+     w środku hala z punktem kontrolnym, antresolą z pryczami, warsztatem, klatką na łup, tablicą zleceń
+     i kontenerem handlarza; na dachu punkt obserwacyjny. Wejście do hali dostarcza łup, warsztat [F].
      Śmierć = utrata niesionego łupu. Schowek i zamontowane moduły zapisywane na dysk.
    - 📝 Do zrobienia: zastosowanie złomu, rozbiórka niepotrzebnych modułów, porównanie statystyk przed montażem,
      znacznik bazy na HUD, odzyskanie łupu z miejsca śmierci.
@@ -229,8 +231,15 @@ w powietrze, a strzał w locie go kończy.
    - 🚧 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
      jak w zwykłego FPS-a (jeśli gracz chce):
      - ✅ Pierścienie dachów „średniego poziomu” wokół bazy (koncept A3), wysokości od 18 do 75 m, kilka
-       **dużych dachów** scalonych nad ulicą, połączonych **kładkami kratownicowymi na poziomie dachów**
-       (pochylnie przy różnicy do 12 m; baza ma kładki do sąsiadów).
+       **dużych dachów** scalonych nad ulicą. Wysokości sąsiadów zwykle różnią się o 0 albo 6 m.
+     - ✅ **Kładki zawsze poziome** (koncepty F1/F3): różnicę do 6 m pokonują **schody** na niższym dachu,
+       większą — wejście drzwiami w fasadę wyższego budynku. 5 stylów: kratownica, kryty korytarz
+       z szybami, kratownica z wiązką rur, wisząca na pylonach z linami, wysięgnik dźwigu.
+     - ✅ **Moduły dachów** (koncept F2): nadbudówka ze schodami na dach, taras, billboard z pomostem,
+       chłodnie, anteny satelitarne, szklarnia, rusztowanie, lądowisko. Rezerwacja miejsca (`RoofArea`):
+       środek dachu wolny dla zleceń, lądowania kładek wolne. Drabiny tylko jako ozdoba.
+     - ✅ Portale drzwi w fasadach z cyjanowym paskiem światła.
+     - 📝 Dachy w kształcie L/T/U i ścięte narożniki (koncept F6).
      - ✅ **Attyki** (murki 1 m) na krawędziach dachów z przerwami na kładki: zasłona i krawędź do wejścia.
      - ✅ **Zasłony na dachach** w narożnikach: zbiorniki na wodę na nóżkach, klimatyzatory, wyjścia z klatek
        schodowych, rury, skrzynie, anteny. Wystające dwuteowniki nad ulicę, zwisające kable, 2 dźwigi

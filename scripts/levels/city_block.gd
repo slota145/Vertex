@@ -21,6 +21,9 @@ var floors: Array[InteriorFloor] = []
 var mass_gaps: Array[Vector3] = []
 var annex_gaps: Array[Vector3] = []
 
+var _mass_area: RoofArea
+var _annex_area: RoofArea
+
 
 func has_annex() -> bool:
 	return annex_edge >= 0
@@ -40,6 +43,17 @@ func facing_is_annex(edge: int) -> bool:
 
 func facing_roof(edge: int) -> AABB:
 	return annex if facing_is_annex(edge) else mass
+
+
+## Zajętość dachu bryły albo przybudówki (tworzona przy pierwszym użyciu — po ustaleniu kształtu bloku).
+func area(is_annex: bool) -> RoofArea:
+	if is_annex:
+		if _annex_area == null:
+			_annex_area = RoofArea.new(annex)
+		return _annex_area
+	if _mass_area == null:
+		_mass_area = RoofArea.new(mass)
+	return _mass_area
 
 
 func add_gap(is_annex: bool, gap: Vector3) -> void:

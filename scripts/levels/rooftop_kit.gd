@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Krawędzie dachu: indeksy w `gaps`.
 enum Edge { MIN_X, MAX_X, MIN_Z, MAX_Z }
+## Rodzaje kładek (koncept F3).
+enum Style { TRUSS, CORRIDOR, PIPES, SUSPENSION, BOOM }
 
 const WALKWAY_WIDTH: float = 3.0
 const DECK_THICKNESS: float = 0.25
@@ -15,6 +17,8 @@ const PARAPET_HEIGHT: float = 1.0
 const PARAPET_THICKNESS: float = 0.3
 ## Wolny pas przy krawędzi dachu (attyka + zapas), w którym nie stawiamy rekwizytów.
 const EDGE_MARGIN: float = 0.7
+## Nachylenie schodów (wysokość / długość), ok. 35°.
+const STAIR_SLOPE: float = 0.7
 
 var builder: CityMeshBuilder
 var concrete: StandardMaterial3D
@@ -24,6 +28,8 @@ var crane_paint: StandardMaterial3D
 var dark: StandardMaterial3D
 var lamp: StandardMaterial3D
 var cable: StandardMaterial3D
+var glass: StandardMaterial3D
+var lamp_cyan: StandardMaterial3D
 var rng: RandomNumberGenerator
 
 
@@ -38,16 +44,90 @@ func _init(target: CityMeshBuilder, random: RandomNumberGenerator, base_concrete
 	crane_paint = _plain(Color(0.86, 0.6, 0.16), 0.6, 0.2)
 	dark = _plain(Color(0.12, 0.12, 0.13), 0.8, 0.2)
 	cable = _plain(Color(0.08, 0.08, 0.09), 0.9, 0.0)
+	glass = _plain(Color(0.55, 0.75, 0.8, 0.35), 0.1, 0.3)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	lamp_cyan = _plain(Color(0.2, 0.9, 1.0), 0.5, 0.0)
+	lamp_cyan.emission_enabled = true
+	lamp_cyan.emission = Color(0.2, 0.9, 1.0)
+	lamp_cyan.emission_energy_multiplier = 3.0
 
 
-## Kładka kratownicowa od `start` do `end` (punkty na osi pomostu, na jego wierzchu).
-## Różne wysokości końców = pochylnia. Barierki z pasem górnym (kolizja) i krzyżulcami.
-func walkway(start: Vector3, end: Vector3, width: float = WALKWAY_WIDTH) -> void:
+## Poziomy pomost kładki od `start` do `end` (punkty na osi pomostu, na jego wierzchu; wysokość z `start`).
+## Różnicę wysokości pokonują schody na dachu (`stairs`), nie pochylnia.
+func walkway(start: Vector3, end: Vector3, width: float = WALKWAY_WIDTH, style: Style = Style.TRUSS) -> void:
+	end.y = start.y
+	match style:
+		Style.CORRIDOR:
+			_corridor(start, end, width)
+		Style.PIPES:
+			_truss(start, end, width, metal)
+			_pipe_bundle(start, end, width)
+		Style.SUSPENSION:
+			_suspension(start, end, width)
+		Style.BOOM:
+			_truss(start, end, width - 0.6, crane_paint)
+		_:
+			_truss(start, end, width, metal)
+
+
+## Schody z krawędzi dachu w głąb (`inward`) o `rise` metrów w dół: `top` to punkt na krawędzi na wysokości
+## pomostu. Stopnie mają kolizję, a po linii ich nosków biegnie niewidoczna pochylnia (gracz wchodzi płynnie).
+## Zwraca prostokąt (xz) zajęty na dachu.
+func stairs(top: Vector3, inward: Vector3, rise: float, width: float, mat: StandardMaterial3D = null,
+		rails: bool = true) -> Rect2:
+	var material: StandardMaterial3D = concrete if mat == null else mat
+	var steps: int = maxi(1, ceili(rise / 0.25))
+	var step_h: float = rise / steps
+	var step_d: float = step_h / STAIR_SLOPE
+	var base_y: float = top.y - rise
+	var flat_top := Vector3(top.x, base_y, top.z)
+	for k: int in steps:
+		var h: float = rise - k * step_h
+		var center: Vector3 = flat_top + inward * (k + 0.5) * step_d + Vector3.UP * h * 0.5
+		builder.add_box(Transform3D(Basis.IDENTITY, center), _across(inward, width, step_d, h), material)
+	# Pochylnia po noskach: od nosa najwyższego stopnia do dachu o stopień za ostatnim.
+	var ramp_a: Vector3 = flat_top + inward * step_d + Vector3.UP * rise
+	var ramp_b: Vector3 = flat_top + inward * (steps + 1) * step_d
+	var xform: Transform3D = CityMeshBuilder.beam_transform(ramp_a, ramp_b)
+	builder.add_collision_box(Transform3D(xform.basis, xform.origin - xform.basis.y * 0.05),
+			Vector3(width, 0.1, ramp_a.distance_to(ramp_b)))
+	# Poręcze po obu stronach.
+	var side := Vector3(inward.z, 0.0, inward.x).abs()
+	for s: float in ([-1.0, 1.0] if rails else []):
+		var offset: Vector3 = side * s * (width * 0.5 - 0.05)
+		var rail_a: Vector3 = flat_top + offset + Vector3.UP * (rise + RAIL_HEIGHT)
+		var rail_b: Vector3 = flat_top + offset + inward * (steps + 1) * step_d + Vector3.UP * RAIL_HEIGHT
+		builder.add_beam(rail_a, rail_b, Vector2(0.08, 0.08), metal)
+		builder.add_beam(rail_b, rail_b + Vector3.DOWN * RAIL_HEIGHT, Vector2(0.08, 0.08), metal, false)
+		builder.add_beam(rail_a + inward * step_d, rail_a + inward * step_d + Vector3.DOWN * RAIL_HEIGHT,
+				Vector2(0.08, 0.08), metal, false)
+	return RoofArea.rect_inward(top, inward, (steps + 1) * step_d, width + 0.4)
+
+
+## Długość schodów o wysokości `rise` (z krawędzi w głąb dachu).
+static func stairs_run(rise: float) -> float:
+	var steps: int = maxi(1, ceili(rise / 0.25))
+	return (steps + 1) * rise / steps / STAIR_SLOPE
+
+
+## Drabina (tylko wygląd): dwa pionowe pręty i szczeble przy ścianie, `facing` = na zewnątrz ściany.
+func ladder(bottom: Vector3, height: float, facing: Vector3) -> void:
+	var side := Vector3(facing.z, 0.0, facing.x).abs() * 0.25
+	var out: Vector3 = facing * 0.15
+	for s: float in [-1.0, 1.0]:
+		builder.add_beam(bottom + out + side * s, bottom + out + side * s + Vector3.UP * (height + 0.9),
+				Vector2(0.06, 0.06), metal, false, false)
+	for k: int in int(height / 0.35):
+		var y: float = 0.3 + k * 0.35
+		builder.add_beam(bottom + out - side + Vector3.UP * y, bottom + out + side + Vector3.UP * y,
+				Vector2(0.04, 0.04), metal, false, false)
+
+
+func _truss(start: Vector3, end: Vector3, width: float, frame: StandardMaterial3D) -> void:
 	var xform: Transform3D = CityMeshBuilder.beam_transform(start, end)
 	var length: float = start.distance_to(end)
 	var side: Vector3 = xform.basis.x
-	var up: Vector3 = xform.basis.y
-	builder.add_box(Transform3D(xform.basis, xform.origin - up * DECK_THICKNESS * 0.5),
+	builder.add_box(Transform3D(xform.basis, xform.origin + Vector3.DOWN * DECK_THICKNESS * 0.5),
 			Vector3(width, DECK_THICKNESS, length), steel)
 	var posts: int = maxi(1, ceili(length / 3.0))
 	for s: float in [-1.0, 1.0]:
@@ -55,22 +135,92 @@ func walkway(start: Vector3, end: Vector3, width: float = WALKWAY_WIDTH) -> void
 		var top_a: Vector3 = start + edge + Vector3.UP * RAIL_HEIGHT
 		var top_b: Vector3 = end + edge + Vector3.UP * RAIL_HEIGHT
 		# Pas górny: barierka i punkt zaczepienia.
-		builder.add_beam(top_a, top_b, Vector2(0.14, 0.14), metal)
+		builder.add_beam(top_a, top_b, Vector2(0.14, 0.14), frame)
 		builder.add_beam(start + edge + Vector3.UP * 0.5, end + edge + Vector3.UP * 0.5, Vector2(0.07, 0.07),
-				metal, true, false)
+				frame, true, false)
 		# Pas dolny pod pomostem.
 		var low: Vector3 = Vector3.DOWN * 0.7
 		builder.add_beam(start + edge + low, end + edge + low, Vector2(0.16, 0.2), steel, false)
 		for k: int in posts + 1:
 			var p: Vector3 = start.lerp(end, float(k) / posts) + edge
-			builder.add_beam(p + low, p + Vector3.UP * RAIL_HEIGHT, Vector2(0.1, 0.1), metal, false)
+			builder.add_beam(p + low, p + Vector3.UP * RAIL_HEIGHT, Vector2(0.1, 0.1), frame, false)
 			if k < posts:
 				var q: Vector3 = start.lerp(end, float(k + 1) / posts) + edge
 				# Krzyżulce „N” jak w kratownicy z konceptu.
 				if k % 2 == 0:
-					builder.add_beam(p + low, q + Vector3.UP * RAIL_HEIGHT, Vector2(0.08, 0.08), metal, false)
+					builder.add_beam(p + low, q + Vector3.UP * RAIL_HEIGHT, Vector2(0.08, 0.08), frame, false)
 				else:
-					builder.add_beam(p + Vector3.UP * RAIL_HEIGHT, q + low, Vector2(0.08, 0.08), metal, false)
+					builder.add_beam(p + Vector3.UP * RAIL_HEIGHT, q + low, Vector2(0.08, 0.08), frame, false)
+
+
+## Zadaszony korytarz: niski murek, szyby i dach (F3: „enclosed corridor”).
+func _corridor(start: Vector3, end: Vector3, width: float) -> void:
+	var xform: Transform3D = CityMeshBuilder.beam_transform(start, end)
+	var length: float = start.distance_to(end)
+	var basis: Basis = xform.basis
+	var mid: Vector3 = xform.origin
+	builder.add_box(Transform3D(basis, mid + Vector3.DOWN * 0.2), Vector3(width, 0.4, length), concrete)
+	builder.add_box(Transform3D(basis, mid + Vector3.UP * 2.95), Vector3(width + 0.3, 0.3, length), concrete)
+	for s: float in [-1.0, 1.0]:
+		var side: Vector3 = basis.x * s * (width * 0.5 - 0.1)
+		builder.add_box(Transform3D(basis, mid + side + Vector3.UP * 0.5), Vector3(0.2, 1.0, length), concrete)
+		builder.add_box(Transform3D(basis, mid + side + Vector3.UP * 1.9), Vector3(0.06, 1.8, length), glass)
+		builder.add_box(Transform3D(basis, mid + side + Vector3.UP * 1.05), Vector3(0.24, 0.1, length), lamp_cyan,
+				false, false)
+		var frames: int = maxi(1, ceili(length / 3.5))
+		for k: int in frames + 1:
+			var p: Vector3 = start.lerp(end, float(k) / frames) + side
+			builder.add_box(Transform3D(basis, p + Vector3.UP * 1.9), Vector3(0.22, 1.8, 0.22), steel, false)
+
+
+## Wiązka rur nad pomostem na bramkach (punkty zaczepienia nad głową).
+func _pipe_bundle(start: Vector3, end: Vector3, width: float) -> void:
+	var xform: Transform3D = CityMeshBuilder.beam_transform(start, end)
+	var side: Vector3 = xform.basis.x
+	var length: float = start.distance_to(end)
+	for k: int in 3:
+		var offset: Vector3 = side * (k - 1) * 0.6 + Vector3.UP * (2.9 + (k % 2) * 0.25)
+		builder.add_beam(start + offset, end + offset, Vector2(0.45, 0.45), steel)
+	var frames: int = maxi(1, ceili(length / 4.0))
+	for k: int in frames + 1:
+		var p: Vector3 = start.lerp(end, float(k) / frames)
+		for s: float in [-1.0, 1.0]:
+			var post: Vector3 = p + side * s * (width * 0.5 - 0.06)
+			builder.add_beam(post, post + Vector3.UP * 3.4, Vector2(0.12, 0.12), metal, false)
+		builder.add_beam(p - side * (width * 0.5) + Vector3.UP * 3.4, p + side * (width * 0.5) + Vector3.UP * 3.4,
+				Vector2(0.14, 0.14), metal, false)
+
+
+## Most wiszący: pylony na końcach, zwisające liny nośne i wieszaki.
+func _suspension(start: Vector3, end: Vector3, width: float) -> void:
+	_truss(start, end, width, metal)
+	var xform: Transform3D = CityMeshBuilder.beam_transform(start, end)
+	var side: Vector3 = xform.basis.x
+	var along: Vector3 = (end - start).normalized()
+	var height: float = 4.5
+	for s: float in [-1.0, 1.0]:
+		var offset: Vector3 = side * s * (width * 0.5 + 0.15)
+		var a: Vector3 = start + offset + along * 0.3
+		var b: Vector3 = end + offset - along * 0.3
+		builder.add_beam(a, a + Vector3.UP * height, Vector2(0.3, 0.3), crane_paint)
+		builder.add_beam(b, b + Vector3.UP * height, Vector2(0.3, 0.3), crane_paint)
+		var sag: float = height - 1.6
+		sagging_cable(a + Vector3.UP * height, b + Vector3.UP * height, sag * 0.25)
+		var hangers: int = maxi(2, int(a.distance_to(b) / 2.0))
+		for k: int in range(1, hangers):
+			var t: float = float(k) / hangers
+			var top: Vector3 = a.lerp(b, t) + Vector3.UP * (height - sag * t * (1.0 - t))
+			builder.add_beam(top, a.lerp(b, t) + Vector3.UP * RAIL_HEIGHT, Vector2(0.03, 0.03), cable, false, false)
+	# Pylon z poprzeczką = punkt zaczepienia.
+	for p: Vector3 in [start + along * 0.3, end - along * 0.3]:
+		builder.add_beam(p - side * (width * 0.5 + 0.15) + Vector3.UP * height,
+				p + side * (width * 0.5 + 0.15) + Vector3.UP * height, Vector2(0.3, 0.3), crane_paint)
+
+
+func _across(inward: Vector3, width: float, depth: float, height: float) -> Vector3:
+	if absf(inward.x) > 0.5:
+		return Vector3(depth, height, width)
+	return Vector3(width, height, depth)
 
 
 ## Attyka na krawędziach dachu (niska ściana = zasłona i krawędź do wejścia), z przerwami `gaps`:
@@ -93,14 +243,20 @@ func parapet(roof: AABB, gaps: Array) -> void:
 		_parapet_segment(roof, edge, cursor, to, top)
 
 
-## 1–3 rekwizyty w narożnikach dachu (środek i środki krawędzi zostają wolne dla celów zleceń i strażników).
-## Zwraca narożniki, które zostały wolne (do dźwigu).
-func roof_props(roof: AABB, chance: float) -> Array[Vector2]:
+## Rekwizyty w wolnych narożnikach dachu (`area` pilnuje, żeby nie weszły na schody, lądowania kładek
+## i nadbudówki). Zwraca narożniki, które zostały wolne (do dźwigu).
+func roof_props(area: RoofArea, chance: float) -> Array[Vector2]:
+	var roof: AABB = area.box
 	var free: Array[Vector2] = []
 	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var spot: Vector3 = _corner_spot(roof, corner, Vector2(2.3, 2.3))
+		var rect: Rect2 = RoofArea.rect_around(Vector2(spot.x, spot.z), Vector2(4.6, 4.6))
+		if not area.is_free(rect):
+			continue
 		if rng.randf() > chance:
 			free.append(corner)
 			continue
+		area.reserve(rect)
 		var kind: int = rng.randi() % 6
 		match kind:
 			0:

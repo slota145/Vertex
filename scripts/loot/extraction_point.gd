@@ -1,12 +1,18 @@
 class_name ExtractionPoint
 extends Area3D
-## Baza oporu w mieście: płyta na dachu z pomarańczowym słupem światła.
-## Wejście gracza dostarcza niesiony łup do schowka i pozwala otworzyć warsztat.
+## Baza oporu w mieście: strefa, której wejście dostarcza niesiony łup do schowka i pozwala otworzyć warsztat.
+## Z `show_pad` to płyta na dachu z pomarańczowym słupem światła; bez niej sama strefa (np. hala ukrytej bazy)
+## i napis w `label_offset`.
 
 const COLOR_RESISTANCE := Color(1.0, 0.5, 0.12)
 
 @export var pad_size: Vector2 = Vector2(9.0, 9.0)
 @export var beacon_height: float = 120.0
+@export var show_pad: bool = true
+## Strefa bazy, gdy nie ma płyty (od podłogi w górę).
+@export var area_size: Vector3 = Vector3(9.0, 4.0, 9.0)
+## Napis „BAZA OPORU”, gdy nie ma płyty (względem węzła).
+@export var label_offset: Vector3 = Vector3(0.0, 6.0, 0.0)
 
 var _player_inside: bool = false
 
@@ -17,9 +23,9 @@ func _ready() -> void:
 	monitoring = true
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(pad_size.x, 4.0, pad_size.y)
+	box.size = Vector3(pad_size.x, 4.0, pad_size.y) if show_pad else area_size
 	shape.shape = box
-	shape.position.y = 2.0
+	shape.position.y = box.size.y * 0.5
 	add_child(shape)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
@@ -51,6 +57,9 @@ func _deliver() -> void:
 
 
 func _build_visual() -> void:
+	if not show_pad:
+		_add_label(label_offset)
+		return
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.16, 0.16, 0.17)
 	var glow := StandardMaterial3D.new()
@@ -90,6 +99,11 @@ func _build_visual() -> void:
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(beam)
 
+	# Wysoko przy słupie światła: widoczny z sąsiednich dachów, nie zasłania widoku w bazie.
+	_add_label(beam.position + Vector3(0, 12.0 - beacon_height * 0.5, 0))
+
+
+func _add_label(pos: Vector3) -> void:
 	var label := Label3D.new()
 	label.text = "BAZA OPORU"
 	label.font_size = 64
@@ -97,8 +111,7 @@ func _build_visual() -> void:
 	label.modulate = COLOR_RESISTANCE
 	label.outline_size = 16
 	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	# Wysoko przy słupie światła: widoczny z sąsiednich dachów, nie zasłania widoku w bazie.
-	label.position = beam.position + Vector3(0, 12.0 - beacon_height * 0.5, 0)
+	label.position = pos
 	add_child(label)
 
 

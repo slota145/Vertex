@@ -22,7 +22,7 @@ func _run() -> void:
 		enemy.process_mode = Node.PROCESS_MODE_DISABLED
 	await _frames(30)
 
-	_check(player.is_on_floor(), "gracz stoi na dachu startowym")
+	_check(player.is_on_floor(), "gracz stoi w hali bazy")
 
 	# Chodzenie
 	var start: Vector3 = player.global_position
@@ -30,6 +30,9 @@ func _run() -> void:
 	await _frames(30)
 	Input.action_release(&"move_forward")
 	_check(player.global_position.distance_to(start) > 1.0, "gracz idzie do przodu")
+	# Linki i gaz testujemy na dachu budynku z bazą (start jest w hali bazy, pod stropem).
+	var roof: Vector3 = level.call("get_base_roof_point") as Vector3
+	player.set_spawn(Transform3D(Basis.IDENTITY, roof + Vector3.UP * 0.1))
 	player.respawn()
 	await _frames(5)
 

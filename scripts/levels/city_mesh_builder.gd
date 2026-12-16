@@ -25,6 +25,13 @@ func add_box(xform: Transform3D, size: Vector3, mat: Material, collide: bool = t
 		_add_shape(shape, xform)
 
 
+## Sama kolizja (np. niewidoczna pochylnia pod schodami).
+func add_collision_box(xform: Transform3D, size: Vector3) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	_add_shape(shape, xform)
+
+
 func add_cylinder(xform: Transform3D, radius: float, height: float, mat: Material, collide: bool = true) -> void:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius

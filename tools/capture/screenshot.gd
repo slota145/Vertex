@@ -32,10 +32,30 @@ func _run() -> void:
 	var walkways: Array[Dictionary] = level.get("walkways") as Array[Dictionary]
 	var featured: Dictionary = walkways[0]
 	for walkway: Dictionary in walkways:
-		if absf((walkway["start"] as Vector3).y - (walkway["end"] as Vector3).y) > 4.0 \
-				and (walkway["start"] as Vector3).distance_to(base_pos) < 60.0:
+		if walkway["kind"] == "roof" and absf(float(walkway["from_y"]) - float(walkway["to_y"])) > 3.0 \
+				and (walkway["start"] as Vector3).distance_to(base_pos) < 90.0:
 			featured = walkway
 			break
+	# Brama bazy: kładka z dachu przed bramą, widok na wejście.
+	for walkway: Dictionary in walkways:
+		if walkway["kind"] != "door" or (walkway["to_box"] as AABB).get_center().distance_to(base_pos) > 40.0:
+			continue
+		var g_start: Vector3 = walkway["start"] as Vector3
+		var g_end: Vector3 = walkway["end"] as Vector3
+		var g_dir := Vector3(g_end.x - g_start.x, 0.0, g_end.z - g_start.z).normalized()
+		player.global_position = g_start - g_dir * 3.0 + Vector3(0, 0.1, 0)
+		player.velocity = Vector3.ZERO
+		await _physics_frames(3)
+		_aim_at(player, g_end + Vector3.UP * 2.5)
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_gate.png")
+		break
+	# Moduły dachów z góry, bliżej.
+	player.global_position = base_pos + Vector3(40, 30, -40)
+	player.velocity = Vector3.ZERO
+	_aim_at(player, base_pos + Vector3(70, 0, -70))
+	await _frames(1)
+	await _shot(out_dir + "/shot_modules.png")
 	var w_start: Vector3 = featured["start"] as Vector3
 	var w_end: Vector3 = featured["end"] as Vector3
 	var w_dir := Vector3(w_end.x - w_start.x, 0.0, w_end.z - w_start.z).normalized()

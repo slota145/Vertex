@@ -1,12 +1,13 @@
 extends Node3D
 ## Szare miasto do testowania ruchu: siatka bloków (`CityBlock`) o zróżnicowanej wysokości. Wokół bazy
-## pierścienie dachów „średniego poziomu” (koncepty A3/D1): kilka dużych dachów scalonych nad ulicą,
-## niższe przybudówki przyklejone do wysokich brył, kładki kratownicowe na poziomie dachów (pochylnie
-## przy różnicy wysokości). Gdy sąsiad jest dużo wyższy, kładka wchodzi drzwiami do jego wnętrza:
-## pomieszczenia (`InteriorKit`) albo tunele na wylot, z których wychodzi się na kolejną kładkę,
-## balkon albo dach. Dalej wyższe budynki, wieże, dźwigi, belki i kable.
-## Wszystko generowane z ziarna, więc każdy start wygląda tak samo. Geometria scalana przez `CityMeshBuilder`.
-## Na najbliższych niższych dachach stoją strażnicy, między budynkami patrolują drony. Dach startowy to baza oporu.
+## pierścienie dachów „średniego poziomu” (koncepty A3, F1–F6): kilka dużych dachów scalonych nad ulicą,
+## niższe przybudówki przyklejone do wysokich brył, wielopoziomowe dachy z modułami (`RoofModules`:
+## nadbudówki, tarasy, billboardy…). Kładki są zawsze poziome (`RooftopKit.Style`: kratownica, korytarz,
+## rury, most wiszący, wysięgnik); różnicę wysokości pokonują schody na niższym dachu, a gdy sąsiad jest
+## dużo wyższy, kładka wchodzi drzwiami do jego wnętrza: pomieszczenia (`InteriorKit`) albo tunele na wylot.
+## Baza oporu jest ukryta w budynku w środku miasta (`BaseKit`, koncepty G1–G3): jedyne wejście to kładka
+## z sąsiedniego dachu do bramy. Wszystko generowane z ziarna. Geometria scalana przez `CityMeshBuilder`.
+## Na najbliższych niższych dachach stoją strażnicy, między budynkami patrolują drony.
 
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
@@ -25,32 +26,33 @@ const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 ## Pierścienie wokół bazy (w komórkach) z dachami na zbliżonych wysokościach.
 @export var mid_rings: int = 2
 ## Przesunięcia wysokości dachów względem `start_height` (m): pierwszy pierścień i dalsze.
-@export var inner_tiers: PackedFloat32Array = PackedFloat32Array([-6.0, 0.0, 6.0, 12.0, 24.0])
-@export var outer_tiers: PackedFloat32Array = PackedFloat32Array([-12.0, -6.0, 0.0, 6.0, 12.0, 20.0, 32.0, 45.0])
+@export var inner_tiers: PackedFloat32Array = PackedFloat32Array([-6.0, 0.0, 0.0, 6.0, 6.0, 12.0, 24.0])
+@export var outer_tiers: PackedFloat32Array = PackedFloat32Array([-12.0, -6.0, 0.0, 0.0, 6.0, 6.0, 12.0, 20.0, 32.0, 45.0])
+## Szansa, że dach średniego poziomu jest o stopień (±6 m) od już ustalonego sąsiada.
+@export var neighbour_step_chance: float = 0.7
 ## Ile par sąsiednich komórek scalić w duże dachy (pierścienie 1..mid_rings+1).
 @export var merge_count: int = 4
 ## Szansa na niższą przybudówkę przy bryle wyższej niż `annex_min_height`.
 @export var annex_chance: float = 0.45
 @export var annex_min_height: float = 40.0
-## Największa różnica wysokości dachów połączonych kładką (dalej = kładka do drzwi wyższego budynku).
-@export var walkway_max_rise: float = 12.0
-## Największa różnica wysokości między dachem a drzwiami albo między dwojgiem drzwi.
-@export var door_max_rise: float = 5.0
+## Największa różnica wysokości pokonywana schodami na końcu kładki (dalej = kładka do drzwi wyższego budynku).
+@export var stair_max_rise: float = 6.0
 @export var walkway_max_roof: float = 80.0
-@export var walkway_chance_base: float = 0.85
-@export var walkway_chance_mid: float = 0.5
+@export var walkway_chance_mid: float = 0.65
 @export var walkway_chance_outer: float = 0.2
 ## Kładki drzwi–drzwi między ścianami w połowie wysokości.
 @export var bridge_chance: float = 0.12
 @export_group("Interiors")
 ## Szansa, że wnętrze z jednymi drzwiami stanie się tunelem na wylot.
-@export var tunnel_chance: float = 0.6
+@export var tunnel_chance: float = 0.5
 ## Dodatkowe pomieszczenia z balkonem w wysokich budynkach (wejście z linki).
 @export var extra_rooms: int = 6
 @export var room_balcony_chance: float = 0.4
 @export_group("Props")
 @export var prop_chance: float = 0.45
 @export var cantilever_chance: float = 0.3
+## Ile dużych modułów (nadbudówki, tarasy…) na dachu: mały / średni / duży dach.
+@export var modules_per_roof: Vector3i = Vector3i(1, 2, 3)
 @export var crane_count: int = 2
 @export_group("Enemies")
 @export var guard_count: int = 8
@@ -78,9 +80,16 @@ var _blocks: Array[CityBlock] = []
 ## Komórka siatki (i * grid_size + j) -> indeks bloku.
 var _cell_block: Array[int] = []
 var _base_block: int = -1
+## Wysokości dachów pierścieni średniego poziomu: komórka -> wysokość.
+var _mid_heights: Dictionary = {}
 var _builder := CityMeshBuilder.new()
 var _kit: RooftopKit
 var _interiors: InteriorKit
+var _modules: RoofModules
+var _base_kit: BaseKit
+## Krawędź bryły bazy z bramą i blok, z którego dachu prowadzi do niej kładka.
+var _gate_edge: int = RooftopKit.Edge.MIN_Z
+var _gate_block: int = -1
 
 @onready var player: Player = %Player
 
@@ -97,6 +106,7 @@ func _ready() -> void:
 	interior_rng.seed = random_seed + 303
 	_interiors = InteriorKit.new(_builder, interior_rng, _emissive_material(Color(0.85, 0.9, 1.0)),
 			_materials[3], _kit.steel)
+	_modules = RoofModules.new(_kit)
 	_build_ground()
 	_plan_blocks()
 	_build_walkways()
@@ -105,22 +115,36 @@ func _ready() -> void:
 	_build_blocks()
 	_build_roofs()
 	_builder.build(self)
-	_place_player()
+	_create_base()
 	_spawn_guards()
 	_spawn_drones()
-	_create_base()
 
 
 ## Wszystkie dachy (bryły i przybudówki) poza bazą.
 func get_roofs(max_top: float = INF) -> Array[AABB]:
 	var roofs: Array[AABB] = []
+	for area: RoofArea in _roof_areas(max_top):
+		roofs.append(area.box)
+	return roofs
+
+
+## Środek dachu budynku z bazą (punkt obserwacyjny; testy linek).
+func get_base_roof_point() -> Vector3:
+	var roof: AABB = _blocks[_base_block].mass
+	return Vector3(roof.get_center().x, roof.end.y, roof.get_center().z)
+
+
+func _roof_areas(max_top: float = INF) -> Array[RoofArea]:
+	var areas: Array[RoofArea] = []
 	for index: int in _blocks.size():
 		if index == _base_block:
 			continue
-		for roof: AABB in _blocks[index].get_roofs():
-			if roof.end.y <= max_top:
-				roofs.append(roof)
-	return roofs
+		var block: CityBlock = _blocks[index]
+		if block.mass.end.y <= max_top:
+			areas.append(block.area(false))
+		if block.has_annex() and block.annex.end.y <= max_top:
+			areas.append(block.area(true))
+	return areas
 
 
 func _create_materials() -> void:
@@ -202,11 +226,17 @@ func _build_ground() -> void:
 
 # --- plan bloków ----------------------------------------------------------------------------------
 
-## Bloki: najpierw scalone pary komórek (duże dachy), potem pojedyncze komórki, przybudówki.
+## Bloki: baza (pełna komórka, hala na wysokości `start_height`) i dach przed jej bramą, scalone pary
+## komórek (duże dachy), pojedyncze komórki, przybudówki.
 func _plan_blocks() -> void:
 	var mid: int = grid_size / 2
+	var base_cell := Vector2i(mid, mid)
+	var gate_cell := Vector2i(mid, mid - 1)
 	_cell_block.resize(grid_size * grid_size)
 	_cell_block.fill(-1)
+	_plan_heights(gate_cell)
+	_base_block = _new_block([base_cell], BaseKit.roof_height(start_height), true)
+	_gate_block = _new_block([gate_cell], start_height)
 	var merges_left: int = merge_count
 	var attempts: int = 0
 	while merges_left > 0 and attempts < 200:
@@ -220,18 +250,14 @@ func _plan_blocks() -> void:
 			continue
 		if _cell_block[_cell_index(cell)] >= 0 or _cell_block[_cell_index(other)] >= 0:
 			continue
-		_new_block([cell, other], _roof_height(ring))
+		_new_block([cell, other], _cell_height(cell))
 		merges_left -= 1
 	for i: int in grid_size:
 		for j: int in grid_size:
 			var cell := Vector2i(i, j)
 			if _cell_block[_cell_index(cell)] >= 0:
 				continue
-			var index: int = _new_block([cell], _roof_height(_ring(cell)))
-			if i == mid and j == mid:
-				_base_block = index
-			else:
-				_maybe_annex(_blocks[index])
+			_maybe_annex(_blocks[_new_block([cell], _cell_height(cell))])
 
 
 func _ring(cell: Vector2i) -> int:
@@ -239,26 +265,53 @@ func _ring(cell: Vector2i) -> int:
 	return maxi(absi(cell.x - mid), absi(cell.y - mid))
 
 
-func _roof_height(ring: int) -> float:
-	if ring == 0:
-		return start_height
-	if ring == 1:
-		return start_height + inner_tiers[_rng.randi() % inner_tiers.size()]
-	if ring <= mid_rings:
-		return start_height + outer_tiers[_rng.randi() % outer_tiers.size()]
+## Wysokości dachów średniego poziomu: od bazy na zewnątrz, zwykle o stopień (±6 m) od sąsiada, żeby
+## dało się przejść kładkami ze schodami; czasem dowolny poziom z `inner_tiers`/`outer_tiers` (wejście drzwiami).
+func _plan_heights(gate_cell: Vector2i) -> void:
+	_mid_heights.clear()
+	_mid_heights[gate_cell] = start_height
+	for ring: int in range(1, mid_rings + 1):
+		var cells: Array[Vector2i] = []
+		for i: int in grid_size:
+			for j: int in grid_size:
+				if _ring(Vector2i(i, j)) == ring and not _mid_heights.has(Vector2i(i, j)):
+					cells.append(Vector2i(i, j))
+		for k: int in range(cells.size() - 1, 0, -1):
+			var swap: int = _rng.randi() % (k + 1)
+			var tmp: Vector2i = cells[k]
+			cells[k] = cells[swap]
+			cells[swap] = tmp
+		var tiers: PackedFloat32Array = inner_tiers if ring == 1 else outer_tiers
+		for cell: Vector2i in cells:
+			var near: Array[float] = []
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if _mid_heights.has(cell + step):
+					near.append(_mid_heights[cell + step] as float)
+			var height: float = start_height + tiers[_rng.randi() % tiers.size()]
+			if not near.is_empty() and _rng.randf() < neighbour_step_chance:
+				height = near[_rng.randi() % near.size()] + [-6.0, 0.0, 6.0][_rng.randi() % 3]
+			_mid_heights[cell] = clampf(height, start_height - 12.0, start_height + 45.0)
+
+
+func _cell_height(cell: Vector2i) -> float:
+	if _mid_heights.has(cell):
+		return _mid_heights[cell] as float
 	if _rng.randf() < tower_chance:
 		return tower_height * _rng.randf_range(0.8, 1.1)
 	return _rng.randf_range(min_height, max_height)
 
 
-func _new_block(cells: Array[Vector2i], height: float) -> int:
+## `full` = cała komórka (baza), inaczej losowy obrys 70–100%.
+func _new_block(cells: Array[Vector2i], height: float, full: bool = false) -> int:
 	var block := CityBlock.new()
 	block.cells = cells
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
 	for cell: Vector2i in cells:
 		var center: Vector3 = _cell_center(cell.x, cell.y)
-		var half := Vector2(block_size * _rng.randf_range(0.35, 0.5), block_size * _rng.randf_range(0.35, 0.5))
+		var half := Vector2(block_size * 0.5, block_size * 0.5)
+		if not full:
+			half = Vector2(block_size * _rng.randf_range(0.35, 0.5), block_size * _rng.randf_range(0.35, 0.5))
 		lo = Vector2(minf(lo.x, center.x - half.x), minf(lo.y, center.z - half.y))
 		hi = Vector2(maxf(hi.x, center.x + half.x), maxf(hi.y, center.z + half.y))
 	block.mass = AABB(Vector3(lo.x, 0.0, lo.y), Vector3(hi.x - lo.x, height, hi.y - lo.y))
@@ -302,17 +355,43 @@ func _maybe_annex(block: CityBlock) -> void:
 	block.annex_edge = edge
 	# Drzwi z dachu przybudówki do bryły, bez attyki przy ścianie bryły.
 	var span: Vector2 = CityBlock.edge_range(mass, edge)
-	block.get_floor(annex.end.y).add_door(edge, (span.x + span.y) * 0.5)
+	var door_center: float = (span.x + span.y) * 0.5
+	block.get_floor(annex.end.y).add_door(edge, door_center)
 	var inner: int = edge ^ 1
 	var annex_span: Vector2 = CityBlock.edge_range(annex, inner)
 	block.annex_gaps.append(Vector3(inner, (annex_span.x + annex_span.y) * 0.5, annex_span.y - annex_span.x + 1.0))
+	var area: RoofArea = block.area(true)
+	area.reserve(RoofArea.rect_inward(CityBlock.edge_point(annex, inner, door_center, annex.end.y),
+			-CityBlock.outward(inner), 3.0, InteriorFloor.DOOR_WIDTH + 1.0))
 
 
 # --- kładki ---------------------------------------------------------------------------------------
 
-## Kładki między sąsiednimi blokami: na poziomie dachów albo z niższego dachu do drzwi wyższej bryły.
+## Kładki między sąsiednimi blokami: dach–dach (schody na niższym), dach–drzwi wyższej bryły,
+## a do bazy tylko jedna: z dachu przed bramą.
 func _build_walkways() -> void:
 	var done: Dictionary = {}
+	for pair: Array in _neighbour_pairs():
+		var a: int = pair[0] as int
+		var b: int = pair[1] as int
+		var cell: Vector2i = pair[2] as Vector2i
+		var other: Vector2i = pair[3] as Vector2i
+		var key: int = mini(a, b) * 1000 + maxi(a, b)
+		if a == _base_block or b == _base_block or done.has(key):
+			continue
+		done[key] = true
+		var ring: int = maxi(_ring(cell), _ring(other))
+		var chance: float = walkway_chance_mid if ring <= mid_rings else walkway_chance_outer
+		if a == _gate_block or b == _gate_block:
+			chance = maxf(chance, 0.75)
+		if _rng.randf() < chance:
+			_try_walkway(a, b, other.x != cell.x)
+	_build_gate_walkway()
+
+
+## Pary sąsiednich komórek: [blok a, blok b, komórka a, komórka b] (b na +X albo +Z od a).
+func _neighbour_pairs() -> Array[Array]:
+	var pairs: Array[Array] = []
 	for i: int in grid_size:
 		for j: int in grid_size:
 			for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
@@ -322,16 +401,21 @@ func _build_walkways() -> void:
 					continue
 				var a: int = _cell_block[_cell_index(cell)]
 				var b: int = _cell_block[_cell_index(other)]
-				var key: int = mini(a, b) * 1000 + maxi(a, b)
-				if a == b or done.has(key):
-					continue
-				done[key] = true
-				var ring: int = maxi(_ring(cell), _ring(other))
-				var chance: float = walkway_chance_mid if ring <= mid_rings else walkway_chance_outer
-				if a == _base_block or b == _base_block:
-					chance = walkway_chance_base
-				if _rng.randf() < chance:
-					_try_walkway(a, b, step.x == 1)
+				if a != b:
+					pairs.append([a, b, cell, other])
+	return pairs
+
+
+func _build_gate_walkway() -> void:
+	var base: CityBlock = _blocks[_base_block]
+	var gate: CityBlock = _blocks[_gate_block]
+	var span: Vector2 = CityBlock.edge_range(base.mass, _gate_edge)
+	var c: float = (span.x + span.y) * 0.5
+	var roof_end: Dictionary = _roof_end(_gate_block, _gate_edge ^ 1, c)
+	var gate_end: Dictionary = _door_end(_base_block, _gate_edge, start_height)
+	if not _link(roof_end, gate_end, c, RooftopKit.Style.PIPES):
+		push_error("Brak kładki do bramy bazy")
+	gate.area(false)
 
 
 func _try_walkway(a_index: int, b_index: int, along_x: bool) -> void:
@@ -348,50 +432,129 @@ func _try_walkway(a_index: int, b_index: int, along_x: bool) -> void:
 	var hi: float = minf(range_a.y, range_b.y)
 	if hi - lo < RooftopKit.WALKWAY_WIDTH * 3.0 or minf(roof_a.end.y, roof_b.end.y) > walkway_max_roof:
 		return
-	var c: float = (lo + hi) * 0.5 + _rng.randf_range(-0.2, 0.2) * (hi - lo)
-	var rise: float = roof_b.end.y - roof_a.end.y
-	if absf(rise) <= walkway_max_rise:
-		if maxf(roof_a.end.y, roof_b.end.y) > walkway_max_roof:
-			return
-		var start: Vector3 = CityBlock.edge_point(roof_a, edge_a, c, roof_a.end.y)
-		var end: Vector3 = CityBlock.edge_point(roof_b, edge_b, c, roof_b.end.y)
-		_roof_gap(a, edge_a, c)
-		_roof_gap(b, edge_b, c)
-		_add_walkway(a_index, b_index, start, end, "roof", roof_a, roof_b)
-		# Pod kładką zwisa kabel (wygląd z konceptu A3).
-		if _kit.rng.randf() < 0.6:
-			var drop := Vector3.DOWN * _kit.rng.randf_range(2.0, 5.0)
-			var shift: Vector3 = (Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)) * _kit.rng.randf_range(-6.0, 6.0)
-			_kit.sagging_cable(start + drop + shift, end + drop + shift, _kit.rng.randf_range(1.5, 4.0))
+	var rise: float = absf(roof_b.end.y - roof_a.end.y)
+	var style: RooftopKit.Style = _roof_style()
+	if rise <= stair_max_rise and maxf(roof_a.end.y, roof_b.end.y) <= walkway_max_roof:
+		for c: float in _laterals(lo, hi, rise > 0.05):
+			if _link(_roof_end(a_index, edge_a, c), _roof_end(b_index, edge_b, c), c, style):
+				return
 		return
-	# Sąsiad dużo wyższy: kładka z niższego dachu do drzwi w jego bryle.
-	var low_is_a: bool = rise > 0.0
+	# Sąsiad dużo wyższy: kładka z niższego dachu do drzwi w jego bryle (na poziomie dachu albo wyżej, ze schodami).
+	var low_is_a: bool = roof_a.end.y < roof_b.end.y
 	var high_index: int = b_index if low_is_a else a_index
 	var high: CityBlock = _blocks[high_index]
 	var high_edge: int = edge_b if low_is_a else edge_a
-	var low: CityBlock = a if low_is_a else b
-	var low_edge: int = edge_a if low_is_a else edge_b
 	var low_roof: AABB = roof_a if low_is_a else roof_b
 	if high.facing_is_annex(high_edge) or not _can_host(high_index):
 		return
-	var level: float = high.fit_floor_y(low_roof.end.y + _rng.randf_range(0.0, 3.0))
-	if is_nan(level) or absf(level - low_roof.end.y) > door_max_rise or _door_blocked(high, level, high_edge, c):
+	var level: float = high.fit_floor_y(low_roof.end.y)
+	if is_nan(level):
 		return
-	high.get_floor(level).add_door(high_edge, c)
-	_roof_gap(low, low_edge, c)
-	var roof_point: Vector3 = CityBlock.edge_point(low_roof, low_edge, c, low_roof.end.y)
-	var door_point: Vector3 = CityBlock.edge_point(high.mass, high_edge, c, level)
-	if low_is_a:
-		_add_walkway(a_index, b_index, roof_point, door_point, "door", low_roof, high.mass)
-	else:
-		_add_walkway(a_index, b_index, door_point, roof_point, "door", high.mass, low_roof)
+	for c: float in _laterals(lo, hi, level - low_roof.end.y > 0.05):
+		if _door_blocked(high, level, high_edge, c):
+			continue
+		var low_end: Dictionary = _roof_end(a_index if low_is_a else b_index, edge_a if low_is_a else edge_b, c)
+		var door_end: Dictionary = _door_end(high_index, high_edge, level)
+		var linked: bool = _link(low_end, door_end, c, style) if low_is_a else _link(door_end, low_end, c, style)
+		if linked:
+			high.get_floor(level).add_door(high_edge, c)
+			return
 
 
-func _add_walkway(from: int, to: int, start: Vector3, end: Vector3, kind: String, from_box: AABB,
-		to_box: AABB) -> void:
-	_kit.walkway(start, end)
-	walkways.append({"from": from, "to": to, "start": start, "end": end, "kind": kind,
-			"from_box": from_box, "to_box": to_box})
+## Pozycje kładki wzdłuż krawędzi do wypróbowania: ze schodami obok środka dachu (tam stają cele zleceń).
+func _laterals(lo: float, hi: float, stairs: bool) -> Array[float]:
+	var mid: float = (lo + hi) * 0.5
+	if not stairs:
+		return [mid + _rng.randf_range(-0.2, 0.2) * (hi - lo)]
+	var offset: float = RoofArea.CENTER_SIZE * 0.5 + RooftopKit.WALKWAY_WIDTH * 0.5 + 0.5
+	var side: float = 1.0 if _rng.randf() < 0.5 else -1.0
+	var result: Array[float] = [mid]
+	for s: float in [side, -side]:
+		for extra: float in [0.0, 3.0]:
+			var c: float = mid + s * (offset + extra)
+			if c - RooftopKit.WALKWAY_WIDTH > lo and c + RooftopKit.WALKWAY_WIDTH < hi:
+				result.append(c)
+	return result
+
+
+func _roof_style() -> RooftopKit.Style:
+	var roll: float = _rng.randf()
+	if roll < 0.5:
+		return RooftopKit.Style.TRUSS
+	if roll < 0.7:
+		return RooftopKit.Style.PIPES
+	if roll < 0.88:
+		return RooftopKit.Style.SUSPENSION
+	return RooftopKit.Style.BOOM
+
+
+## Koniec kładki na dachu widocznym od strony `edge` (bryła albo przybudówka).
+func _roof_end(block_index: int, edge: int, _c: float) -> Dictionary:
+	var block: CityBlock = _blocks[block_index]
+	var annex: bool = block.facing_is_annex(edge)
+	var roof: AABB = block.facing_roof(edge)
+	return {"block": block_index, "box": roof, "edge": edge, "level": roof.end.y, "roof": true, "annex": annex}
+
+
+## Koniec kładki w drzwiach bryły na wysokości `level`.
+func _door_end(block_index: int, edge: int, level: float) -> Dictionary:
+	return {"block": block_index, "box": _blocks[block_index].mass, "edge": edge, "level": level, "roof": false,
+			"annex": false}
+
+
+## Kładka między końcami `a` i `b` w pozycji `c` wzdłuż krawędzi: pomost poziomy na wyższym z poziomów,
+## niższy koniec musi być dachem (schody w dół na dach). Sprawdza miejsce na dachach, potem buduje.
+func _link(a: Dictionary, b: Dictionary, c: float, style: RooftopKit.Style) -> bool:
+	var deck: float = maxf(a["level"] as float, b["level"] as float)
+	var plans: Array[Rect2] = []
+	for end: Dictionary in [a, b]:
+		var rise: float = deck - (end["level"] as float)
+		if not (end["roof"] as bool):
+			plans.append(Rect2())
+			if rise > 0.05:
+				return false
+			continue
+		if rise > stair_max_rise:
+			return false
+		var depth: float = RooftopKit.stairs_run(rise) + 0.4 if rise > 0.05 else 2.5
+		var box: AABB = end["box"] as AABB
+		var edge: int = end["edge"] as int
+		var rect: Rect2 = RoofArea.rect_inward(CityBlock.edge_point(box, edge, c, box.end.y),
+				-CityBlock.outward(edge), depth, RooftopKit.WALKWAY_WIDTH + 0.6)
+		var area: RoofArea = _blocks[end["block"] as int].area(end["annex"] as bool)
+		if not area.is_free(rect):
+			return false
+		plans.append(rect)
+	var points: Array[Vector3] = []
+	var runs: Array[float] = []
+	for k: int in 2:
+		var end: Dictionary = [a, b][k] as Dictionary
+		var box: AABB = end["box"] as AABB
+		var edge: int = end["edge"] as int
+		var top: Vector3 = CityBlock.edge_point(box, edge, c, deck)
+		points.append(top)
+		var rise: float = deck - (end["level"] as float)
+		runs.append(RooftopKit.stairs_run(rise) if rise > 0.05 else 0.0)
+		if not (end["roof"] as bool):
+			continue
+		var block: CityBlock = _blocks[end["block"] as int]
+		block.area(end["annex"] as bool).reserve(plans[k])
+		_roof_gap(block, edge, c)
+		if rise > 0.05:
+			_kit.stairs(top, -CityBlock.outward(edge), rise, RooftopKit.WALKWAY_WIDTH)
+	_kit.walkway(points[0], points[1], RooftopKit.WALKWAY_WIDTH, style)
+	var both_roofs: bool = (a["roof"] as bool) and (b["roof"] as bool)
+	walkways.append({"from": a["block"], "to": b["block"], "start": points[0], "end": points[1],
+			"kind": "roof" if both_roofs else "door", "style": style,
+			"from_box": a["box"], "to_box": b["box"], "from_y": a["level"], "to_y": b["level"],
+			"from_run": runs[0], "to_run": runs[1]})
+	# Pod kładką dachową zwisa kabel (wygląd z konceptu A3).
+	if both_roofs and style == RooftopKit.Style.TRUSS and _kit.rng.randf() < 0.6:
+		var drop := Vector3.DOWN * _kit.rng.randf_range(2.0, 5.0)
+		var along: Vector3 = (points[1] - points[0]).normalized()
+		var shift: Vector3 = Vector3(along.z, 0.0, along.x).abs() * _kit.rng.randf_range(-6.0, 6.0)
+		_kit.sagging_cable(points[0] + drop + shift, points[1] + drop + shift, _kit.rng.randf_range(1.5, 4.0))
+	return true
 
 
 ## Przerwa w attyce dachu widocznego od strony `edge` (bryła albo przybudówka).
@@ -399,7 +562,7 @@ func _roof_gap(block: CityBlock, edge: int, center: float) -> void:
 	block.add_gap(block.facing_is_annex(edge), Vector3(edge, center, RooftopKit.WALKWAY_WIDTH + 0.6))
 
 
-## Bryła bazy zostaje pełna (bezpieczna strefa bez wejść od dołu).
+## Bryła bazy ma własne wnętrze (`BaseKit`).
 func _can_host(block_index: int) -> bool:
 	return block_index != _base_block
 
@@ -418,23 +581,17 @@ func _door_blocked(block: CityBlock, level: float, edge: int, center: float) -> 
 	return false
 
 
-## Kładki drzwi–drzwi w połowie wysokości i belki nad ulicami.
+## Kładki drzwi–drzwi w połowie wysokości (zadaszone korytarze) i belki nad ulicami.
 func _build_connections() -> void:
 	var done: Dictionary = {}
-	for i: int in grid_size:
-		for j: int in grid_size:
-			for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
-				var cell := Vector2i(i, j)
-				var other: Vector2i = cell + step
-				if other.x >= grid_size or other.y >= grid_size:
-					continue
-				var a: int = _cell_block[_cell_index(cell)]
-				var b: int = _cell_block[_cell_index(other)]
-				var key: int = mini(a, b) * 1000 + maxi(a, b)
-				if a == b or done.has(key):
-					continue
-				done[key] = true
-				_maybe_connect(a, b, step.x == 1)
+	for pair: Array in _neighbour_pairs():
+		var a: int = pair[0] as int
+		var b: int = pair[1] as int
+		var key: int = mini(a, b) * 1000 + maxi(a, b)
+		if done.has(key) or a == _base_block or b == _base_block:
+			continue
+		done[key] = true
+		_maybe_connect(a, b, (pair[3] as Vector2i).x != (pair[2] as Vector2i).x)
 
 
 func _maybe_connect(a_index: int, b_index: int, along_x: bool) -> void:
@@ -451,16 +608,15 @@ func _maybe_connect(a_index: int, b_index: int, along_x: bool) -> void:
 		return
 	var c: float = (lo + hi) * 0.5 + _rng.randf_range(-0.2, 0.2) * (hi - lo)
 
-	if top > 22.0 and _rng.randf() < bridge_chance and _can_host(a_index) and _can_host(b_index) \
-			and not a.facing_is_annex(edge_a) and not b.facing_is_annex(edge_b):
-		var level_a: float = a.fit_floor_y(_rng.randf_range(CityBlock.MIN_FLOOR_Y + 2.0, top - 10.0))
-		var level_b: float = NAN if is_nan(level_a) else b.fit_floor_y(level_a)
-		if not is_nan(level_b) and absf(level_a - level_b) <= door_max_rise \
-				and not _door_blocked(a, level_a, edge_a, c) and not _door_blocked(b, level_b, edge_b, c):
-			a.get_floor(level_a).add_door(edge_a, c)
-			b.get_floor(level_b).add_door(edge_b, c)
-			_add_walkway(a_index, b_index, CityBlock.edge_point(a.mass, edge_a, c, level_a),
-					CityBlock.edge_point(b.mass, edge_b, c, level_b), "door", a.mass, b.mass)
+	if top > 22.0 and _rng.randf() < bridge_chance and not a.facing_is_annex(edge_a) \
+			and not b.facing_is_annex(edge_b):
+		var level: float = a.fit_floor_y(_rng.randf_range(CityBlock.MIN_FLOOR_Y + 2.0, top - 10.0))
+		if not is_nan(level) and is_equal_approx(b.fit_floor_y(level), level) \
+				and not _door_blocked(a, level, edge_a, c) and not _door_blocked(b, level, edge_b, c):
+			var style: RooftopKit.Style = RooftopKit.Style.CORRIDOR if _rng.randf() < 0.6 else RooftopKit.Style.PIPES
+			if _link(_door_end(a_index, edge_a, level), _door_end(b_index, edge_b, level), c, style):
+				a.get_floor(level).add_door(edge_a, c)
+				b.get_floor(level).add_door(edge_b, c)
 
 	if top > 20.0 and _rng.randf() < beam_chance:
 		var axis: int = Vector3.AXIS_X if along_x else Vector3.AXIS_Z
@@ -523,8 +679,8 @@ func _finish_floors() -> void:
 				storey.add_door(edge, center, true)
 
 
-## Drzwi naprzeciwko jedynych drzwi wnętrza; za nimi kładka na dach sąsiada, kładka do drzwi sąsiada
-## albo balkon.
+## Drzwi naprzeciwko jedynych drzwi wnętrza; za nimi kładka na dach sąsiada (ze schodami w dół),
+## kładka do drzwi sąsiada na tej samej wysokości albo balkon.
 func _extend_tunnel(index: int, storey: InteriorFloor) -> void:
 	var block: CityBlock = _blocks[index]
 	var exit_edge: int = int(storey.doors[0].x) ^ 1
@@ -534,27 +690,24 @@ func _extend_tunnel(index: int, storey: InteriorFloor) -> void:
 	var point: Vector3 = CityBlock.edge_point(block.mass, exit_edge, c, storey.y)
 	var out: Vector3 = CityBlock.outward(exit_edge)
 	var other_index: int = _block_at(point + out * (street_width + 2.0))
-	if other_index >= 0 and other_index != index:
+	if other_index >= 0 and other_index != index and other_index != _base_block:
 		var other: CityBlock = _blocks[other_index]
 		var facing: int = exit_edge ^ 1
 		var roof: AABB = other.facing_roof(facing)
 		var span: Vector2 = CityBlock.edge_range(roof, facing)
 		var roof_point: Vector3 = CityBlock.edge_point(roof, facing, c, roof.end.y)
 		if c > span.x + 2.5 and c < span.y - 2.5 and (roof_point - point).dot(out) > 2.0:
-			if absf(roof.end.y - storey.y) <= walkway_max_rise and roof.end.y <= walkway_max_roof:
+			var door_end: Dictionary = _door_end(index, exit_edge, storey.y)
+			var style: RooftopKit.Style = RooftopKit.Style.TRUSS if _rng.randf() < 0.6 else RooftopKit.Style.CORRIDOR
+			if roof.end.y <= walkway_max_roof and _link(door_end, _roof_end(other_index, facing, c), c, style):
 				storey.add_door(exit_edge, c)
-				_roof_gap(other, facing, c)
-				_add_walkway(index, other_index, point, roof_point, "door", block.mass, roof)
 				return
-			if not other.facing_is_annex(facing) and _can_host(other_index):
-				var level: float = other.fit_floor_y(storey.y)
-				if not is_nan(level) and absf(level - storey.y) <= door_max_rise \
-						and not _door_blocked(other, level, facing, c):
-					storey.add_door(exit_edge, c)
-					other.get_floor(level).add_door(facing, c)
-					_add_walkway(index, other_index, point, CityBlock.edge_point(other.mass, facing, c, level),
-							"door", block.mass, other.mass)
-					return
+			if not other.facing_is_annex(facing) and is_equal_approx(other.fit_floor_y(storey.y), storey.y) \
+					and not _door_blocked(other, storey.y, facing, c) \
+					and _link(door_end, _door_end(other_index, facing, storey.y), c, style):
+				storey.add_door(exit_edge, c)
+				other.get_floor(storey.y).add_door(facing, c)
+				return
 	storey.add_door(exit_edge, c, true)
 
 
@@ -572,14 +725,17 @@ func _block_at(pos: Vector3) -> int:
 func _build_blocks() -> void:
 	for index: int in _blocks.size():
 		var block: CityBlock = _blocks[index]
+		if index == _base_block:
+			_base_kit = BaseKit.new(_kit, block.material)
+			_base_kit.build(block.mass, start_height, _gate_edge, self)
+			continue
 		_interiors.build_mass(block)
 		if block.has_annex():
 			_add_box(block.annex.get_center(), block.annex.size, block.material)
-		if index != _base_block:
-			_decorate_building(block.mass, block.material)
+		_decorate_building(block.mass, block.material)
 
 
-## Attyki, rekwizyty, wystające belki i dźwigi.
+## Attyki, moduły dachów, rekwizyty, wystające belki i dźwigi.
 func _build_roofs() -> void:
 	var mid: int = grid_size / 2
 	var cranes_left: int = crane_count
@@ -590,10 +746,20 @@ func _build_roofs() -> void:
 			_kit.parapet(block.annex, block.annex_gaps)
 		if index == _base_block:
 			continue
+		var area: RoofArea = block.area(false)
 		var roof: AABB = block.mass
-		var free: Array[Vector2] = _kit.roof_props(roof, prop_chance)
+		var forbidden: Array[int] = [block.annex_edge]
+		var size: float = roof.size.x * roof.size.z
+		var count: int = modules_per_roof.x if size < 450.0 else (modules_per_roof.y if size < 900.0 else modules_per_roof.z)
+		if _ring(block.cells[0]) > mid_rings + 1 and _kit.rng.randf() < 0.5:
+			count -= 1
+		_modules.decorate(area, count, forbidden)
+		var free: Array[Vector2] = _kit.roof_props(area, prop_chance)
 		if block.has_annex():
-			_kit.roof_props(block.annex, prop_chance * 0.6)
+			var none: Array[int] = []
+			if _kit.rng.randf() < 0.5:
+				_modules.decorate(block.area(true), 1, none)
+			_kit.roof_props(block.area(true), prop_chance * 0.6)
 		# Dźwig na wolnym narożniku średnio wysokiego budynku w zewnętrznym pierścieniu.
 		if cranes_left > 0 and _ring(block.cells[0]) == mid_rings + 1 and not free.is_empty() \
 				and roof.end.y > 35.0 and roof.end.y < 80.0 and _kit.rng.randf() < 0.35:
@@ -631,22 +797,22 @@ func _decorate_building(box: AABB, mat: StandardMaterial3D) -> void:
 		_add_visual_box(Vector3(center.x, _rng.randf_range(0.3, 0.9) * top, center.z), band, band_mat)
 
 
-func _place_player() -> void:
-	var mid: int = grid_size / 2
-	var spawn := Transform3D(Basis.IDENTITY, _cell_center(mid, mid) + Vector3(0, start_height + 0.1, 0))
+## Baza w hali: strefa bazy (łup, warsztat, bezpieczeństwo), handlarz, start gracza.
+func _create_base() -> void:
+	var spawn := Transform3D(Basis.IDENTITY, _base_kit.spawn_point)
 	player.global_transform = spawn
 	player.set_spawn(spawn)
-
-
-func _create_base() -> void:
-	var mid: int = grid_size / 2
 	var base := ExtractionPoint.new()
-	base.position = _cell_center(mid, mid) + Vector3(0, start_height, 0)
+	base.show_pad = false
+	base.area_size = _base_kit.hall_size
+	base.label_offset = _base_kit.gate_point - _base_kit.hall_center + CityBlock.outward(_gate_edge) * 1.0 \
+			+ Vector3.UP * 6.0
+	base.position = _base_kit.hall_center
 	add_child(base)
-	# Handlarz z lewej strony płyty, lada zwrócona do środka bazy.
 	var merchant := Merchant.new()
 	merchant.name = "Merchant"
-	merchant.position = base.position + Vector3(-3.3, 0, 0)
+	merchant.position = _base_kit.merchant_position
+	merchant.rotation.y = _base_kit.merchant_yaw
 	add_child(merchant)
 	var dropper := LootDropper.new()
 	dropper.name = "LootDropper"
@@ -658,31 +824,49 @@ func _create_base() -> void:
 	contracts.setup(get_roofs(contract_max_roof), base.position)
 
 
+## Strażnicy na najbliższych niższych dachach, na wolnym miejscu przy krawędzi od strony bazy.
 func _spawn_guards() -> void:
 	var mid: int = grid_size / 2
 	var start: Vector3 = _cell_center(mid, mid)
-	var candidates: Array[AABB] = get_roofs(guard_max_roof)
-	candidates.sort_custom(func(a: AABB, b: AABB) -> bool:
-		return a.get_center().distance_squared_to(start) < b.get_center().distance_squared_to(start))
-	for k: int in mini(guard_count, candidates.size()):
-		var roof: AABB = candidates[k]
-		var center: Vector3 = roof.get_center()
-		var top: float = roof.end.y
-		# Krawędź dachu od strony startu, poza zasięgiem rekwizytów na środku.
-		var to_start := Vector3(start.x - center.x, 0.0, start.z - center.z)
-		var offset := Vector3.ZERO
-		if absf(to_start.x) > absf(to_start.z):
-			offset.x = signf(to_start.x) * roof.size.x * 0.42
-		else:
-			offset.z = signf(to_start.z) * roof.size.z * 0.42
+	var candidates: Array[RoofArea] = _roof_areas(guard_max_roof)
+	candidates.sort_custom(func(a: RoofArea, b: RoofArea) -> bool:
+		return a.box.get_center().distance_squared_to(start) < b.box.get_center().distance_squared_to(start))
+	var placed: int = 0
+	for area: RoofArea in candidates:
+		if placed >= guard_count:
+			break
+		var spot: Vector3 = _guard_spot(area, start)
+		if not spot.is_finite():
+			continue
+		var roof: AABB = area.box
 		var guard := GUARD_SCENE.instantiate() as GuardEnemy
-		guard.position = Vector3(center.x + offset.x, top + 0.05, center.z + offset.z)
+		guard.position = spot + Vector3.UP * 0.05
 		var look: Vector3 = start - guard.position
 		guard.rotation.y = atan2(-look.x, -look.z)
 		var margin := Vector3(1.5, 0.0, 1.5)
-		guard.patrol_bounds = AABB(Vector3(roof.position.x, top, roof.position.z) + margin,
+		guard.patrol_bounds = AABB(Vector3(roof.position.x, roof.end.y, roof.position.z) + margin,
 				Vector3(roof.size.x, 4.0, roof.size.z) - margin * 2.0)
 		add_child(guard)
+		placed += 1
+
+
+## Wolne miejsce na strażnika: najpierw krawędź od strony bazy, potem pozostałe; Vector3.INF = brak.
+func _guard_spot(area: RoofArea, start: Vector3) -> Vector3:
+	var roof: AABB = area.box
+	var center: Vector3 = roof.get_center()
+	var to_start := Vector3(start.x - center.x, 0.0, start.z - center.z)
+	var offsets: Array[Vector3] = []
+	var first := Vector3(signf(to_start.x), 0, 0) if absf(to_start.x) > absf(to_start.z) else Vector3(0, 0, signf(to_start.z))
+	for dir: Vector3 in [first, -first, Vector3(first.z, 0, first.x), -Vector3(first.z, 0, first.x)]:
+		for along: float in [0.0, 0.25, -0.25]:
+			var side := Vector3(absf(dir.z), 0, absf(dir.x))
+			offsets.append(Vector3(dir.x * roof.size.x * 0.38, 0, dir.z * roof.size.z * 0.38)
+					+ Vector3(side.x * roof.size.x, 0, side.z * roof.size.z) * along)
+	for offset: Vector3 in offsets:
+		var p := Vector3(center.x + offset.x, roof.end.y, center.z + offset.z)
+		if area.try_reserve(RoofArea.rect_around(Vector2(p.x, p.z), Vector2(1.6, 1.6))):
+			return p
+	return Vector3.INF
 
 
 func _spawn_drones() -> void:
@@ -698,12 +882,12 @@ func _spawn_drones() -> void:
 		var dist: float = rng.randf_range(drone_min_distance, drone_max_distance)
 		var pos: Vector3 = start + Vector3(sin(angle), 0.0, cos(angle)) * dist
 		pos.y = rng.randf_range(drone_min_height, drone_max_height)
-		# Nad budynkiem dron wisi ponad dachem, a nie w jego środku.
+		# Nad budynkiem dron wisi ponad dachem (i jego nadbudówkami), a nie w jego środku.
 		for building: AABB in roofs:
 			var inside: bool = pos.x > building.position.x - 3.0 and pos.x < building.end.x + 3.0 \
 					and pos.z > building.position.z - 3.0 and pos.z < building.end.z + 3.0
-			if inside and pos.y < building.end.y + 6.0:
-				pos.y = building.end.y + 8.0
+			if inside and pos.y < building.end.y + 10.0:
+				pos.y = building.end.y + 12.0
 		var drone := DRONE_SCENE.instantiate() as DroneEnemy
 		drone.position = pos
 		drone.rotation.y = atan2(-(start.x - pos.x), -(start.z - pos.z))

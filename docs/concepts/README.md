@@ -33,6 +33,9 @@ Wygenerowane w Gemini z promptów z `docs/art_prompts.md`. To **referencje kieru
 | city/F4_terrace_fpp | Taras FPP | ✅ Wzorzec skali: szerokie schody, murki do pasa, kładka do tunelu w fasadzie. |
 | city/F5_annex_tunnels | Przybudówki i tunele | ✅ Przybudówki jak schody, portale w fasadzie, balkony na wyższych piętrach. |
 | city/F6_roof_plan | Plan dachów z góry | ✅ Dachy w kształcie L/T/U ze ściętymi narożnikami, kilka poziomów, schody między nimi. |
+| city/G1_base_approach | Podejście do bazy FPP | ✅ **Wzorzec wejścia do bazy:** kładka z rurami, zabita deskami brama z rusztowaniem i plandekami. |
+| city/G2_base_interior | Hala bazy | ✅ **Wzorzec wnętrza bazy:** punkt kontrolny, antresola z pryczami, warsztat, klatka na łup, kontener handlarza, girlandy świateł. |
+| city/G3_base_cutaway | Przekrój budynku bazy | ✅ Hala na jednym poziomie, punkt obserwacyjny na dachu, wyjście awaryjne z drabiną. |
 | environment_kit/D2_trim_sheet | Trim sheet | ✅ Może posłużyć jako wstępna tekstura trim sheet. |
 
 Ilustracje (A) są malarskie i realistyczne, a arkusze (B–E) bardziej komiksowe, z konturem.

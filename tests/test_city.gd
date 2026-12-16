@@ -27,15 +27,17 @@ func _run() -> void:
 	var blocks: Array[CityBlock] = _city.get("_blocks") as Array[CityBlock]
 	var base_index: int = _city.get("_base_block") as int
 	var from_base: Array[Dictionary] = []
-	var sloped: int = 0
+	var stairs: Array[Dictionary] = []
 	var doors: int = 0
+	var flat: bool = true
 	for walkway: Dictionary in walkways:
 		if int(walkway["from"]) == base_index or int(walkway["to"]) == base_index:
 			from_base.append(walkway)
-		if absf((walkway["start"] as Vector3).y - (walkway["end"] as Vector3).y) > 1.0:
-			sloped += 1
+		if _rise(walkway) > 0.05:
+			stairs.append(walkway)
 		if walkway["kind"] == "door":
 			doors += 1
+		flat = flat and absf((walkway["start"] as Vector3).y - (walkway["end"] as Vector3).y) < 0.01
 	var rooms: int = 0
 	var tunnels: Array[Dictionary] = []
 	var room_list: Array[Dictionary] = []
@@ -50,12 +52,13 @@ func _run() -> void:
 			else:
 				rooms += 1
 				room_list.append({"block": block, "floor": storey})
-	print("  kładki %d (do drzwi %d), z bazy %d, pomieszczenia %d, tunele %d, przybudówki %d, duże dachy %d" \
-			% [walkways.size(), doors, from_base.size(), rooms, tunnels.size(), annexes, merged])
+	print("  kładki %d (do drzwi %d, ze schodami %d), pomieszczenia %d, tunele %d, przybudówki %d, duże dachy %d" \
+			% [walkways.size(), doors, stairs.size(), rooms, tunnels.size(), annexes, merged])
 	_check(walkways.size() >= 8, "kładki: %d" % walkways.size())
 	_check(doors >= 3, "kładki do drzwi w wyższych budynkach: %d" % doors)
-	_check(from_base.size() >= 3, "baza ma kładki do sąsiadów: %d" % from_base.size())
-	_check(sloped > 0, "część kładek to pochylnie między różnymi wysokościami: %d" % sloped)
+	_check(from_base.size() == 1, "do ukrytej bazy prowadzi jedna kładka (do bramy): %d" % from_base.size())
+	_check(flat, "wszystkie pomosty kładek są poziome")
+	_check(stairs.size() >= 3, "różnice wysokości pokonują schody na dachu: %d" % stairs.size())
 	_check(rooms >= 3, "pomieszczenia w budynkach: %d" % rooms)
 	_check(tunnels.size() >= 2, "tunele przez budynki: %d" % tunnels.size())
 	_check(annexes >= 2, "niższe przybudówki przy wysokich budynkach: %d" % annexes)
@@ -67,23 +70,33 @@ func _run() -> void:
 	_check(Merchant.find_near(_player) == null, "na starcie [F] otwiera warsztat, nie handlarza")
 	_check(bodies < 80, "geometria scalona w kawałki (%d ciał statycznych)" % bodies)
 
-	# Przejście pieszo z bazy kładką na sąsiedni dach (najbardziej stroma z kładek bazy).
-	from_base.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return absf((a["start"] as Vector3).y - (a["end"] as Vector3).y) \
-				> absf((b["start"] as Vector3).y - (b["end"] as Vector3).y))
-	for walkway: Dictionary in from_base.slice(0, 2):
-		await _walk_across(walkway, int(walkway["from"]) != base_index)
+	# Z hali bazy prosto przez punkt kontrolny i bramę, kładką na dach przed bazą.
+	var gate_walkway: Dictionary = from_base[0]
+	var gate_roof: AABB = gate_walkway["from_box"] as AABB
+	_player.respawn()
+	await _frames(5)
+	var spawn: Vector3 = _player.global_position
+	var to_gate := Vector3(0, 0, -1)
+	var out_distance: float = absf(spawn.z - (gate_walkway["start"] as Vector3).z) + 6.0
+	await _walk(spawn, to_gate, out_distance)
+	var p: Vector3 = _player.global_position
+	_check(_inside_xz(p, gate_roof) and absf(p.y - gate_roof.end.y) < 0.3 and not Inventory.in_base,
+			"z bazy przez bramę i kładkę na dach przed bazą (pozycja %s)" % p)
+	_player.respawn()
+	await _frames(5)
+	_check(Inventory.in_base, "start w hali bazy (strefa bazy)")
 
-	# Najbardziej stroma kładka dachowa w mieście, pod górę.
-	var steepest: Dictionary = {}
-	for walkway: Dictionary in walkways:
-		if walkway["kind"] == "roof" and (steepest.is_empty() or _rise(walkway) > _rise(steepest)):
-			steepest = walkway
-	await _walk_across(steepest, (steepest["start"] as Vector3).y > (steepest["end"] as Vector3).y)
+	# Kładki ze schodami: najbardziej stroma pod górę i w dół.
+	stairs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _rise(a) > _rise(b))
+	for walkway: Dictionary in stairs.slice(0, 2):
+		var up_reverse: bool = (walkway["from_y"] as float) > (walkway["to_y"] as float)
+		await _walk_across(walkway, up_reverse)
+		await _walk_across(walkway, not up_reverse)
 
 	# Z dachu kładką do drzwi wyższego budynku.
 	for walkway: Dictionary in walkways:
-		if walkway["kind"] == "door" and (walkway["from_box"] as AABB).end.y - 0.01 <= (walkway["start"] as Vector3).y:
+		if walkway["kind"] == "door" and int(walkway["to"]) != base_index \
+				and is_equal_approx((walkway["from_box"] as AABB).end.y, walkway["from_y"] as float):
 			await _walk_across(walkway, false)
 			break
 
@@ -109,27 +122,38 @@ func _run() -> void:
 	get_tree().quit(0 if _failures == 0 else 1)
 
 
+## Różnica wysokości końców kładki (pokonywana schodami).
 func _rise(walkway: Dictionary) -> float:
-	return absf((walkway["start"] as Vector3).y - (walkway["end"] as Vector3).y)
+	return absf((walkway["from_y"] as float) - (walkway["to_y"] as float))
 
 
-## Przejście kładką pieszo; `reverse` = od końca `end` do `start`. Cel: gracz stoi na docelowym dachu
-## albo w budynku na wysokości końca kładki.
+## Przejście kładką pieszo (ze schodami na końcach); `reverse` = od końca `to` do `from`. Cel: gracz stoi
+## na docelowym dachu albo w budynku na wysokości końca.
 func _walk_across(walkway: Dictionary, reverse: bool) -> void:
 	var start: Vector3 = walkway["start"] as Vector3
 	var end: Vector3 = walkway["end"] as Vector3
 	var target: AABB = walkway["to_box"] as AABB
+	var start_y: float = walkway["from_y"] as float
+	var end_y: float = walkway["to_y"] as float
+	var start_run: float = walkway["from_run"] as float
+	var end_run: float = walkway["to_run"] as float
 	if reverse:
 		start = walkway["end"] as Vector3
 		end = walkway["start"] as Vector3
 		target = walkway["from_box"] as AABB
+		start_y = walkway["to_y"] as float
+		end_y = walkway["from_y"] as float
+		start_run = walkway["to_run"] as float
+		end_run = walkway["from_run"] as float
 	var dir := Vector3(end.x - start.x, 0.0, end.z - start.z).normalized()
 	var span: float = Vector2(end.x - start.x, end.z - start.z).length()
-	await _walk(start - dir * 2.5, dir, span + 7.0)
+	var from: Vector3 = start - dir * (start_run + 2.0)
+	from.y = start_y
+	await _walk(from, dir, span + start_run + end_run + 6.0)
 	var p: Vector3 = _player.global_position
-	var on_target: bool = _inside_xz(p, target) and absf(p.y - end.y) < 0.5
-	_check(on_target and _player.is_on_floor(), "pieszo przez kładkę %s (%.0f m, różnica wysokości %.0f m)" \
-			% [walkway["kind"], span, end.y - start.y])
+	var on_target: bool = _inside_xz(p, target) and absf(p.y - end_y) < 0.5
+	_check(on_target and _player.is_on_floor(), "pieszo przez kładkę %s (%.0f m, schody %.1f m → %.1f m)" \
+			% [walkway["kind"], span, start_y, end_y])
 
 
 ## Kładka zaczynająca się albo kończąca w drzwiach tunelu innych niż `door`.
@@ -163,8 +187,9 @@ func _walk_tunnel(tunnel: Dictionary, walkways: Array[Dictionary]) -> void:
 		var at_start: bool = (walkway["start"] as Vector3).distance_to(exit["point"] as Vector3) < 0.5
 		var far: Vector3 = walkway["end"] as Vector3 if at_start else walkway["start"] as Vector3
 		target = walkway["to_box"] as AABB if at_start else walkway["from_box"] as AABB
-		target_y = far.y
-		distance = Vector2(far.x - entry.x, far.z - entry.z).length() + 5.0
+		target_y = (walkway["to_y"] if at_start else walkway["from_y"]) as float
+		var run: float = (walkway["to_run"] if at_start else walkway["from_run"]) as float
+		distance = Vector2(far.x - entry.x, far.z - entry.z).length() + run + 5.0
 		label = "tunelem przez budynek (%.0f m) i kładką dalej" % length
 	await _walk(entry + dir * 1.0, dir, distance)
 	var p: Vector3 = _player.global_position

@@ -18,6 +18,8 @@ var rng: RandomNumberGenerator
 var light: StandardMaterial3D
 var crate: StandardMaterial3D
 var rail: StandardMaterial3D
+var frame: StandardMaterial3D
+var accent: StandardMaterial3D
 
 
 func _init(target: CityMeshBuilder, random: RandomNumberGenerator, lamp: StandardMaterial3D,
@@ -27,6 +29,14 @@ func _init(target: CityMeshBuilder, random: RandomNumberGenerator, lamp: Standar
 	light = lamp
 	crate = cover
 	rail = metal
+	frame = StandardMaterial3D.new()
+	frame.albedo_color = Color(0.3, 0.31, 0.33)
+	frame.roughness = 0.8
+	accent = StandardMaterial3D.new()
+	accent.albedo_color = Color(0.2, 0.9, 1.0)
+	accent.emission_enabled = true
+	accent.emission = Color(0.2, 0.9, 1.0)
+	accent.emission_energy_multiplier = 3.0
 
 
 ## Buduje bryłę bloku: pełne odcinki i puste poziomy w kolejności od dołu.
@@ -41,6 +51,8 @@ func build_mass(block: CityBlock) -> void:
 			_room(box, storey, block.material, block.annex_edge if storey.y < block.annex.end.y - 0.01 else -1)
 		for balcony: Vector3 in storey.balconies:
 			_balcony(box, storey, balcony)
+		for door: Vector3 in storey.doors:
+			_portal(box, storey, door)
 		cursor = storey.y + InteriorFloor.HEIGHT
 	_solid(box, cursor, box.end.y, block.material)
 
@@ -201,6 +213,26 @@ func _wall_piece(box: AABB, edge: int, from: float, to: float, bottom: float, to
 		_:
 			wall_pos = box.end.z - WALL * 0.5
 	_axis_box(along_x, (from + to) * 0.5, wall_pos, (bottom + top) * 0.5, to - from, WALL, top - bottom, mat)
+
+
+## Rama wejścia wystająca z fasady z cyjanowym światłem nad otworem (koncepty F4/F5).
+func _portal(box: AABB, storey: InteriorFloor, door: Vector3) -> void:
+	var edge: int = int(door.x)
+	var tunnel: bool = storey.kind == InteriorFloor.Kind.TUNNEL
+	var width: float = InteriorFloor.TUNNEL_WIDTH if tunnel else door.z
+	var top: float = storey.y + (InteriorFloor.HEIGHT if tunnel else InteriorFloor.DOOR_HEIGHT)
+	var out: Vector3 = CityBlock.outward(edge)
+	var across := Vector3(out.z, 0.0, out.x).abs()
+	var base: Vector3 = CityBlock.edge_point(box, edge, door.y, storey.y) + out * 0.175
+	var depth: Vector3 = out.abs() * 0.35
+	for s: float in [-1.0, 1.0]:
+		var jamb: Vector3 = base + across * s * (width * 0.5 + 0.25)
+		builder.add_box(Transform3D(Basis.IDENTITY, jamb + Vector3.UP * (top - storey.y + 0.5) * 0.5),
+				across * 0.5 + depth + Vector3.UP * (top - storey.y + 0.5), frame)
+	builder.add_box(Transform3D(Basis.IDENTITY, base + Vector3.UP * (top - storey.y + 0.25)),
+			across * (width + 1.0) + depth + Vector3.UP * 0.5, frame)
+	builder.add_box(Transform3D(Basis.IDENTITY, base + out * 0.18 + Vector3.UP * (top - storey.y + 0.05)),
+			across * (width - 0.4) + out.abs() * 0.05 + Vector3.UP * 0.1, accent, false, false)
 
 
 ## Balkon przed drzwiami: płyta i barierki z trzech stron (wejście z linki przez barierkę).

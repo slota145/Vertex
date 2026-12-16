@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, dachy, tunele i pomieszczenia)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy, tunele i pomieszczenia)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -61,16 +61,27 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
   opcjonalna niższa przybudówka `annex` na krawędzi `annex_edge`, przerwy w attykach i puste poziomy `floors`
   (`InteriorFloor`: ROOM albo TUNNEL, drzwi jako Vector3(krawędź, środek, szerokość), balkony).
-  Wokół bazy `mid_rings` pierścieni dachów „średniego poziomu” (`inner_tiers`/`outer_tiers`), połączonych kładkami
-  (`walkways`: `kind` „roof” na poziomie dachów, pochylnie do `walkway_max_rise`; „door” = do drzwi wyższej bryły,
-  wyjście z tunelu albo mostek drzwi–drzwi; `from_box`/`to_box` to dach albo bryła końca).
+  Wysokości komórek planuje `_plan_heights` (sąsiad zwykle ±6 m). Wokół bazy `mid_rings` pierścieni dachów
+  „średniego poziomu”, połączonych kładkami. **Kładki są zawsze poziome**: różnicę do `stair_max_rise` (6 m)
+  pokonują schody na niższym dachu (`RooftopKit.stairs()`, nachylenie `STAIR_SLOPE`, niewidzialna rampa kolizji),
+  większą — drzwi w wyższej bryle. `walkways`: słowniki {from, to, start, end, kind „roof”/„door”, style,
+  from_box, to_box, from_y, to_y, from_run, to_run} (`*_y` = poziom końca, `*_run` = długość schodów, 0 = brak);
+  „door” = do drzwi wyższej bryły, wyjście z tunelu albo mostek drzwi–drzwi. Style `RooftopKit.Style`:
+  TRUSS, CORRIDOR, PIPES, SUSPENSION, BOOM.
+  Miejsce na dachu rezerwuje `RoofArea` (`scripts/levels/roof_area.gd`, `CityBlock.area(is_annex)`): środek wolny
+  dla celów zleceń, lądowania kładek i schody najpierw, potem `RoofModules` (`scripts/levels/roof_modules.gd`:
+  nadbudówka, taras, billboard, chłodnie, anteny, szklarnia, rusztowanie, lądowisko), na końcu rekwizyty w narożnikach.
+  **Baza oporu jest ukryta w budynku** (`BaseKit`, `scripts/levels/base_kit.gd`, koncepty G1–G3): hala 9 m
+  na poziomie `start_height` z bramą na krawędzi `_gate_edge`, do której prowadzi kładka z dachu komórki przed bramą.
+  `BaseKit` podaje `spawn_point`, `hall_center/size` (strefa `ExtractionPoint` z `show_pad = false`) i miejsce handlarza.
+  `get_base_roof_point()` = dach budynku bazy (testy linek). Drabiny są tylko ozdobą (bez kolizji).
   Wnętrza buduje `InteriorKit` (`scripts/levels/interior_kit.gd`): pełne odcinki bryły, pomieszczenia z oknami,
-  rdzeniem i zasłonami, tunele ze skrzyniami, balkony. Bryła bazy zostaje pełna.
-  Klocki dachów wg konceptów A3/D1 w `RooftopKit` (`scripts/levels/rooftop_kit.gd`): kładka kratownicowa, attyka z przerwami na kładki,
-  rekwizyty w narożnikach dachów (środek i środki krawędzi wolne dla celów zleceń i strażników), wystające
-  belki, kable, dźwigi. Rekwizyty i wnętrza mają osobne ziarna (`random_seed + 202` / `+ 303`).
+  rdzeniem i zasłonami, tunele ze skrzyniami, balkony, portale drzwi z cyjanowym paskiem.
+  Klocki dachów wg konceptów A3/D1/F2 w `RooftopKit` (`scripts/levels/rooftop_kit.gd`): kładki, schody, attyka
+  z przerwami na kładki, rekwizyty, wystające belki, kable, dźwigi. Rekwizyty i wnętrza mają osobne ziarna
+  (`random_seed + 202` / `+ 303`).
   `get_roofs()` = dachy brył i przybudówek poza bazą (strażnicy, zlecenia, drony).
-  **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`, na końcu `build()`):
+  **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`/`add_collision_box`, na końcu `build()`):
   scalone siatki na materiał i kawałek mapy (90 m) + jedno `StaticBody3D` z kształtami na kawałek (budżet telefonu).
   Nie dodawaj geometrii miasta jako osobnych węzłów.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
@@ -114,7 +125,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   i nakłada cechy na kopię `WeaponData`/`MeleeData` (procenty mnożą wskazane właściwości).
   `Weapon.apply_mods()` przelicza broń, gdy `Inventory.equipped_changed`.
   `LootDropper` (węzeł w poziomie) słucha `EventBus.enemy_killed` i rzuca `LootPickup` (RigidBody3D, warstwa `loot`).
-  `ExtractionPoint` (Area3D, warstwa `trigger`) = baza oporu na dachu startowym: dostarcza łup.
+  `ExtractionPoint` (Area3D, warstwa `trigger`) = hala bazy oporu: dostarcza łup.
   Warsztat `scenes/ui/workshop.tscn` (zwykłe kontrolki, pauzuje grę, `PROCESS_MODE_ALWAYS`).
 - Zlecenia (`scripts/contracts/`): typy to `ContractTypeData` w `resources/contracts/` (elite, sabotage, data, race).
   `ContractGenerator` (czysty kod) losuje `Contract` (dach-cel, nagroda: moduł o z góry wylosowanej rzadkości
@@ -127,7 +138,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 - Handlarz (`scripts/shop/`): dane `ShopData` + `ShopUpgradeData` w `resources/shop/shop.tres` (ceny, limity, ulepszenia).
   Cała logika handlu w `Inventory` (`buy_*`, `sell_*`, `use_medkit/use_gas_can`, `buy_upgrade`, `shop_offer`;
   każda transakcja → `Inventory.shop_changed` + autozapis). Płaci się tylko `stash_credits`.
-  `Merchant` (StaticBody3D, grupa `merchant`, `Merchant.find_near()`) stoi na dachu bazy; okno bazy (`workshop.gd`,
+  `Merchant` (StaticBody3D, grupa `merchant`, `Merchant.find_near()`) stoi przy kontenerze w hali bazy; okno bazy (`workshop.gd`,
   tytuł „BAZA OPORU”) ma zakładkę HANDLARZ = `ShopPanel` i otwiera się na niej przy handlarzu (`open_shop()`).
   Wspólny wygląd okien: `UiStyle` (`scripts/ui/ui_style.gd`).
   Stałe ulepszenia: `Inventory.get_stat_bonus(stat)` (`max_health`, `gas_max`, `ammo_cap`); gracz przelicza je
