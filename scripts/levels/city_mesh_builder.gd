@@ -32,6 +32,47 @@ func add_collision_box(xform: Transform3D, size: Vector3) -> void:
 	_add_shape(shape, xform)
 
 
+## Graniastosłup pionowy o wypukłej podstawie `points` (xz, dowolny obieg) od `bottom` do `top`
+## (ścięte narożniki budynków, kawałki dachów w kształcie L/T/U).
+func add_prism(points: PackedVector2Array, bottom: float, top: float, mat: Material, collide: bool = true,
+		shadow: bool = true) -> void:
+	var count: int = points.size()
+	if count < 3 or top - bottom < 0.01:
+		return
+	var centroid := Vector2.ZERO
+	for p: Vector2 in points:
+		centroid += p
+	centroid /= count
+	var origin := Vector3(centroid.x, (bottom + top) * 0.5, centroid.y)
+	var half: float = (top - bottom) * 0.5
+	var low: Array[Vector3] = []
+	var high: Array[Vector3] = []
+	for p: Vector2 in points:
+		low.append(Vector3(p.x - centroid.x, -half, p.y - centroid.y))
+		high.append(Vector3(p.x - centroid.x, half, p.y - centroid.y))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k: int in range(1, count - 1):
+		_triangle(tool, high[0], high[k], high[k + 1], Vector3.UP)
+		_triangle(tool, low[0], low[k], low[k + 1], Vector3.DOWN)
+	for k: int in count:
+		var n: int = (k + 1) % count
+		var edge: Vector3 = high[n] - high[k]
+		var normal := Vector3(edge.z, 0.0, -edge.x).normalized()
+		if normal.dot((high[k] + high[n]) * 0.5) < 0.0:
+			normal = -normal
+		_triangle(tool, low[k], low[n], high[n], normal)
+		_triangle(tool, low[k], high[n], high[k], normal)
+	_append(tool.commit(), Transform3D(Basis.IDENTITY, origin), mat, shadow)
+	if collide:
+		var shape := ConvexPolygonShape3D.new()
+		var hull := PackedVector3Array()
+		hull.append_array(PackedVector3Array(low))
+		hull.append_array(PackedVector3Array(high))
+		shape.points = hull
+		_add_shape(shape, Transform3D(Basis.IDENTITY, origin))
+
+
 func add_cylinder(xform: Transform3D, radius: float, height: float, mat: Material, collide: bool = true) -> void:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
@@ -85,7 +126,22 @@ func build(parent: Node3D) -> void:
 	_bodies.clear()
 
 
-func _append(mesh: PrimitiveMesh, xform: Transform3D, mat: Material, shadow: bool) -> void:
+## Trójkąt zwrócony przodem w stronę `normal` (Godot: przód = zgodnie z ruchem wskazówek zegara).
+func _triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, normal: Vector3) -> void:
+	var order: Array[Vector3] = [a, b, c]
+	if (b - a).cross(c - a).dot(normal) > 0.0:
+		order = [a, c, b]
+	# Ten sam format co BoxMesh (UV, styczne), żeby dało się scalać w jednej siatce.
+	var tangent: Vector3 = Vector3.RIGHT if absf(normal.x) < 0.9 else Vector3.FORWARD
+	tangent = (tangent - normal * tangent.dot(normal)).normalized()
+	for v: Vector3 in order:
+		tool.set_normal(normal)
+		tool.set_tangent(Plane(tangent, 1.0))
+		tool.set_uv(Vector2(v.x + v.y, v.z + v.y))
+		tool.add_vertex(v)
+
+
+func _append(mesh: Mesh, xform: Transform3D, mat: Material, shadow: bool) -> void:
 	var key: String = "%d|%s|%d" % [mat.get_instance_id(), _chunk_key(xform.origin), int(shadow)]
 	var tool := _tools.get(key) as SurfaceTool
 	if tool == null:

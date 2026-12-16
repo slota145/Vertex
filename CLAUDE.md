@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy, tunele i pomieszczenia)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -61,6 +61,11 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
   opcjonalna niższa przybudówka `annex` na krawędzi `annex_edge`, przerwy w attykach i puste poziomy `floors`
   (`InteriorFloor`: ROOM albo TUNNEL, drzwi jako Vector3(krawędź, środek, szerokość), balkony).
+  **Kształty brył** (koncept F6, `_shape_block`, ziarno `random_seed + 404`): `CityBlock.chamfers` = pionowo ścięte
+  narożniki (obrys `footprint()`, ściany wnętrz `wall_range()`), `notches` = wycięcia w koronie (dach z góry L/T/U),
+  czyli tarasy na wysokości `crown_floor` (3–6 m niżej) ze schodami z korony (`notch_stairs`). Koronę budują
+  `crown_pieces()` (graniastosłupy `CityMeshBuilder.add_prism`), attykę `crown_outline()` + `RooftopKit.parapet_outline()`.
+  `RoofArea.walk` = prostokąt na pewno pod nogami (bez wycięć i ścięć); `get_roofs()` zwraca właśnie te prostokąty.
   Wysokości komórek planuje `_plan_heights` (sąsiad zwykle ±6 m). Wokół bazy `mid_rings` pierścieni dachów
   „średniego poziomu”, połączonych kładkami. **Kładki są zawsze poziome**: różnicę do `stair_max_rise` (6 m)
   pokonują schody na niższym dachu (`RooftopKit.stairs()`, nachylenie `STAIR_SLOPE`, niewidzialna rampa kolizji),
@@ -81,7 +86,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   z przerwami na kładki, rekwizyty, wystające belki, kable, dźwigi. Rekwizyty i wnętrza mają osobne ziarna
   (`random_seed + 202` / `+ 303`).
   `get_roofs()` = dachy brył i przybudówek poza bazą (strażnicy, zlecenia, drony).
-  **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`/`add_collision_box`, na końcu `build()`):
+  **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`/`add_prism`/`add_collision_box`, na końcu `build()`):
   scalone siatki na materiał i kawałek mapy (90 m) + jedno `StaticBody3D` z kształtami na kawałek (budżet telefonu).
   Nie dodawaj geometrii miasta jako osobnych węzłów.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.

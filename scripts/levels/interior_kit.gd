@@ -20,6 +20,8 @@ var crate: StandardMaterial3D
 var rail: StandardMaterial3D
 var frame: StandardMaterial3D
 var accent: StandardMaterial3D
+## Budowany blok (ścięte narożniki przycinają ściany).
+var _block: CityBlock
 
 
 func _init(target: CityMeshBuilder, random: RandomNumberGenerator, lamp: StandardMaterial3D,
@@ -42,6 +44,7 @@ func _init(target: CityMeshBuilder, random: RandomNumberGenerator, lamp: Standar
 ## Buduje bryłę bloku: pełne odcinki i puste poziomy w kolejności od dołu.
 func build_mass(block: CityBlock) -> void:
 	var box: AABB = block.mass
+	_block = block
 	var cursor: float = box.position.y
 	for storey: InteriorFloor in block.floors:
 		_solid(box, cursor, storey.y, block.material)
@@ -54,11 +57,18 @@ func build_mass(block: CityBlock) -> void:
 		for door: Vector3 in storey.doors:
 			_portal(box, storey, door)
 		cursor = storey.y + InteriorFloor.HEIGHT
-	_solid(box, cursor, box.end.y, block.material)
+	_solid(box, cursor, block.solid_top(), block.material)
+	# Korona w kształcie L/T/U nad tarasami w wycięciach.
+	if block.has_notches():
+		for piece: PackedVector2Array in block.crown_pieces():
+			builder.add_prism(piece, block.crown_floor, box.end.y, block.material)
 
 
 func _solid(box: AABB, from: float, to: float, mat: StandardMaterial3D) -> void:
 	if to - from < 0.01:
+		return
+	if _block.has_chamfers():
+		builder.add_prism(_block.footprint(), from, to, mat)
 		return
 	var center: Vector3 = box.get_center()
 	builder.add_box(Transform3D(Basis.IDENTITY, Vector3(center.x, (from + to) * 0.5, center.z)),
@@ -72,6 +82,14 @@ func _axis_box(along_x: bool, along: float, lateral: float, y_center: float, siz
 		return
 	var pos := Vector3(along, y_center, lateral) if along_x else Vector3(lateral, y_center, along)
 	var size := Vector3(size_along, height, size_lateral) if along_x else Vector3(size_lateral, height, size_along)
+	if _block != null and _block.has_chamfers() and collide:
+		# Przy ściętych narożnikach ściany tunelu przycinamy do obrysu bryły.
+		var lo := Vector2(pos.x - size.x * 0.5, pos.z - size.z * 0.5)
+		var hi := Vector2(pos.x + size.x * 0.5, pos.z + size.z * 0.5)
+		var rect := PackedVector2Array([lo, Vector2(hi.x, lo.y), hi, Vector2(lo.x, hi.y)])
+		for part: PackedVector2Array in _block.clip_to_footprint(rect):
+			builder.add_prism(part, y_center - height * 0.5, y_center + height * 0.5, mat)
+		return
 	builder.add_box(Transform3D(Basis.IDENTITY, pos), size, mat, collide, collide)
 
 
@@ -109,7 +127,7 @@ func _tunnel(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D) -> void:
 ## `blind_edge`: ściana bez okien (za nią przybudówka).
 func _room(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D, blind_edge: int) -> void:
 	for edge: int in 4:
-		var span: Vector2 = CityBlock.edge_range(box, edge)
+		var span: Vector2 = _block.wall_range(edge)
 		var cuts: Array[Vector2] = []
 		for door: Vector3 in storey.doors:
 			if int(door.x) == edge:
@@ -126,8 +144,13 @@ func _room(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D, blind_edge
 				_window_wall(box, edge, cursor, cut.x, storey.y, mat)
 			cursor = maxf(cursor, cut.y)
 
+	_chamfer_walls(storey, mat)
 	var center: Vector3 = box.get_center()
 	var inner := Vector2(box.size.x - 2.0 * WALL, box.size.z - 2.0 * WALL)
+	# Świetlówki krótsze o ścięcia, żeby nie wystawały przez ukośne ściany.
+	var trim: float = 0.0
+	for c: float in _block.chamfers:
+		trim = maxf(trim, c)
 	var h: float = InteriorFloor.HEIGHT
 	var y_mid: float = storey.y + h * 0.5
 	var lamp_y: float = storey.y + h - 0.05
@@ -138,13 +161,14 @@ func _room(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D, blind_edge
 		var ring := Vector2(core.x * 0.5 + CORRIDOR * 0.5, core.y * 0.5 + CORRIDOR * 0.5)
 		for s: float in [-1.0, 1.0]:
 			builder.add_box(Transform3D(Basis.IDENTITY, Vector3(center.x, lamp_y, center.z + s * ring.y)),
-					Vector3(inner.x - 2.0, 0.08, 0.4), light, false, false)
+					Vector3(inner.x - 2.0 - 2.0 * trim, 0.08, 0.4), light, false, false)
 			builder.add_box(Transform3D(Basis.IDENTITY, Vector3(center.x + s * ring.x, lamp_y, center.z)),
-					Vector3(0.4, 0.08, inner.y - 2.0), light, false, false)
+					Vector3(0.4, 0.08, inner.y - 2.0 - 2.0 * trim), light, false, false)
 	else:
 		var long_x: bool = inner.x >= inner.y
 		builder.add_box(Transform3D(Basis.IDENTITY, Vector3(center.x, lamp_y, center.z)),
-				Vector3(inner.x - 2.0, 0.08, 0.4) if long_x else Vector3(0.4, 0.08, inner.y - 2.0), light, false, false)
+				Vector3(inner.x - 2.0 - 2.0 * trim, 0.08, 0.4) if long_x else Vector3(0.4, 0.08, inner.y - 2.0 - 2.0 * trim),
+				light, false, false)
 		if minf(inner.x, inner.y) > 9.0:
 			# Dwa filary na długiej osi.
 			for s: float in [-1.0, 1.0]:
@@ -154,12 +178,28 @@ func _room(box: AABB, storey: InteriorFloor, mat: StandardMaterial3D, blind_edge
 	_room_cover(box, storey)
 
 
+## Ukośne ściany w ściętych narożnikach (pełne, bez okien).
+func _chamfer_walls(storey: InteriorFloor, mat: StandardMaterial3D) -> void:
+	var thick: float = WALL * sqrt(2.0)
+	for k: int in 4:
+		var c: float = _block.chamfers[k]
+		if c <= 0.0:
+			continue
+		var q: Vector2 = _block.corner_point(k)
+		var dx := Vector2(-CityBlock.CORNERS[k].x, 0.0)
+		var dz := Vector2(0.0, -CityBlock.CORNERS[k].y)
+		var quad := PackedVector2Array([q + dx * c, q + dx * c + dz * thick, q + dx * thick + dz * c, q + dz * c])
+		builder.add_prism(quad, storey.y, storey.y + InteriorFloor.HEIGHT, mat)
+
+
 ## Zasłony w kątach pomieszczenia, z dala od drzwi.
 func _room_cover(box: AABB, storey: InteriorFloor) -> void:
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+	for k: int in 4:
+		var corner: Vector2 = CityBlock.CORNERS[k]
 		var center: Vector3 = box.get_center()
-		var pos := Vector3(center.x + corner.x * (box.size.x * 0.5 - WALL - 1.8), storey.y,
-				center.z + corner.y * (box.size.z * 0.5 - WALL - 1.8))
+		var inset: float = WALL + 1.8 + _block.chamfers[k] * 0.8
+		var pos := Vector3(center.x + corner.x * (box.size.x * 0.5 - inset), storey.y,
+				center.z + corner.y * (box.size.z * 0.5 - inset))
 		var blocked: bool = false
 		for door: Vector3 in storey.doors:
 			var door_point: Vector3 = CityBlock.edge_point(box, int(door.x), door.y, storey.y)

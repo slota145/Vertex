@@ -8,12 +8,15 @@ const MARGIN: float = 0.6
 const CENTER_SIZE: float = 3.0
 
 var box: AABB
+## Prostokąt na pewno pod nogami (bez wycięć i ściętych narożników); domyślnie cały dach.
+var walk: AABB
 var reserved: Array[Rect2] = []
 
 
-func _init(roof: AABB) -> void:
+func _init(roof: AABB, walkable: AABB = AABB()) -> void:
 	box = roof
-	var center: Vector3 = roof.get_center()
+	walk = roof if walkable.size == Vector3.ZERO else walkable
+	var center: Vector3 = walk.get_center()
 	reserve(rect_around(Vector2(center.x, center.z), Vector2(CENTER_SIZE, CENTER_SIZE)))
 
 

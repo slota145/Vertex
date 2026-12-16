@@ -243,6 +243,68 @@ func parapet(roof: AABB, gaps: Array) -> void:
 		_parapet_segment(roof, edge, cursor, to, top)
 
 
+## Attyka wzdłuż obrysu dachu dowolnego kształtu: odcinki [a: Vector2, b: Vector2, inward: Vector2]
+## (xz, `inward` = w głąb dachu). Odcinki równoległe do osi omijają prostokąty `openings` (przerwy).
+func parapet_outline(segments: Array[Array], top: float, openings: Array[Rect2]) -> void:
+	for segment: Array in segments:
+		var a: Vector2 = segment[0] as Vector2
+		var b: Vector2 = segment[1] as Vector2
+		var inward: Vector2 = segment[2] as Vector2
+		var axis: int = -1
+		if absf(a.x - b.x) < 0.01:
+			axis = 1
+		elif absf(a.y - b.y) < 0.01:
+			axis = 0
+		var pieces: Array[Vector2] = []
+		if axis >= 0:
+			pieces.append(Vector2(minf(a[axis], b[axis]), maxf(a[axis], b[axis])))
+		for opening: Rect2 in openings:
+			if axis < 0:
+				break
+			var across: float = a[1 - axis]
+			if across < opening.position[1 - axis] or across > opening.end[1 - axis]:
+				continue
+			var cut := Vector2(opening.position[axis], opening.end[axis])
+			var rest: Array[Vector2] = []
+			for piece: Vector2 in pieces:
+				if cut.y <= piece.x or cut.x >= piece.y:
+					rest.append(piece)
+					continue
+				if cut.x > piece.x:
+					rest.append(Vector2(piece.x, cut.x))
+				if cut.y < piece.y:
+					rest.append(Vector2(cut.y, piece.y))
+			pieces = rest
+		var offset: Vector2 = inward * PARAPET_THICKNESS * 0.5
+		if axis < 0:
+			_parapet_beam(a + offset, b + offset, top)
+			continue
+		for piece: Vector2 in pieces:
+			if piece.y - piece.x < 0.3:
+				continue
+			var p := Vector2.ZERO
+			var q := Vector2.ZERO
+			p[axis] = piece.x
+			q[axis] = piece.y
+			p[1 - axis] = a[1 - axis]
+			q[1 - axis] = a[1 - axis]
+			_parapet_beam(p + offset, q + offset, top)
+
+
+## Przerwa w attyce (Vector3(krawędź, środek, szerokość)) jako prostokąt dla `parapet_outline`.
+static func gap_rect(roof: AABB, gap: Vector3) -> Rect2:
+	var edge: int = int(gap.x)
+	var point: Vector3 = CityBlock.edge_point(roof, edge, gap.y, 0.0)
+	var along_x: bool = edge >= Edge.MIN_Z
+	var size := Vector2(gap.z, 2.0) if along_x else Vector2(2.0, gap.z)
+	return RoofArea.rect_around(Vector2(point.x, point.z), size)
+
+
+func _parapet_beam(a: Vector2, b: Vector2, top: float) -> void:
+	var y: float = top + PARAPET_HEIGHT * 0.5
+	builder.add_beam(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector2(PARAPET_THICKNESS, PARAPET_HEIGHT), concrete)
+
+
 ## Rekwizyty w wolnych narożnikach dachu (`area` pilnuje, żeby nie weszły na schody, lądowania kładek
 ## i nadbudówki). Zwraca narożniki, które zostały wolne (do dźwigu).
 func roof_props(area: RoofArea, chance: float) -> Array[Vector2]:

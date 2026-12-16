@@ -56,6 +56,33 @@ func _run() -> void:
 	_aim_at(player, base_pos + Vector3(70, 0, -70))
 	await _frames(1)
 	await _shot(out_dir + "/shot_modules.png")
+	# Dach w kształcie L/T/U z tarasem (koncept F6): z góry i z tarasu na schody.
+	var nearest: CityBlock = null
+	for block: CityBlock in level.get("_blocks") as Array[CityBlock]:
+		if block.has_notches() and (nearest == null or block.mass.get_center().distance_to(base_pos)
+				< nearest.mass.get_center().distance_to(base_pos)):
+			nearest = block
+	if nearest != null:
+		var roof_center: Vector3 = nearest.mass.get_center()
+		roof_center.y = nearest.mass.end.y
+		player.global_position = roof_center + Vector3(-16, 22, 16)
+		player.velocity = Vector3.ZERO
+		_aim_at(player, roof_center)
+		await _frames(1)
+		await _shot(out_dir + "/shot_shaped_roof.png")
+		var plan: Dictionary = nearest.notch_stairs[0]
+		var inward: Vector3 = plan["inward"] as Vector3
+		var top: Vector3 = plan["top"] as Vector3
+		var foot: Vector3 = top + inward * (RooftopKit.stairs_run(plan["rise"] as float) + 0.6)
+		foot.y = nearest.crown_floor
+		player.respawn()
+		await _physics_frames(2)
+		player.global_position = foot + Vector3.UP * 0.1
+		player.velocity = Vector3.ZERO
+		await _physics_frames(3)
+		_aim_at(player, top + Vector3.UP * 1.5)
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_terrace.png")
 	var w_start: Vector3 = featured["start"] as Vector3
 	var w_end: Vector3 = featured["end"] as Vector3
 	var w_dir := Vector3(w_end.x - w_start.x, 0.0, w_end.z - w_start.z).normalized()

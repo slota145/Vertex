@@ -70,6 +70,46 @@ func _run() -> void:
 	_check(Merchant.find_near(_player) == null, "na starcie [F] otwiera warsztat, nie handlarza")
 	_check(bodies < 80, "geometria scalona w kawałki (%d ciał statycznych)" % bodies)
 
+	# Kształty dachów (koncept F6): korony L/T/U z tarasami i ścięte narożniki.
+	var shapes: Dictionary = {"L": 0, "T": 0, "U": 0}
+	var chamfered: Array[CityBlock] = []
+	var notched: Array[CityBlock] = []
+	for block: CityBlock in blocks:
+		if block.has_chamfers():
+			chamfered.append(block)
+		if block.has_notches():
+			notched.append(block)
+			shapes[_shape_name(block)] = (shapes[_shape_name(block)] as int) + 1
+	print("  kształty dachów: %s, ścięte narożniki: %d" % [shapes, chamfered.size()])
+	_check(notched.size() >= 4, "dachy z uskokami (L/T/U): %d" % notched.size())
+	var kinds: int = 0
+	for key: String in shapes.keys():
+		kinds += int((shapes[key] as int) > 0)
+	_check(kinds >= 2, "co najmniej dwa rodzaje kształtów dachu: %s" % shapes)
+	_check(chamfered.size() >= 3, "budynki ze ściętymi narożnikami: %d" % chamfered.size())
+	var stairs_ok: bool = true
+	for block: CityBlock in notched:
+		stairs_ok = stairs_ok and block.notch_stairs.size() == block.notches.size()
+	_check(stairs_ok, "każdy taras w wycięciu ma schody na koronę")
+	# Środek każdego dachu (cele zleceń, strażnicy) ma pod sobą dach, a nie przepaść.
+	var space: PhysicsDirectSpaceState3D = _city.get_world_3d().direct_space_state
+	var holes: Array[String] = []
+	var roofs: Array[AABB] = _city.call("get_roofs") as Array[AABB]
+	for roof: AABB in roofs:
+		for offset: Vector2 in [Vector2.ZERO, Vector2(0.45, 0.45), Vector2(-0.45, 0.45), Vector2(0.45, -0.45),
+				Vector2(-0.45, -0.45)]:
+			var c: Vector3 = roof.get_center() + Vector3(offset.x * (roof.size.x - 3.0), 0.0, offset.y * (roof.size.z - 3.0))
+			var query := PhysicsRayQueryParameters3D.create(Vector3(c.x, roof.end.y + 0.5, c.z),
+					Vector3(c.x, roof.end.y - 2.0, c.z), 1)
+			var hit: Dictionary = space.intersect_ray(query)
+			if hit.is_empty():
+				holes.append("%s" % Vector3(c.x, roof.end.y, c.z))
+	_check(holes.is_empty(), "dachy z listy celów są pod nogami (%d dachów, dziury: %s)" % [roofs.size(), holes])
+	if not notched.is_empty():
+		await _walk_notch_stairs(notched[0])
+	if not chamfered.is_empty():
+		await _test_chamfer_mantle(chamfered[0])
+
 	# Z hali bazy prosto przez punkt kontrolny i bramę, kładką na dach przed bazą.
 	var gate_walkway: Dictionary = from_base[0]
 	var gate_roof: AABB = gate_walkway["from_box"] as AABB
@@ -237,7 +277,9 @@ func _test_parapet_mantle(block: CityBlock) -> void:
 	var roof: AABB = block.mass
 	var edge: int = -1
 	for candidate: int in 4:
-		var used: bool = candidate == block.annex_edge
+		var mid: float = (CityBlock.edge_range(roof, candidate).x + CityBlock.edge_range(roof, candidate).y) * 0.5
+		var used: bool = candidate == block.annex_edge or (block.edge_notched(candidate, mid + 5.0, 1.0)
+				and block.edge_notched(candidate, mid - 5.0, 1.0))
 		for gap: Vector3 in block.mass_gaps:
 			used = used or int(gap.x) == candidate
 		if not used:
@@ -248,7 +290,10 @@ func _test_parapet_mantle(block: CityBlock) -> void:
 		return
 	var span: Vector2 = CityBlock.edge_range(roof, edge)
 	var outward: Vector3 = CityBlock.outward(edge)
-	var pos: Vector3 = CityBlock.edge_point(roof, edge, (span.x + span.y) * 0.5 + 5.0, roof.end.y - 1.2) + outward * 0.45
+	var lateral: float = (span.x + span.y) * 0.5 + 5.0
+	if block.edge_notched(edge, lateral, 1.0):
+		lateral = (span.x + span.y) * 0.5 - 5.0
+	var pos: Vector3 = CityBlock.edge_point(roof, edge, lateral, roof.end.y - 1.2) + outward * 0.45
 	_player.global_position = pos
 	_player.velocity = Vector3.ZERO
 	_player.set_view_angles(atan2(outward.x, outward.z), 0.0)
@@ -260,6 +305,62 @@ func _test_parapet_mantle(block: CityBlock) -> void:
 	var inside: bool = _inside_xz(p, roof.grow(-RooftopKit.PARAPET_THICKNESS))
 	_check(inside and absf(p.y - roof.end.y) < 0.3,
 			"wejście na dach z attyką: gracz ląduje za murkiem (y %.1f, dach %.1f)" % [p.y, roof.end.y])
+
+
+## L = jedno wycięcie w narożniku, T = dwa, U = wycięcie w środku krawędzi.
+func _shape_name(block: CityBlock) -> String:
+	if block.notches.size() > 1:
+		return "T"
+	var notch: AABB = block.notches[0]
+	var touching: int = 0
+	for edge: int in 4:
+		touching += int(CityBlock.edge_point(notch, edge, 0.0, 0.0).distance_to(
+				CityBlock.edge_point(block.mass, edge, 0.0, 0.0)) < 0.01)
+	return "L" if touching >= 2 else "U"
+
+
+## Z tarasu w wycięciu schodami na koronę i z powrotem.
+func _walk_notch_stairs(block: CityBlock) -> void:
+	var plan: Dictionary = block.notch_stairs[0]
+	var top: Vector3 = plan["top"] as Vector3
+	var inward: Vector3 = plan["inward"] as Vector3
+	var run: float = RooftopKit.stairs_run(plan["rise"] as float)
+	var bottom: Vector3 = top + inward * (run + 1.5)
+	bottom.y = block.crown_floor
+	await _walk(bottom, -inward, run + 4.5)
+	var p: Vector3 = _player.global_position
+	var notch: AABB = block.notches[int(plan["notch"])]
+	_check(absf(p.y - block.mass.end.y) < 0.3 and _inside_xz(p, block.mass) and not _inside_xz(p, notch),
+			"z tarasu (%.1f m) schodami na koronę %s (y %.1f, cel %.1f)" % [block.crown_floor, _shape_name(block),
+			p.y, block.mass.end.y])
+	await _walk(top - inward * 2.0 + Vector3.UP * 0.05, inward, run + 3.5)
+	p = _player.global_position
+	_check(absf(p.y - block.crown_floor) < 0.3 and _inside_xz(p, notch),
+			"z korony schodami w dół na taras (y %.1f, cel %.1f)" % [p.y, block.crown_floor])
+
+
+## Wejście na dach przez ukośną attykę ściętego narożnika.
+func _test_chamfer_mantle(block: CityBlock) -> void:
+	var k: int = 0
+	while block.chamfers[k] <= 0.0:
+		k += 1
+	var c: float = block.chamfers[k]
+	var q: Vector2 = block.corner_point(k)
+	var out: Vector2 = CityBlock.CORNERS[k].normalized()
+	var face: Vector2 = q - CityBlock.CORNERS[k] * c * 0.5
+	var top: float = block.mass.end.y
+	_player.respawn()
+	await _frames(2)
+	_player.global_position = Vector3(face.x + out.x * 0.45, top - 1.2, face.y + out.y * 0.45)
+	_player.velocity = Vector3.ZERO
+	_player.set_view_angles(atan2(out.x, out.y), 0.0)
+	Input.action_press(&"move_forward")
+	await _frames(60)
+	Input.action_release(&"move_forward")
+	await _frames(10)
+	var p: Vector3 = _player.global_position
+	_check(absf(p.y - top) < 0.3 and _inside_xz(p, block.mass),
+			"wejście na dach przez ściętą krawędź (y %.1f, dach %.1f)" % [p.y, top])
 
 
 func _frames(count: int) -> void:

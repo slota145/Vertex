@@ -239,7 +239,8 @@ w powietrze, a strzał w locie go kończy.
        chłodnie, anteny satelitarne, szklarnia, rusztowanie, lądowisko. Rezerwacja miejsca (`RoofArea`):
        środek dachu wolny dla zleceń, lądowania kładek wolne. Drabiny tylko jako ozdoba.
      - ✅ Portale drzwi w fasadach z cyjanowym paskiem światła.
-     - 📝 Dachy w kształcie L/T/U i ścięte narożniki (koncept F6).
+     - ✅ **Dachy w kształcie L/T/U** (koncept F6): wycięcia w koronie to tarasy 3–6 m niżej ze schodami
+       z korony; **ścięte narożniki** brył na całej wysokości (także we wnętrzach).
      - ✅ **Attyki** (murki 1 m) na krawędziach dachów z przerwami na kładki: zasłona i krawędź do wejścia.
      - ✅ **Zasłony na dachach** w narożnikach: zbiorniki na wodę na nóżkach, klimatyzatory, wyjścia z klatek
        schodowych, rury, skrzynie, anteny. Wystające dwuteowniki nad ulicę, zwisające kable, 2 dźwigi

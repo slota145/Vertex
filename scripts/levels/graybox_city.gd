@@ -11,6 +11,7 @@ extends Node3D
 
 const GUARD_SCENE: PackedScene = preload("res://scenes/enemies/guard.tscn")
 const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
+const NOTCH_STAIR_WIDTH: float = 2.4
 
 @export var random_seed: int = 1337
 @export var grid_size: int = 7
@@ -37,6 +38,9 @@ const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 @export var annex_min_height: float = 40.0
 ## Największa różnica wysokości pokonywana schodami na końcu kładki (dalej = kładka do drzwi wyższego budynku).
 @export var stair_max_rise: float = 6.0
+## Kształty dachów (koncept F6): szansa na koronę L/T/U z niższymi tarasami i na ścięte narożniki.
+@export var notch_chance: float = 0.6
+@export var chamfer_chance: float = 0.45
 @export var walkway_max_roof: float = 80.0
 @export var walkway_chance_mid: float = 0.65
 @export var walkway_chance_outer: float = 0.2
@@ -90,6 +94,7 @@ var _base_kit: BaseKit
 ## Krawędź bryły bazy z bramą i blok, z którego dachu prowadzi do niej kładka.
 var _gate_edge: int = RooftopKit.Edge.MIN_Z
 var _gate_block: int = -1
+var _shape_rng := RandomNumberGenerator.new()
 
 @onready var player: Player = %Player
 
@@ -120,11 +125,11 @@ func _ready() -> void:
 	_spawn_drones()
 
 
-## Wszystkie dachy (bryły i przybudówki) poza bazą.
+## Wszystkie dachy (bryły, tarasy w wycięciach i przybudówki) poza bazą: prostokąty na pewno pod nogami.
 func get_roofs(max_top: float = INF) -> Array[AABB]:
 	var roofs: Array[AABB] = []
 	for area: RoofArea in _roof_areas(max_top):
-		roofs.append(area.box)
+		roofs.append(area.walk)
 	return roofs
 
 
@@ -142,6 +147,9 @@ func _roof_areas(max_top: float = INF) -> Array[RoofArea]:
 		var block: CityBlock = _blocks[index]
 		if block.mass.end.y <= max_top:
 			areas.append(block.area(false))
+		for k: int in block.notches.size():
+			if block.crown_floor <= max_top:
+				areas.append(block.notch_area(k))
 		if block.has_annex() and block.annex.end.y <= max_top:
 			areas.append(block.area(true))
 	return areas
@@ -258,6 +266,11 @@ func _plan_blocks() -> void:
 			if _cell_block[_cell_index(cell)] >= 0:
 				continue
 			_maybe_annex(_blocks[_new_block([cell], _cell_height(cell))])
+	# Osobne ziarno, żeby kształty nie przesuwały reszty losowań.
+	_shape_rng.seed = random_seed + 404
+	for index: int in _blocks.size():
+		if index != _base_block and index != _gate_block:
+			_shape_block(_blocks[index])
 
 
 func _ring(cell: Vector2i) -> int:
@@ -363,6 +376,173 @@ func _maybe_annex(block: CityBlock) -> void:
 	var area: RoofArea = block.area(true)
 	area.reserve(RoofArea.rect_inward(CityBlock.edge_point(annex, inner, door_center, annex.end.y),
 			-CityBlock.outward(inner), 3.0, InteriorFloor.DOOR_WIDTH + 1.0))
+
+
+# --- kształty dachów ----------------------------------------------------------------------------
+
+## Korona L (wycięty narożnik), T (dwa narożniki przy jednej krawędzi) albo U (środek krawędzi):
+## wycięcia to tarasy niżej o 3–6 m, ze schodami z korony. Potem ścięte narożniki na całej wysokości.
+func _shape_block(block: CityBlock) -> void:
+	var rng: RandomNumberGenerator = _shape_rng
+	var box: AABB = block.mass
+	if box.end.y <= walkway_max_roof and minf(box.size.x, box.size.z) >= 16.0 and rng.randf() < notch_chance:
+		_plan_notches(block)
+	if rng.randf() < chamfer_chance:
+		_plan_chamfers(block)
+	# Schody i podest na koronie zajęte, zanim przyjdą kładki i moduły (po ustaleniu kształtu).
+	for plan: Dictionary in block.notch_stairs:
+		var top: Vector3 = plan["top"] as Vector3
+		var inward: Vector3 = plan["inward"] as Vector3
+		block.area(false).reserve(RoofArea.rect_inward(top, -inward, 2.5, NOTCH_STAIR_WIDTH + 1.0))
+		block.notch_area(plan["notch"] as int).reserve(RoofArea.rect_inward(top, inward,
+				RooftopKit.stairs_run(plan["rise"] as float) + 0.6, NOTCH_STAIR_WIDTH + 0.8))
+
+
+func _plan_chamfers(block: CityBlock) -> void:
+	var rng: RandomNumberGenerator = _shape_rng
+	var box: AABB = block.mass
+	var c: float = minf(rng.randf_range(2.5, 4.5), minf(box.size.x, box.size.z) * 0.18)
+	var pattern: int = rng.randi() % 3
+	var pick_edge: int = rng.randi() % 4
+	for k: int in 4:
+		var corner: Vector2 = CityBlock.CORNERS[k]
+		var on_annex: bool = block.has_annex() and _corner_on_edge(corner, block.annex_edge)
+		var in_notch: bool = false
+		var q: Vector2 = block.corner_point(k)
+		for notch: AABB in block.notches:
+			in_notch = in_notch or (q.x >= notch.position.x - 0.01 and q.x <= notch.end.x + 0.01
+					and q.y >= notch.position.z - 0.01 and q.y <= notch.end.z + 0.01)
+		if on_annex or in_notch:
+			continue
+		# Wszystkie narożniki, dwa przy jednej krawędzi albo co drugi losowo.
+		var chosen: bool = pattern == 0 or (pattern == 1 and _corner_on_edge(corner, pick_edge)) \
+				or (pattern == 2 and rng.randf() < 0.5)
+		if chosen:
+			block.chamfers[k] = c
+
+
+func _corner_on_edge(corner: Vector2, edge: int) -> bool:
+	match edge:
+		RooftopKit.Edge.MIN_X:
+			return corner.x < 0.0
+		RooftopKit.Edge.MAX_X:
+			return corner.x > 0.0
+		RooftopKit.Edge.MIN_Z:
+			return corner.y < 0.0
+		_:
+			return corner.y > 0.0
+
+
+func _plan_notches(block: CityBlock) -> void:
+	var rng: RandomNumberGenerator = _shape_rng
+	var box: AABB = block.mass
+	var edges: Array[int] = []
+	for e: int in 4:
+		if e != block.annex_edge:
+			edges.append(e)
+	var edge: int = edges[rng.randi() % edges.size()]
+	var span: Vector2 = CityBlock.edge_range(box, edge)
+	var length: float = span.y - span.x
+	var depth_max: float = box.size.x if edge <= RooftopKit.Edge.MAX_X else box.size.z
+	var rects: Array[AABB] = []
+	var kind: int = rng.randi() % 3
+	if block.cells.size() > 1 and rng.randf() < 0.5:
+		kind = 2
+	# Krawędzie prostopadłe do `edge` (na końcach odcinka).
+	var low_side: int = RooftopKit.Edge.MIN_Z if edge <= RooftopKit.Edge.MAX_X else RooftopKit.Edge.MIN_X
+	var sides: Array[int] = [low_side, low_side + 1]
+	match kind:
+		0:
+			# L: jeden narożnik.
+			var at_low: bool = rng.randf() < 0.5
+			if sides[0 if at_low else 1] == block.annex_edge:
+				at_low = not at_low
+			var width: float = length * rng.randf_range(0.3, 0.42)
+			var from: float = span.x if at_low else span.y - width
+			rects.append(_notch_rect(box, edge, from, from + width, depth_max * rng.randf_range(0.3, 0.42)))
+		1:
+			# T: oba narożniki krawędzi, środek zostaje.
+			if block.annex_edge in sides:
+				return
+			var depth: float = depth_max * rng.randf_range(0.3, 0.42)
+			var width: float = length * rng.randf_range(0.24, 0.32)
+			rects.append(_notch_rect(box, edge, span.x, span.x + width, depth))
+			rects.append(_notch_rect(box, edge, span.y - width, span.y, depth))
+		_:
+			# U: środek krawędzi.
+			var width: float = length * rng.randf_range(0.3, 0.42)
+			var mid: float = (span.x + span.y) * 0.5 + length * rng.randf_range(-0.06, 0.06)
+			rects.append(_notch_rect(box, edge, mid - width * 0.5, mid + width * 0.5,
+					depth_max * rng.randf_range(0.28, 0.4)))
+	# Wysokość uskoku: największa, przy której schody zmieszczą się w każdym tarasie i nad wnętrzami.
+	var lowest: float = 0.0
+	for storey: InteriorFloor in block.floors:
+		lowest = maxf(lowest, storey.y + InteriorFloor.HEIGHT + CityBlock.MIN_ROOF_ABOVE)
+	for rise: float in [6.0, 4.5, 3.0]:
+		if box.end.y - rise < lowest:
+			continue
+		var plans: Array[Dictionary] = []
+		for rect: AABB in rects:
+			var plan: Dictionary = _notch_stair_plan(box, rect, rise)
+			if plan.is_empty():
+				break
+			plans.append(plan)
+		if plans.size() < rects.size():
+			continue
+		block.crown_floor = box.end.y - rise
+		for k: int in rects.size():
+			var rect: AABB = rects[k]
+			rect.size.y = block.crown_floor
+			block.notches.append(rect)
+			plans[k]["notch"] = k
+			block.notch_stairs.append(plans[k])
+		return
+
+
+## Prostokąt wycięcia przy krawędzi `edge`, od `from` do `to` wzdłuż niej, w głąb na `depth`.
+func _notch_rect(box: AABB, edge: int, from: float, to: float, depth: float) -> AABB:
+	match edge:
+		RooftopKit.Edge.MIN_X:
+			return AABB(Vector3(box.position.x, 0.0, from), Vector3(depth, box.size.y, to - from))
+		RooftopKit.Edge.MAX_X:
+			return AABB(Vector3(box.end.x - depth, 0.0, from), Vector3(depth, box.size.y, to - from))
+		RooftopKit.Edge.MIN_Z:
+			return AABB(Vector3(from, 0.0, box.position.z), Vector3(to - from, box.size.y, depth))
+		_:
+			return AABB(Vector3(from, 0.0, box.end.z - depth), Vector3(to - from, box.size.y, depth))
+
+
+## Schody z korony w dół do tarasu: przy tej wewnętrznej ścianie wycięcia, która daje najwięcej miejsca.
+## Puste, jeśli się nie mieszczą.
+func _notch_stair_plan(box: AABB, notch: AABB, rise: float) -> Dictionary:
+	var run: float = RooftopKit.stairs_run(rise) + 1.0
+	var best: Dictionary = {}
+	var best_room: float = -INF
+	for edge: int in 4:
+		# Ściana wycięcia leżąca w środku bryły (nie na jej obrysie) = krawędź korony.
+		var side_point: Vector3 = CityBlock.edge_point(notch, edge, 0.0, 0.0)
+		var outer: Vector3 = CityBlock.edge_point(box, edge, 0.0, 0.0)
+		if side_point.distance_to(outer) < 0.01:
+			continue
+		var along: Vector2 = CityBlock.edge_range(notch, edge)
+		var depth: float = notch.size.x if edge <= RooftopKit.Edge.MAX_X else notch.size.z
+		if depth < run or along.y - along.x < NOTCH_STAIR_WIDTH + 2.0:
+			continue
+		var room: float = depth - run
+		if room <= best_room:
+			continue
+		best_room = room
+		# Schody przy końcu ściany bliżej obrysu bryły (środek tarasu zostaje wolny).
+		var c: float = (along.x + along.y) * 0.5
+		var to_outer: float = along.x + NOTCH_STAIR_WIDTH * 0.5 + 1.0
+		var box_span: Vector2 = CityBlock.edge_range(box, edge)
+		if absf(along.y - box_span.y) < absf(along.x - box_span.x):
+			to_outer = along.y - NOTCH_STAIR_WIDTH * 0.5 - 1.0
+		if along.y - along.x > NOTCH_STAIR_WIDTH + 6.0:
+			c = to_outer
+		best = {"top": CityBlock.edge_point(notch, edge, c, box.end.y), "inward": -CityBlock.outward(edge),
+				"rise": rise}
+	return best
 
 
 # --- kładki ---------------------------------------------------------------------------------------
@@ -569,7 +749,7 @@ func _can_host(block_index: int) -> bool:
 
 ## Czy na tej wysokości i ścianie są już drzwi blisko `center`.
 func _door_blocked(block: CityBlock, level: float, edge: int, center: float) -> bool:
-	var span: Vector2 = CityBlock.edge_range(block.mass, edge)
+	var span: Vector2 = block.wall_range(edge)
 	if center < span.x + InteriorFloor.DOOR_WIDTH or center > span.y - InteriorFloor.DOOR_WIDTH:
 		return true
 	for storey: InteriorFloor in block.floors:
@@ -627,7 +807,10 @@ func _maybe_connect(a_index: int, b_index: int, along_x: bool) -> void:
 		var pos := Vector3.ZERO
 		pos[axis] = (start + finish) * 0.5
 		pos.y = _rng.randf_range(15.0, top - 2.0)
-		var lateral: float = clampf(c + _rng.randf_range(-6.0, 6.0), lo + 1.0, hi - 1.0)
+		var wall_a: Vector2 = a.wall_range(edge_a)
+		var wall_b: Vector2 = b.wall_range(edge_b)
+		var lateral: float = clampf(c + _rng.randf_range(-6.0, 6.0), maxf(lo, maxf(wall_a.x, wall_b.x)) + 1.0,
+				minf(hi, minf(wall_a.y, wall_b.y)) - 1.0)
 		if along_x:
 			pos.z = lateral
 		else:
@@ -685,7 +868,9 @@ func _extend_tunnel(index: int, storey: InteriorFloor) -> void:
 	var block: CityBlock = _blocks[index]
 	var exit_edge: int = int(storey.doors[0].x) ^ 1
 	var c: float = storey.doors[0].y
-	if exit_edge == block.annex_edge:
+	var exit_span: Vector2 = block.wall_range(exit_edge)
+	if exit_edge == block.annex_edge or c < exit_span.x + InteriorFloor.DOOR_WIDTH \
+			or c > exit_span.y - InteriorFloor.DOOR_WIDTH:
 		return
 	var point: Vector3 = CityBlock.edge_point(block.mass, exit_edge, c, storey.y)
 	var out: Vector3 = CityBlock.outward(exit_edge)
@@ -732,7 +917,7 @@ func _build_blocks() -> void:
 		_interiors.build_mass(block)
 		if block.has_annex():
 			_add_box(block.annex.get_center(), block.annex.size, block.material)
-		_decorate_building(block.mass, block.material)
+		_decorate_building(block)
 
 
 ## Attyki, moduły dachów, rekwizyty, wystające belki i dźwigi.
@@ -741,7 +926,10 @@ func _build_roofs() -> void:
 	var cranes_left: int = crane_count
 	for index: int in _blocks.size():
 		var block: CityBlock = _blocks[index]
-		_kit.parapet(block.mass, block.mass_gaps)
+		if block.is_shaped():
+			_build_shaped_roof(block)
+		else:
+			_kit.parapet(block.mass, block.mass_gaps)
 		if block.has_annex():
 			_kit.parapet(block.annex, block.annex_gaps)
 		if index == _base_block:
@@ -755,8 +943,12 @@ func _build_roofs() -> void:
 			count -= 1
 		_modules.decorate(area, count, forbidden)
 		var free: Array[Vector2] = _kit.roof_props(area, prop_chance)
+		var none: Array[int] = []
+		for k: int in block.notches.size():
+			if _kit.rng.randf() < 0.5:
+				_modules.decorate(block.notch_area(k), 1, none)
+			_kit.roof_props(block.notch_area(k), prop_chance * 0.6)
 		if block.has_annex():
-			var none: Array[int] = []
 			if _kit.rng.randf() < 0.5:
 				_modules.decorate(block.area(true), 1, none)
 			_kit.roof_props(block.area(true), prop_chance * 0.6)
@@ -775,26 +967,60 @@ func _build_roofs() -> void:
 			var used: bool = edge == block.annex_edge
 			for gap: Vector3 in block.mass_gaps:
 				used = used or int(gap.x) == edge
-			if not used:
+			var span: Vector2 = CityBlock.edge_range(roof, edge)
+			var lateral: float = (span.x + span.y) * 0.5 + _kit.rng.randf_range(-3.0, 3.0)
+			if not used and not block.edge_notched(edge, lateral, 2.0):
 				var out: Vector3 = CityBlock.outward(edge)
-				var span: Vector2 = CityBlock.edge_range(roof, edge)
-				var base: Vector3 = CityBlock.edge_point(roof, edge,
-						(span.x + span.y) * 0.5 + _kit.rng.randf_range(-3.0, 3.0), roof.end.y - 0.4)
+				var base: Vector3 = CityBlock.edge_point(roof, edge, lateral, roof.end.y - 0.4)
 				_kit.cantilever(base, out, _kit.rng.randf_range(4.0, 7.0))
 
 
-func _decorate_building(box: AABB, mat: StandardMaterial3D) -> void:
+## Dach bloku o kształcie L/T/U albo ze ściętymi narożnikami: attyka po obrysie korony (z przerwami
+## na kładki i schody), schody z korony na tarasy w wycięciach i attyki tarasów od strony ulicy.
+func _build_shaped_roof(block: CityBlock) -> void:
+	var box: AABB = block.mass
+	var openings: Array[Rect2] = []
+	for gap: Vector3 in block.mass_gaps:
+		openings.append(RooftopKit.gap_rect(box, gap))
+	for plan: Dictionary in block.notch_stairs:
+		var top: Vector3 = plan["top"] as Vector3
+		var inward: Vector3 = plan["inward"] as Vector3
+		openings.append(RoofArea.rect_inward(top - inward, inward, 2.0, NOTCH_STAIR_WIDTH + 0.2))
+		_kit.stairs(top, inward, plan["rise"] as float, NOTCH_STAIR_WIDTH)
+	_kit.parapet_outline(block.crown_outline(), box.end.y, openings)
+	var none: Array[Rect2] = []
+	for notch: AABB in block.notches:
+		var segments: Array[Array] = []
+		for edge: int in 4:
+			var side: Vector3 = CityBlock.edge_point(notch, edge, 0.0, 0.0)
+			if side.distance_to(CityBlock.edge_point(box, edge, 0.0, 0.0)) > 0.01:
+				continue
+			var span: Vector2 = CityBlock.edge_range(notch, edge)
+			var a: Vector3 = CityBlock.edge_point(notch, edge, span.x, 0.0)
+			var b: Vector3 = CityBlock.edge_point(notch, edge, span.y, 0.0)
+			var inward: Vector3 = -CityBlock.outward(edge)
+			segments.append([Vector2(a.x, a.z), Vector2(b.x, b.z), Vector2(inward.x, inward.z)])
+		_kit.parapet_outline(segments, block.crown_floor, none)
+
+
+func _decorate_building(block: CityBlock) -> void:
+	var box: AABB = block.mass
+	var mat: StandardMaterial3D = block.material
 	var center: Vector3 = box.get_center()
 	var top: float = box.end.y
 	# Wąska „korona” na wysokich budynkach.
-	if top > 70.0:
+	if top > 70.0 and not block.has_notches():
 		var crown := Vector3(box.size.x * 0.55, _rng.randf_range(8.0, 20.0), box.size.z * 0.55)
 		_add_box(Vector3(center.x, top + crown.y * 0.5, center.z), crown, mat)
 	# Świecący pas na fasadzie (cyjan = korporacja, pomarańcz = opór).
 	if _rng.randf() < 0.35:
 		var band := Vector3(box.size.x + 0.2, 0.5, box.size.z + 0.2)
 		var band_mat: StandardMaterial3D = _cyan if _rng.randf() < 0.7 else _orange
-		_add_visual_box(Vector3(center.x, _rng.randf_range(0.3, 0.9) * top, center.z), band, band_mat)
+		var band_y: float = minf(_rng.randf_range(0.3, 0.9) * top, block.solid_top() - 1.0)
+		if block.has_chamfers():
+			_builder.add_prism(block.footprint(0.1), band_y - 0.25, band_y + 0.25, band_mat, false, false)
+		else:
+			_add_visual_box(Vector3(center.x, band_y, center.z), band, band_mat)
 
 
 ## Baza w hali: strefa bazy (łup, warsztat, bezpieczeństwo), handlarz, start gracza.
@@ -830,7 +1056,7 @@ func _spawn_guards() -> void:
 	var start: Vector3 = _cell_center(mid, mid)
 	var candidates: Array[RoofArea] = _roof_areas(guard_max_roof)
 	candidates.sort_custom(func(a: RoofArea, b: RoofArea) -> bool:
-		return a.box.get_center().distance_squared_to(start) < b.box.get_center().distance_squared_to(start))
+		return a.walk.get_center().distance_squared_to(start) < b.walk.get_center().distance_squared_to(start))
 	var placed: int = 0
 	for area: RoofArea in candidates:
 		if placed >= guard_count:
@@ -838,7 +1064,7 @@ func _spawn_guards() -> void:
 		var spot: Vector3 = _guard_spot(area, start)
 		if not spot.is_finite():
 			continue
-		var roof: AABB = area.box
+		var roof: AABB = area.walk
 		var guard := GUARD_SCENE.instantiate() as GuardEnemy
 		guard.position = spot + Vector3.UP * 0.05
 		var look: Vector3 = start - guard.position
@@ -852,7 +1078,7 @@ func _spawn_guards() -> void:
 
 ## Wolne miejsce na strażnika: najpierw krawędź od strony bazy, potem pozostałe; Vector3.INF = brak.
 func _guard_spot(area: RoofArea, start: Vector3) -> Vector3:
-	var roof: AABB = area.box
+	var roof: AABB = area.walk
 	var center: Vector3 = roof.get_center()
 	var to_start := Vector3(start.x - center.x, 0.0, start.z - center.z)
 	var offsets: Array[Vector3] = []
@@ -875,8 +1101,11 @@ func _spawn_drones() -> void:
 	rng.seed = random_seed + 101
 	var mid: int = grid_size / 2
 	var start: Vector3 = _cell_center(mid, mid)
-	var roofs: Array[AABB] = get_roofs()
-	roofs.append(_blocks[_base_block].mass)
+	var roofs: Array[AABB] = []
+	for block: CityBlock in _blocks:
+		roofs.append(block.mass)
+		if block.has_annex():
+			roofs.append(block.annex)
 	for k: int in drone_count:
 		var angle: float = TAU * (float(k) + rng.randf_range(-0.3, 0.3)) / float(drone_count)
 		var dist: float = rng.randf_range(drone_min_distance, drone_max_distance)
