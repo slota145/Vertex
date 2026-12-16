@@ -19,6 +19,7 @@ func _run() -> void:
 	var player := level.get_node("%Player") as Player
 	await _frames(20)
 	await _shot(out_dir + "/shot_spawn.png")
+	await _safehouse_shots(level as GrayboxCity, player, out_dir)
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
@@ -461,6 +462,39 @@ func _turret_hound_shots(city: GrayboxCity, player: Player, out_dir: String) -> 
 
 
 ## Ciężki mech: ładowanie rakiet (kręgi na ziemi) i salwa w locie; pasek zdrowia na HUD.
+## Kryjówka ruchu oporu: zamknięta (wymagania), otwarta i zakładka RUCH OPORU w oknie bazy.
+func _safehouse_shots(city: GrayboxCity, player: Player, out_dir: String) -> void:
+	if city.patrol_network == null:
+		await city.patrol_network_ready
+	var houses: Array[Safehouse] = Safehouse.find_all(get_tree())
+	if houses.is_empty():
+		return
+	var house: Safehouse = houses[0]
+	Inventory.stash_credits = 420
+	Inventory.stash_keycards = 1
+	Inventory.add_influence(95)
+	player.global_transform = house.get_spawn_transform()
+	player.velocity = Vector3.ZERO
+	await _physics_frames(4)
+	_aim_at(player, house.terminal_point + Vector3.UP * 1.0)
+	await _physics_frames(6)
+	await _shot(out_dir + "/shot_safehouse_locked.png")
+	house.try_unlock()
+	await _physics_frames(20)
+	await _shot(out_dir + "/shot_safehouse.png")
+	var workshop := city.get_node("%Workshop") as Control
+	Inventory.stash_credits = 880
+	Inventory.buy_project(&"informants")
+	workshop.call("open")
+	workshop.call("_select_kind", &"resistance")
+	await _frames(4)
+	await _shot(out_dir + "/shot_resistance.png")
+	workshop.call("close")
+	Inventory.reset()
+	player.respawn()
+	await _physics_frames(4)
+
+
 func _mech_shots(city: GrayboxCity, player: Player, out_dir: String) -> void:
 	var mech: MechEnemy = null
 	for node: Node in get_tree().get_nodes_in_group("enemies"):

@@ -59,6 +59,11 @@ func _ready() -> void:
 	# Ten sam przycisk interakcji poza bazą przyjmuje sygnał ze zleceniem.
 	var accept: TouchButton = _add_button(&"interact", "PRZYJ-\nMIJ", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
 	accept.enabled_check = _has_signal
+	# W zamkniętej kryjówce ten sam przycisk ją otwiera.
+	var unlock: TouchButton = _add_button(&"interact", "OTWÓRZ", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
+	unlock.enabled_check = func() -> bool:
+		var safehouse: Safehouse = Safehouse.find_current(get_tree())
+		return safehouse != null and not safehouse.is_unlocked()
 	EventBus.contract_signal_changed.connect(func(_c: RefCounted) -> void: queue_redraw())
 	# Zapasy od handlarza: widoczne tylko, gdy coś zostało.
 	var medkit: TouchButton = _add_button(&"use_medkit", "APT.", Vector2(0, 1), Vector2(330, -540), 50.0, false)
@@ -68,9 +73,16 @@ func _ready() -> void:
 	Inventory.shop_changed.connect(queue_redraw)
 
 
+func _process(_delta: float) -> void:
+	# Wejście do zamkniętej kryjówki nie ma sygnału: przycisk OTWÓRZ sprawdzamy co kilka klatek.
+	if visible and Engine.get_process_frames() % 15 == 0:
+		queue_redraw()
+
+
 func _has_signal() -> bool:
 	var contracts := get_tree().get_first_node_in_group("contracts") as ContractManager
-	return not Inventory.in_base and contracts != null and contracts.pending_signal != null
+	return not Inventory.in_base and contracts != null and contracts.pending_signal != null \
+			and Safehouse.find_current(get_tree()) == null
 
 
 func _notification(what: int) -> void:

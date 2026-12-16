@@ -11,6 +11,7 @@ reward_min_rarity = &"rare"
 reward_scrap_min = 10
 reward_scrap_max = 16
 reward_credits_min = 120
+reward_keycards = 1
 reward_credits_max = 180
 min_distance = 70.0
 max_distance = 170.0

@@ -38,12 +38,12 @@ więc nowe wersje instalują się jako aktualizacja. **Nigdy nie używać go do 
 
 ```
 scenes/       .tscn — main/, levels/, player/, weapons/, enemies/, loot/, ui/
-scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, contracts/, shop/, ui/
-resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, contracts/, shop/, items/, enemies/
+scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, contracts/, shop/, resistance/, ui/
+resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, contracts/, shop/, resistance/, items/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia i handlarz (etap 4)
+## Aktualny stan: ruch (etap 1), walka: karabin, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -210,6 +210,23 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Wspólny wygląd okien: `UiStyle` (`scripts/ui/ui_style.gd`).
   Stałe ulepszenia: `Inventory.get_stat_bonus(stat)` (`max_health`, `gas_max`, `ammo_cap`); gracz przelicza je
   w `Player._apply_upgrades()` na `shop_changed`.
+- **Ruch oporu** (`scripts/resistance/`, dane `ResistanceData` + `ResistanceProjectData` w
+  `resources/resistance/resistance.tres`). Stan i logika w `Inventory`: `influence` (`get_influence_level()`,
+  `add_influence`, `get_delivery_influence`; źródła: `deliver()`, `EventBus.contract_completed`,
+  `LootTable.influence` przy `enemy_killed`), `projects` (`get_project_level`, `buy_project`,
+  `project_block_reason`), przepustki `carried_keycards`/`stash_keycards` (`add_keycards`, niesione jak złom:
+  `carried_dropped`/`recover`/`LootCache.keycards`; `LootTable.keycard_chance`, `ContractTypeData.reward_keycards`,
+  `LootPickup.keycards`), kryjówki `safehouses` (indeksy; `unlock_safehouse`, `safehouse_block_reason`),
+  zbieracz `collector_job` (`dispatch_collector` przez `LootCache.send_collector()`, odliczanie w
+  `Inventory._process`, `collector_returned`). Sygnały `influence_gained`, `resistance_changed`.
+  `Safehouse` (`scripts/resistance/safehouse.gd`, Area3D, grupa `safehouse`, `find_all`/`find_current`):
+  stawia je `GrayboxCity._place_safehouses()` w pomieszczeniach z `_network_rooms()` (bez losowania, coraz
+  dalej od bazy, `safehouse_count`, `safehouse_spacing`; piętra bez strażników). Otwarta =
+  `Inventory.set_in_base(true, true)` (`in_safehouse`): dostawa łupu, spokój wrogów, okno bazy w trybie
+  `open_supplies()` (`ShopPanel.supplies_only`). `Player.get_respawn_transform()` = najbliższa otwarta
+  kryjówka albo baza. Zakładka RUCH OPORU = `ResistancePanel` (`scripts/ui/resistance_panel.gd`).
+  Sieć informatorów: `ContractManager.get_board_size()`, `_signal_mult()`, `rarity_bonus` w
+  `ContractGenerator.make`, znaczniki mechów w HUD.
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka. Paczki z wrogów: `LootTable.ammo_*`, losowane na końcu
   `LootDropper.drop_at` (żeby nie przesuwać wcześniejszych losowań), `LootPickup.ammo` (bez magnesu przy pełnym zapasie).

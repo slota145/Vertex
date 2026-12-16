@@ -4,15 +4,17 @@ extends Node
 ## - schowek (stash): dostarczone do bazy; bezpieczne,
 ## - zamontowane (equipped): moduły w slotach broni; bezpieczne,
 ## - wyposażenie: zapas amunicji, apteczki, kanistry gazu, ulepszenia; nie przepada po śmierci.
-## Tu jest też handel z handlarzem w bazie (ceny w `resources/shop/shop.tres`)
-## i warsztat: rozbiórka, ulepszanie i przekucie modułów za złom (ceny w `resources/loot/crafting.tres`).
+## Tu jest też handel z handlarzem w bazie (ceny w `resources/shop/shop.tres`),
+## warsztat: rozbiórka, ulepszanie i przekucie modułów za złom (ceny w `resources/loot/crafting.tres`)
+## i ruch oporu: wpływy, projekty, kryjówki, przepustki korporacyjne i zbieracz łupu
+## (`resources/resistance/resistance.tres`).
 
 signal carried_changed
 signal mod_picked_up(mod: ModItem)
 signal delivered(mod_count: int, scrap: int, credits: int)
 signal carried_lost(mod_count: int, scrap: int, credits: int)
 ## Przy śmierci, przed wyczyszczeniem niesionych: z tego `LootDropper` robi skrzynkę do odzyskania.
-signal carried_dropped(mods: Array[ModItem], scrap: int, credits: int)
+signal carried_dropped(mods: Array[ModItem], scrap: int, credits: int, keycards: int)
 ## Odzyskano łup ze skrzynki po śmierci.
 signal recovered(mod_count: int, scrap: int, credits: int)
 signal equipped_changed(kind: StringName)
@@ -23,10 +25,18 @@ signal ammo_picked_up(amount: int)
 signal shop_changed
 ## Moduł ulepszony, przekuty albo rozebrany (warsztat).
 signal mod_crafted(mod: ModItem)
+## Przybyło wpływów ruchu oporu (`level_up` = nowy poziom).
+signal influence_gained(amount: int, level_up: bool)
+## Zmiana projektów, kryjówek, przepustek albo zbieracza.
+signal resistance_changed
+## Zbieracz przyniósł łup do schowka.
+signal collector_returned(mod_count: int, scrap: int, credits: int, keycards: int)
+signal keycards_picked_up(amount: int)
 
 const CATALOG: LootCatalog = preload("res://resources/loot/loot_catalog.tres")
 const SHOP: ShopData = preload("res://resources/shop/shop.tres")
 const CRAFTING: CraftingData = preload("res://resources/loot/crafting.tres")
+const RESISTANCE: ResistanceData = preload("res://resources/resistance/resistance.tres")
 const SAVE_VERSION: int = 1
 
 ## Ścieżkę i zapisywanie można zmienić w testach.
@@ -36,13 +46,18 @@ var autosave: bool = true
 var carried_mods: Array[ModItem] = []
 var carried_scrap: int = 0
 var carried_credits: int = 0
+## Przepustki korporacyjne: niesione (przepadają jak łup) i w schowku (otwierają kryjówki).
+var carried_keycards: int = 0
+var stash_keycards: int = 0
 var stash_mods: Array[ModItem] = []
 var stash_scrap: int = 0
 var stash_credits: int = 0
 ## kind (String) -> slot (String) -> ModItem
 var equipped: Dictionary = {}
-## Czy gracz stoi w strefie bazy.
+## Czy gracz stoi w strefie bazy (albo otwartej kryjówki).
 var in_base: bool = false
+## Czy ta strefa to kryjówka (tylko zaopatrzenie, bez warsztatu).
+var in_safehouse: bool = false
 ## Zapas amunicji karabinu (poza magazynkiem).
 var ammo: int = SHOP.start_ammo
 var medkits: int = 0
@@ -51,6 +66,14 @@ var gas_cans: int = 0
 var upgrades: Dictionary = {}
 ## Moduły wystawione przez handlarza.
 var shop_offer: Array[ModItem] = []
+## Wpływy ruchu oporu (rosną, nie przepadają).
+var influence: int = 0
+## id projektu (String) -> poziom
+var projects: Dictionary = {}
+## Indeksy otwartych kryjówek (kolejność od najbliższej bazy).
+var safehouses: Array[int] = []
+## Zbieracz w drodze: {"mods": Array[ModItem], "scrap", "credits", "keycards", "time"}; puste = brak.
+var collector_job: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
 
@@ -58,9 +81,19 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	EventBus.player_died.connect(lose_carried)
+	EventBus.contract_completed.connect(func(_c: RefCounted) -> void: add_influence(RESISTANCE.contract_influence))
+	EventBus.enemy_killed.connect(_on_enemy_killed)
 	load_game()
 	if shop_offer.is_empty():
 		refresh_shop_offer()
+
+
+func _process(delta: float) -> void:
+	if collector_job.is_empty():
+		return
+	collector_job["time"] = (collector_job["time"] as float) - delta
+	if (collector_job["time"] as float) <= 0.0:
+		_collector_arrived()
 
 
 func _notification(what: int) -> void:
@@ -89,8 +122,14 @@ func add_credits(amount: int) -> void:
 	carried_changed.emit()
 
 
+func add_keycards(amount: int) -> void:
+	carried_keycards += amount
+	keycards_picked_up.emit(amount)
+	carried_changed.emit()
+
+
 func has_carried() -> bool:
-	return not carried_mods.is_empty() or carried_scrap > 0 or carried_credits > 0
+	return not carried_mods.is_empty() or carried_scrap > 0 or carried_credits > 0 or carried_keycards > 0
 
 
 ## Przenosi niesione do schowka (gracz dotarł do bazy).
@@ -100,14 +139,18 @@ func deliver() -> void:
 	var count: int = carried_mods.size()
 	var scrap: int = carried_scrap
 	var credits: int = carried_credits
+	var gained: int = get_delivery_influence(carried_mods, scrap, credits, carried_keycards)
 	stash_mods.append_array(carried_mods)
 	stash_scrap += carried_scrap
 	stash_credits += carried_credits
+	stash_keycards += carried_keycards
 	carried_mods.clear()
 	carried_scrap = 0
 	carried_credits = 0
+	carried_keycards = 0
 	carried_changed.emit()
 	delivered.emit(count, scrap, credits)
+	add_influence(gained)
 	# Handlarz wystawia nowy towar po każdej dostawie łupu.
 	refresh_shop_offer()
 	_autosave()
@@ -120,24 +163,28 @@ func lose_carried() -> void:
 	var count: int = carried_mods.size()
 	var scrap: int = carried_scrap
 	var credits: int = carried_credits
-	carried_dropped.emit(carried_mods.duplicate(), scrap, credits)
+	carried_dropped.emit(carried_mods.duplicate(), scrap, credits, carried_keycards)
 	carried_mods.clear()
 	carried_scrap = 0
 	carried_credits = 0
+	carried_keycards = 0
 	carried_changed.emit()
 	carried_lost.emit(count, scrap, credits)
 
 
 ## Łup ze skrzynki po śmierci wraca do niesionych rzeczy.
-func recover(mods: Array[ModItem], scrap: int, credits: int) -> void:
+func recover(mods: Array[ModItem], scrap: int, credits: int, keycards: int = 0) -> void:
 	carried_mods.append_array(mods)
 	carried_scrap += scrap
 	carried_credits += credits
+	carried_keycards += keycards
 	carried_changed.emit()
 	recovered.emit(mods.size(), scrap, credits)
 
 
-func set_in_base(value: bool) -> void:
+## `safehouse` = strefa kryjówki (zaopatrzenie zamiast warsztatu).
+func set_in_base(value: bool, safehouse: bool = false) -> void:
+	in_safehouse = value and safehouse
 	if in_base == value:
 		return
 	in_base = value
@@ -419,11 +466,165 @@ func _traded() -> bool:
 	return true
 
 
+# --- ruch oporu: wpływy, projekty, kryjówki, zbieracz -----------------------
+
+func get_resistance() -> ResistanceData:
+	return RESISTANCE
+
+
+func get_influence_level() -> int:
+	return RESISTANCE.get_level(influence)
+
+
+func add_influence(amount: int) -> void:
+	if amount <= 0:
+		return
+	var before: int = get_influence_level()
+	influence += amount
+	influence_gained.emit(amount, get_influence_level() > before)
+	_autosave()
+
+
+## Wpływy za dostawę łupu do bazy (albo kryjówki).
+func get_delivery_influence(mods: Array[ModItem], scrap: int, credits: int, keycards: int) -> int:
+	var total: int = 0
+	for mod: ModItem in mods:
+		total += int(RESISTANCE.mod_influence.get(String(mod.rarity.id), 2))
+	total += scrap / maxi(1, RESISTANCE.scrap_per_influence)
+	total += credits / maxi(1, RESISTANCE.credits_per_influence)
+	total += keycards * RESISTANCE.keycard_influence
+	return total
+
+
+func get_project_level(id: StringName) -> int:
+	return int(projects.get(String(id), 0))
+
+
+## Powód, dla którego nie da się kupić kolejnego poziomu projektu ("" = można).
+func project_block_reason(id: StringName) -> String:
+	var project: ResistanceProjectData = RESISTANCE.get_project(id)
+	if project == null:
+		return "nieznany projekt"
+	var level: int = get_project_level(id)
+	if level >= project.get_max_level():
+		return "maksymalny poziom"
+	if get_influence_level() < project.get_required_level(level):
+		return "wymaga wpływów %d" % project.get_required_level(level)
+	if stash_credits < project.get_price(level):
+		return "za mało kredytów"
+	return ""
+
+
+func buy_project(id: StringName) -> bool:
+	if project_block_reason(id) != "":
+		return false
+	var level: int = get_project_level(id)
+	spend_credits(RESISTANCE.get_project(id).get_price(level))
+	projects[String(id)] = level + 1
+	return _resisted()
+
+
+func is_safehouse_unlocked(index: int) -> bool:
+	return safehouses.has(index)
+
+
+## Powód, dla którego nie da się otworzyć kryjówki ("" = można).
+func safehouse_block_reason(index: int) -> String:
+	if index < 0 or index >= RESISTANCE.get_safehouse_count():
+		return "brak kryjówki"
+	if is_safehouse_unlocked(index):
+		return "już otwarta"
+	if get_influence_level() < RESISTANCE.get_safehouse_level(index):
+		return "wymaga wpływów %d" % RESISTANCE.get_safehouse_level(index)
+	if stash_keycards < RESISTANCE.get_safehouse_keycards(index):
+		return "brak przepustek (w schowku %d/%d)" % [stash_keycards, RESISTANCE.get_safehouse_keycards(index)]
+	if stash_credits < RESISTANCE.get_safehouse_price(index):
+		return "za mało kredytów (%d/%d)" % [stash_credits, RESISTANCE.get_safehouse_price(index)]
+	return ""
+
+
+## Otwiera kryjówkę: kredyty i przepustki ze schowka.
+func unlock_safehouse(index: int) -> bool:
+	if safehouse_block_reason(index) != "":
+		return false
+	spend_credits(RESISTANCE.get_safehouse_price(index))
+	stash_keycards -= RESISTANCE.get_safehouse_keycards(index)
+	safehouses.append(index)
+	return _resisted()
+
+
+func get_collector_cut() -> float:
+	return RESISTANCE.get_collector_cut(get_project_level(&"collectors"))
+
+
+func get_collector_time() -> float:
+	return RESISTANCE.get_collector_time(get_project_level(&"collectors"))
+
+
+## Ile złomu i kredytów zbieracz odda (po działce): Vector2i(złom, kredyty).
+func get_collector_return(scrap: int, credits: int) -> Vector2i:
+	var cut: float = get_collector_cut()
+	return Vector2i(scrap - roundi(scrap * cut), credits - roundi(credits * cut))
+
+
+func is_collector_busy() -> bool:
+	return not collector_job.is_empty()
+
+
+func get_collector_time_left() -> float:
+	return collector_job.get("time", 0.0) as float
+
+
+## Zbieracz rusza po łup ze skrzynki (wariant B: bez opłaty, bierze działkę ze złomu i kredytów;
+## moduły i przepustki oddaje w całości). Łup trafi do schowka po `get_collector_time()` s.
+func dispatch_collector(mods: Array[ModItem], scrap: int, credits: int, keycards: int) -> bool:
+	if is_collector_busy():
+		return false
+	var kept: Vector2i = get_collector_return(scrap, credits)
+	collector_job = {"mods": mods.duplicate(), "scrap": kept.x, "credits": kept.y, "keycards": keycards,
+			"time": get_collector_time()}
+	return _resisted()
+
+
+func _collector_arrived() -> void:
+	var mods: Array[ModItem] = collector_job["mods"] as Array[ModItem]
+	var scrap: int = collector_job["scrap"] as int
+	var credits: int = collector_job["credits"] as int
+	var keycards: int = collector_job["keycards"] as int
+	collector_job = {}
+	stash_mods.append_array(mods)
+	stash_scrap += scrap
+	stash_credits += credits
+	stash_keycards += keycards
+	collector_returned.emit(mods.size(), scrap, credits, keycards)
+	shop_changed.emit()
+	_resisted()
+
+
+func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:
+	var machine := enemy as Enemy
+	if machine != null and machine.loot_table != null:
+		add_influence(machine.loot_table.influence)
+
+
+func _resisted() -> bool:
+	resistance_changed.emit()
+	shop_changed.emit()
+	_autosave()
+	return true
+
+
 ## Czyści cały postęp (testy, nowa gra).
 func reset() -> void:
 	carried_mods.clear()
 	carried_scrap = 0
 	carried_credits = 0
+	carried_keycards = 0
+	stash_keycards = 0
+	influence = 0
+	projects.clear()
+	safehouses.clear()
+	collector_job = {}
 	stash_mods.clear()
 	stash_scrap = 0
 	stash_credits = 0
@@ -435,6 +636,7 @@ func reset() -> void:
 	refresh_shop_offer()
 	ammo_changed.emit(ammo)
 	carried_changed.emit()
+	resistance_changed.emit()
 	for kind: Variant in CATALOG.weapon_slots.keys():
 		equipped_changed.emit(StringName(str(kind)))
 
@@ -452,7 +654,16 @@ func save_game() -> void:
 	var offer: Array[Dictionary] = []
 	for mod: ModItem in shop_offer:
 		offer.append(mod.to_dict())
+	var job: Dictionary = {}
+	if not collector_job.is_empty():
+		var job_mods: Array[Dictionary] = []
+		for mod: ModItem in collector_job["mods"] as Array[ModItem]:
+			job_mods.append(mod.to_dict())
+		job = {"mods": job_mods, "scrap": collector_job["scrap"], "credits": collector_job["credits"],
+				"keycards": collector_job["keycards"], "time": collector_job["time"]}
 	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo,
+			"stash_keycards": stash_keycards, "influence": influence, "projects": projects,
+			"safehouses": safehouses, "collector": job,
 			"medkits": medkits, "gas_cans": gas_cans, "upgrades": upgrades, "shop_offer": offer,
 			"stash_credits": stash_credits, "stash_mods": stash,
 			"equipped": slots_data}
@@ -473,6 +684,25 @@ func load_game() -> void:
 	var data := parsed as Dictionary
 	stash_scrap = int(data.get("stash_scrap", 0))
 	stash_credits = int(data.get("stash_credits", 0))
+	stash_keycards = int(data.get("stash_keycards", 0))
+	influence = int(data.get("influence", 0))
+	projects.clear()
+	var saved_projects: Dictionary = data.get("projects", {}) as Dictionary
+	for id: Variant in saved_projects.keys():
+		projects[str(id)] = int(saved_projects[id])
+	safehouses.clear()
+	for index: Variant in data.get("safehouses", []) as Array:
+		safehouses.append(int(index))
+	collector_job = {}
+	var job: Dictionary = data.get("collector", {}) as Dictionary
+	if not job.is_empty():
+		var job_mods: Array[ModItem] = []
+		for entry: Variant in job.get("mods", []) as Array:
+			var job_mod: ModItem = ModItem.from_dict(entry as Dictionary, CATALOG)
+			if job_mod != null:
+				job_mods.append(job_mod)
+		collector_job = {"mods": job_mods, "scrap": int(job.get("scrap", 0)), "credits": int(job.get("credits", 0)),
+				"keycards": int(job.get("keycards", 0)), "time": float(job.get("time", 0.0))}
 	medkits = int(data.get("medkits", 0))
 	gas_cans = int(data.get("gas_cans", 0))
 	upgrades.clear()

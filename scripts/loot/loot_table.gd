@@ -13,3 +13,7 @@ extends Resource
 @export var ammo_chance: float = 0.4
 @export var ammo_min: int = 15
 @export var ammo_max: int = 30
+## Szansa na przepustkę korporacyjną (otwiera kryjówki ruchu oporu).
+@export var keycard_chance: float = 0.0
+## Wpływy ruchu oporu za zniszczenie (od razu, nie trzeba dowozić).
+@export var influence: int = 0

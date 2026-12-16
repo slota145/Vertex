@@ -14,6 +14,7 @@ const LEAVE_RADIUS: float = 4.0
 var mods: Array[ModItem] = []
 var scrap: int = 0
 var credits: int = 0
+var keycards: int = 0
 
 var _player_left: bool = false
 var _box: Node3D
@@ -47,7 +48,18 @@ func get_summary() -> String:
 		parts.append("%d złomu" % scrap)
 	if credits > 0:
 		parts.append("%d kr" % credits)
+	if keycards > 0:
+		parts.append("%d przep." % keycards)
 	return ", ".join(parts)
+
+
+## Zbieracz ruchu oporu zabiera skrzynkę (łup trafi do schowka po czasie, z działką zbieracza).
+func send_collector() -> bool:
+	if not Inventory.dispatch_collector(mods, scrap, credits, keycards):
+		return false
+	remove_from_group(GROUP)
+	queue_free()
+	return true
 
 
 ## Skrzynka w scenie (najwyżej jedna).
@@ -56,7 +68,7 @@ static func find(tree: SceneTree) -> LootCache:
 
 
 func _collect() -> void:
-	Inventory.recover(mods, scrap, credits)
+	Inventory.recover(mods, scrap, credits, keycards)
 	Fx.play_sound(Fx.LOOT_PICKUP, -2.0, 0.0)
 	Fx.sparks(global_position + Vector3.UP * 0.5, Vector3.UP, COLOR_CACHE, 30, 6.0, 0.05, 0.5)
 	queue_free()

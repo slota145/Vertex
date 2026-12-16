@@ -14,6 +14,8 @@ extends Resource
 @export var reward_scrap_max: int = 14
 @export var reward_credits_min: int = 80
 @export var reward_credits_max: int = 140
+## Przepustki korporacyjne w nagrodzie (otwierają kryjówki ruchu oporu).
+@export var reward_keycards: int = 0
 
 @export_group("Placement")
 ## Odległość celu (w poziomie) od miejsca przyjęcia zlecenia.

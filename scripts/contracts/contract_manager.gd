@@ -1,6 +1,6 @@
 class_name ContractManager
 extends Node3D
-## Zlecenia ruchu oporu: tablica w bazie (3 oferty), sygnały pojawiające się w mieście
+## Zlecenia ruchu oporu: tablica w bazie (3 oferty, więcej z siecią informatorów), sygnały pojawiające się w mieście
 ## i prowadzenie jednego aktywnego zlecenia (cele, wrogowie, nagroda, porażka).
 ## Węzeł poziomu (grupa `contracts`); poziom woła `setup()` z listą dachów i pozycją bazy.
 ## Nagroda trafia do niesionego łupu, więc trzeba ją jeszcze dowieźć do bazy.
@@ -63,6 +63,9 @@ func _ready() -> void:
 			types.append(load(path) as ContractTypeData)
 	_signal_timer = _rng.randf_range(signal_interval_min, signal_interval_max)
 	EventBus.player_died.connect(_on_player_died)
+	Inventory.resistance_changed.connect(func() -> void:
+		if not _roofs.is_empty():
+			refill_board())
 
 
 func _process(delta: float) -> void:
@@ -88,9 +91,16 @@ func setup(roofs: Array[AABB], base_position: Vector3) -> void:
 	refill_board()
 
 
-## Dolosowuje oferty na tablicy do `BOARD_SIZE`, najpierw rodzaje, których jeszcze na niej nie ma.
+## Liczba ofert na tablicy (sieć informatorów od poziomu 1 dokłada ofertę).
+func get_board_size() -> int:
+	var bonus: int = Inventory.get_resistance().informant_board_bonus \
+			if Inventory.get_project_level(&"informants") >= 1 else 0
+	return BOARD_SIZE + bonus
+
+
+## Dolosowuje oferty na tablicy do `get_board_size()`, najpierw rodzaje, których jeszcze na niej nie ma.
 func refill_board() -> void:
-	while offers.size() < BOARD_SIZE:
+	while offers.size() < get_board_size():
 		var kinds: Array[StringName] = []
 		for type: ContractTypeData in types:
 			if not kinds.has(type.kind) and offers.all(func(c: Contract) -> bool: return c.type.kind != type.kind):
@@ -104,7 +114,8 @@ func refill_board() -> void:
 
 ## Losuje zlecenie danego rodzaju (puste = dowolne) względem punktu `origin`.
 func create_contract(kind: StringName, origin: Vector3) -> Contract:
-	return ContractGenerator.make(_rng, types, _roofs, origin, Inventory.get_catalog(), kind)
+	var bonus: int = 1 if Inventory.get_project_level(&"informants") >= 4 else 0
+	return ContractGenerator.make(_rng, types, _roofs, origin, Inventory.get_catalog(), kind, bonus)
 
 
 func accept(contract: Contract) -> bool:
@@ -253,6 +264,8 @@ func _complete() -> void:
 	Inventory.add_mod(ModGenerator.roll(_rng, catalog, &"", &"", contract.reward_rarity))
 	Inventory.add_scrap(contract.reward_scrap)
 	Inventory.add_credits(contract.reward_credits)
+	if contract.reward_keycards > 0:
+		Inventory.add_keycards(contract.reward_keycards)
 	Fx.play_sound(Fx.LOOT_DELIVER, -2.0, 0.0)
 	EventBus.contract_completed.emit(contract)
 	_finish()
@@ -312,15 +325,21 @@ func _update_signal(delta: float) -> void:
 		signal_time_left -= delta
 		if signal_time_left <= 0.0 or active != null:
 			_clear_signal()
-		elif Input.is_action_just_pressed("interact") and not Inventory.in_base:
+		elif Input.is_action_just_pressed("interact") and not Inventory.in_base \
+				and Safehouse.find_current(get_tree()) == null:
 			accept_signal()
 		return
 	if active != null or Inventory.in_base:
 		return
 	_signal_timer -= delta
 	if _signal_timer <= 0.0:
-		_signal_timer = _rng.randf_range(signal_interval_min, signal_interval_max)
+		_signal_timer = _rng.randf_range(signal_interval_min, signal_interval_max) * _signal_mult()
 		spawn_signal()
+
+
+## Sieć informatorów od poziomu 2: sygnały częściej.
+func _signal_mult() -> float:
+	return Inventory.get_resistance().informant_signal_mult if Inventory.get_project_level(&"informants") >= 2 else 1.0
 
 
 func _clear_signal() -> void:

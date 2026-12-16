@@ -17,6 +17,10 @@ const COLOR_BASE := Color(1.0, 0.5, 0.12)
 const COLOR_ELITE := Color(1.0, 0.78, 0.2)
 const COLOR_CACHE := LootCache.COLOR_CACHE
 const COLOR_SHIELD := Color(0.3, 0.9, 1.0)
+const COLOR_KEYCARD := LootPickup.KEYCARD_COLOR
+const COLOR_LOCKED := Color(0.75, 0.75, 0.75, 0.55)
+## Zamknięte kryjówki widać na HUD dopiero z tej odległości.
+const LOCKED_SAFEHOUSE_RANGE: float = 150.0
 const RETICLE_SIZE: float = 15.0
 const HIT_MARKER_TIME: float = 0.16
 const KILL_MARKER_TIME: float = 0.4
@@ -52,6 +56,10 @@ func _ready() -> void:
 	Inventory.carried_lost.connect(_on_carried_lost)
 	Inventory.ammo_picked_up.connect(_on_ammo_picked_up)
 	Inventory.recovered.connect(_on_recovered)
+	Inventory.keycards_picked_up.connect(func(amount: int) -> void:
+		_toast("+ PRZEPUSTKA KORPORACYJNA" + (" ×%d" % amount if amount > 1 else ""), COLOR_KEYCARD))
+	Inventory.influence_gained.connect(_on_influence_gained)
+	Inventory.collector_returned.connect(_on_collector_returned)
 	EventBus.contract_started.connect(_on_contract_started)
 	EventBus.contract_completed.connect(_on_contract_completed)
 	EventBus.contract_failed.connect(_on_contract_failed)
@@ -131,6 +139,16 @@ func _on_mod_picked_up(mod: ModItem) -> void:
 	_toast("+ " + mod.get_display_name(Inventory.get_catalog()), mod.rarity.color)
 
 
+func _on_influence_gained(amount: int, level_up: bool) -> void:
+	_toast("WPŁYWY RUCHU OPORU +%d" % amount, COLOR_BASE)
+	if level_up:
+		_toast("RUCH OPORU ROŚNIE: POZIOM WPŁYWÓW %d" % Inventory.get_influence_level(), COLOR_CONTRACT)
+
+
+func _on_collector_returned(mod_count: int, scrap: int, credits: int, keycards: int) -> void:
+	_toast("ZBIERACZ DOSTARCZYŁ ŁUP DO SCHOWKA: " + _loot_text(mod_count, scrap, credits, keycards), COLOR_CACHE)
+
+
 func _on_delivered(mod_count: int, scrap: int, credits: int) -> void:
 	_toast("DOSTARCZONO DO BAZY: " + _loot_text(mod_count, scrap, credits), COLOR_ACTIVE)
 
@@ -187,6 +205,20 @@ func _draw_base_markers() -> void:
 	if _base != null and not Inventory.in_base:
 		var color: Color = COLOR_BASE if Inventory.has_carried() else Color(COLOR_BASE, 0.45)
 		_draw_world_marker(_base.get_marker_position(), "BAZA", color)
+	for safehouse: Safehouse in Safehouse.find_all(get_tree()):
+		if safehouse.is_player_inside():
+			continue
+		if safehouse.is_unlocked():
+			var open_color: Color = COLOR_BASE if Inventory.has_carried() else Color(COLOR_BASE, 0.45)
+			_draw_world_marker(safehouse.get_marker_position(), safehouse.get_title(), open_color)
+		elif _player.global_position.distance_to(safehouse.spawn_point) < LOCKED_SAFEHOUSE_RANGE:
+			_draw_world_marker(safehouse.get_marker_position(), safehouse.get_title() + " (zamknięta)", COLOR_LOCKED)
+	# Sieć informatorów (poziom 3): znaczniki ciężkich mechów.
+	if Inventory.get_project_level(&"informants") >= 3:
+		for node: Node in get_tree().get_nodes_in_group("enemies"):
+			var mech := node as MechEnemy
+			if mech != null and mech.is_alive() and not mech.is_alert:
+				_draw_world_marker(mech.get_aim_point() + Vector3.UP * 2.5, "MECH", Color(COLOR_KILL, 0.7))
 
 
 func _on_ammo_picked_up(amount: int) -> void:
@@ -194,10 +226,12 @@ func _on_ammo_picked_up(amount: int) -> void:
 		_toast("+%d amunicji" % amount, COLOR_CRIT)
 
 
-func _loot_text(mod_count: int, scrap: int, credits: int) -> String:
+func _loot_text(mod_count: int, scrap: int, credits: int, keycards: int = 0) -> String:
 	var text: String = "%d mod. · %d złomu" % [mod_count, scrap]
 	if credits > 0:
 		text += " · %d kr" % credits
+	if keycards > 0:
+		text += " · %d przep." % keycards
 	return text
 
 
@@ -283,7 +317,7 @@ func _draw_loot_status() -> void:
 		return
 	var y: float = 200.0 if Platform.is_mobile else size.y - 170.0
 	var text: String = "NIESIESZ: %s — dostarcz do bazy" % _loot_text(Inventory.carried_mods.size(),
-			Inventory.carried_scrap, Inventory.carried_credits)
+			Inventory.carried_scrap, Inventory.carried_credits, Inventory.carried_keycards)
 	_text(Vector2(40, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, COLOR_ACTIVE)
 
 
@@ -296,15 +330,33 @@ func _draw_toasts() -> void:
 
 
 func _draw_base_prompt(center: Vector2) -> void:
+	var safehouse: Safehouse = Safehouse.find_current(get_tree())
+	if safehouse != null and not safehouse.is_unlocked():
+		_draw_locked_prompt(center, safehouse)
+		return
 	if not Inventory.in_base:
 		return
 	var hint: String
-	if Merchant.find_near(_player) != null:
+	if Inventory.in_safehouse:
+		hint = "KRYJÓWKA — przycisk BAZA: zaopatrzenie" if Platform.is_mobile \
+				else "KRYJÓWKA — [F] zaopatrzenie · łup dostarczony"
+	elif Merchant.find_near(_player) != null:
 		hint = "HANDLARZ — przycisk BAZA" if Platform.is_mobile else "HANDLARZ — [F] HANDEL"
 	else:
 		hint = "BAZA OPORU — przycisk BAZA" if Platform.is_mobile \
 				else "BAZA OPORU — [F] warsztat · zlecenia · handlarz"
 	_text(center + Vector2(-300, 140), hint, HORIZONTAL_ALIGNMENT_CENTER, 600, 24, COLOR_ACTIVE)
+
+
+## Zamknięta kryjówka: wymagania i przycisk otwarcia (albo powód, czemu się nie da).
+func _draw_locked_prompt(center: Vector2, safehouse: Safehouse) -> void:
+	var reason: String = Inventory.safehouse_block_reason(safehouse.index)
+	var key: String = "przycisk OTWÓRZ" if Platform.is_mobile else "[F]"
+	_text(center + Vector2(-450, 140), "%s (zamknięta) — %s otwórz: %s" % [safehouse.get_title(), key,
+			safehouse.get_requirements_text()], HORIZONTAL_ALIGNMENT_CENTER, 900, 24, COLOR_ACTIVE)
+	var line: String = "Płacisz ze schowka: kredyty i przepustki korporacyjne." if reason == "" else reason.to_upper()
+	_text(center + Vector2(-450, 172), line, HORIZONTAL_ALIGNMENT_CENTER, 900, 20,
+			COLOR_TEXT if reason == "" else COLOR_KILL)
 
 
 func _on_player_damaged(amount: float, from: Vector3) -> void:

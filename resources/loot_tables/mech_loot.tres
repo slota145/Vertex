@@ -12,3 +12,5 @@ scrap_max = 45
 ammo_chance = 1.0
 ammo_min = 40
 ammo_max = 70
+keycard_chance = 1.0
+influence = 40

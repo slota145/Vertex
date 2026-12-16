@@ -4,8 +4,9 @@ extends RefCounted
 
 
 ## Losuje zlecenie. `kind` puste = losowy typ. `roofs` to budynki, na których może być cel.
+## `rarity_bonus` podnosi minimalną rzadkość nagrody o tyle stopni (sieć informatorów).
 static func make(rng: RandomNumberGenerator, types: Array[ContractTypeData], roofs: Array[AABB], origin: Vector3,
-		catalog: LootCatalog, kind: StringName = &"") -> Contract:
+		catalog: LootCatalog, kind: StringName = &"", rarity_bonus: int = 0) -> Contract:
 	var pool: Array[ContractTypeData] = []
 	for type: ContractTypeData in types:
 		if kind == &"" or type.kind == kind:
@@ -16,9 +17,14 @@ static func make(rng: RandomNumberGenerator, types: Array[ContractTypeData], roo
 	contract.type = pool[rng.randi() % pool.size()]
 	contract.roof = pick_roof(rng, roofs, origin, contract.type.min_distance, contract.type.max_distance)
 	contract.site = top_center(contract.roof)
-	contract.reward_rarity = ModGenerator.roll_rarity_at_least(rng, catalog, contract.type.reward_min_rarity)
+	var min_rarity: StringName = contract.type.reward_min_rarity
+	if rarity_bonus > 0:
+		var index: int = catalog.rarities.find(catalog.get_rarity(min_rarity))
+		min_rarity = catalog.rarities[mini(index + rarity_bonus, catalog.rarities.size() - 1)].id
+	contract.reward_rarity = ModGenerator.roll_rarity_at_least(rng, catalog, min_rarity)
 	contract.reward_scrap = rng.randi_range(contract.type.reward_scrap_min, contract.type.reward_scrap_max)
 	contract.reward_credits = rng.randi_range(contract.type.reward_credits_min, contract.type.reward_credits_max)
+	contract.reward_keycards = contract.type.reward_keycards
 	if contract.type.kind == &"race":
 		_build_race(rng, contract, roofs)
 	return contract

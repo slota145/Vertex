@@ -14,10 +14,10 @@ const COLOR_DIM := UiStyle.COLOR_DIM
 const FONT_SIZE: int = UiStyle.FONT_SIZE
 const TAB_CONTRACTS: StringName = &"contracts"
 const TAB_SHOP: StringName = &"shop"
-const TABS: Array[StringName] = [&"rifle", &"katana", &"shield", &"contracts", &"shop"]
+const TAB_RESISTANCE: StringName = &"resistance"
+const TABS: Array[StringName] = [&"rifle", &"katana", &"shield", &"contracts", &"resistance", &"shop"]
 const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"shield": "TARCZA",
-		&"contracts": "ZLECENIA",
-		&"shop": "HANDLARZ"}
+		&"contracts": "ZLECENIA", &"resistance": "RUCH OPORU", &"shop": "HANDLARZ"}
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_SCRAP := Color(0.85, 0.75, 0.55)
 const COLOR_BETTER := Color(0.45, 0.95, 0.6)
@@ -42,6 +42,10 @@ var _columns: HBoxContainer
 var _board: VBoxContainer
 var _board_scroll: ScrollContainer
 var _shop: ShopPanel
+var _resistance: ResistancePanel
+var _title: Label
+## Okno otwarte w kryjówce: tylko zaopatrzenie (mini-handlarz).
+var _supplies_only: bool = false
 var _refresh_queued: bool = false
 
 
@@ -62,7 +66,9 @@ func _process(_delta: float) -> void:
 			close()
 		elif Inventory.in_base:
 			var player := get_tree().get_first_node_in_group("player") as Node3D
-			if player != null and Merchant.find_near(player) != null:
+			if Inventory.in_safehouse:
+				open_supplies()
+			elif player != null and Merchant.find_near(player) != null:
 				open_shop()
 			else:
 				open()
@@ -90,6 +96,7 @@ func close() -> void:
 		return
 	is_open = false
 	visible = false
+	_supplies_only = false
 	get_tree().paused = false
 	if not Platform.is_mobile:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -125,8 +132,17 @@ func open_shop() -> void:
 	open()
 
 
+## Okno w kryjówce: sama zakładka zaopatrzenia (amunicja, apteczki, kanistry).
+func open_supplies() -> void:
+	_supplies_only = true
+	_kind = TAB_SHOP
+	if is_open:
+		_refresh()
+	open()
+
+
 func _is_weapon_tab(kind: StringName) -> bool:
-	return kind != TAB_CONTRACTS and kind != TAB_SHOP
+	return kind != TAB_CONTRACTS and kind != TAB_SHOP and kind != TAB_RESISTANCE
 
 
 func _refresh_header() -> void:
@@ -150,9 +166,16 @@ func _refresh() -> void:
 	_refresh_header()
 	for kind: StringName in TABS:
 		(_kind_buttons[kind] as Button).button_pressed = kind == _kind
+		(_kind_buttons[kind] as Button).visible = not _supplies_only or kind == TAB_SHOP
+	_title.text = "KRYJÓWKA · ZAOPATRZENIE" if _supplies_only else "BAZA OPORU"
+	_shop.supplies_only = _supplies_only
 	_columns.visible = _is_weapon_tab(_kind)
 	_board_scroll.visible = _kind == TAB_CONTRACTS
 	_shop.visible = _kind == TAB_SHOP
+	_resistance.visible = _kind == TAB_RESISTANCE
+	if _kind == TAB_RESISTANCE:
+		_resistance.refresh()
+		return
 	if _kind == TAB_CONTRACTS:
 		_refresh_board()
 		return
@@ -405,6 +428,7 @@ func _build() -> void:
 	header.add_theme_constant_override("separation", 24)
 	root.add_child(header)
 	var title := Label.new()
+	_title = title
 	title.text = "BAZA OPORU"
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", COLOR_ACCENT)
@@ -424,7 +448,7 @@ func _build() -> void:
 	for kind: StringName in TABS:
 		var tab: Button = _make_button(KIND_NAMES[kind] as String, Color.WHITE)
 		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(260, 64)
+		tab.custom_minimum_size = Vector2(240, 64)
 		tab.pressed.connect(_select_kind.bind(kind))
 		tabs.add_child(tab)
 		_kind_buttons[kind] = tab
@@ -447,6 +471,9 @@ func _build() -> void:
 	_shop = ShopPanel.new()
 	_shop.visible = false
 	root.add_child(_shop)
+	_resistance = ResistancePanel.new()
+	_resistance.visible = false
+	root.add_child(_resistance)
 
 	_slot_column = VBoxContainer.new()
 	_slot_column.add_theme_constant_override("separation", 12)

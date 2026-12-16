@@ -96,6 +96,9 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var mech_min_roof: float = 18.0
 ## Promień (poziomy, od środka bazy) strefy bez wrogów: nie ma tu strażników ani punktów ich patrolu.
 @export var enemy_safe_radius: float = 55.0
+## Kryjówki ruchu oporu w pomieszczeniach wież (najwyżej tyle, ile opisuje `ResistanceData`).
+@export var safehouse_count: int = 4
+@export var safehouse_spacing: float = 60.0
 @export var drone_count: int = 5
 @export var contract_max_roof: float = 100.0
 ## Drony patrolują pierścień wokół startu (odległość w poziomie).
@@ -133,6 +136,8 @@ var _gate_block: int = -1
 var _shape_rng := RandomNumberGenerator.new()
 var _hub_rng := RandomNumberGenerator.new()
 var _match_rng := RandomNumberGenerator.new()
+## Piętra zajęte przez kryjówki (bez strażników we wnętrzu).
+var _safehouse_floors: Array[InteriorFloor] = []
 
 @onready var player: Player = %Player
 
@@ -1514,10 +1519,8 @@ func _spawn_turrets() -> void:
 			break
 
 
-## Strażnicy w pomieszczeniach połączonych z siecią (drzwiami z dachu albo kładką), po jednym na piętro.
-func _spawn_interior_guards(network: PatrolNetwork) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = random_seed + 909
+## Pomieszczenia z wyjściem drzwiami do reszty sieci: {"block", "floor", "points", "door"}.
+func _network_rooms(network: PatrolNetwork) -> Array[Dictionary]:
 	var rooms: Array[Dictionary] = []
 	for index: int in _blocks.size():
 		if index == _base_block or index == _gate_block:
@@ -1544,7 +1547,20 @@ func _spawn_interior_guards(network: PatrolNetwork) -> void:
 			if exit < 0 or _inside_xz(network.get_point(exit), block.mass) \
 					or network.find_path(inside[0], exit).size() < 2:
 				continue
-			rooms.append({"block": block, "floor": storey, "points": inside})
+			rooms.append({"block": block, "floor": storey, "points": inside,
+					"door": CityBlock.edge_point(block.mass, int(door.x), door.y, storey.y)})
+	return rooms
+
+
+## Strażnicy w pomieszczeniach połączonych z siecią (drzwiami z dachu albo kładką), po jednym na piętro.
+## Piętra kryjówek są pomijane.
+func _spawn_interior_guards(network: PatrolNetwork) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 909
+	var rooms: Array[Dictionary] = []
+	for room: Dictionary in _network_rooms(network):
+		if not _safehouse_floors.has(room["floor"]):
+			rooms.append(room)
 	for k: int in range(rooms.size() - 1, 0, -1):
 		var swap: int = rng.randi() % (k + 1)
 		var tmp: Dictionary = rooms[k]
@@ -1562,6 +1578,84 @@ func _spawn_interior_guards(network: PatrolNetwork) -> void:
 				Vector3(block.mass.size.x, InteriorFloor.HEIGHT, block.mass.size.z))
 		add_child(guard)
 		guard.set_network(network)
+
+
+## Kryjówki ruchu oporu w pomieszczeniach: od najbliższej bazy coraz dalej (kolejne progi odległości),
+## co najmniej `safehouse_spacing` od siebie. Bez losowania: ta sama mapa = te same kryjówki (zapis po indeksie).
+func _place_safehouses(network: PatrolNetwork) -> void:
+	var count: int = mini(safehouse_count, Inventory.get_resistance().get_safehouse_count())
+	var base: Vector3 = _base_center()
+	var rooms: Array[Dictionary] = _network_rooms(network)
+	if rooms.is_empty() or count <= 0:
+		return
+	var near: float = INF
+	var far: float = 0.0
+	for room: Dictionary in rooms:
+		var d: float = _flat_distance(_room_center(room), base)
+		room["distance"] = d
+		near = minf(near, d)
+		far = maxf(far, d)
+	var chosen: Array[Dictionary] = []
+	for k: int in count:
+		var target: float = lerpf(near, far * 0.85, float(k) / maxf(1.0, count - 1.0))
+		var best: Dictionary = {}
+		var best_error: float = INF
+		for room: Dictionary in rooms:
+			if chosen.has(room):
+				continue
+			var spaced: bool = true
+			for other: Dictionary in chosen:
+				if _flat_distance(_room_center(room), _room_center(other)) < safehouse_spacing:
+					spaced = false
+			var error: float = absf((room["distance"] as float) - target)
+			if spaced and error < best_error:
+				best_error = error
+				best = room
+		if best.is_empty():
+			break
+		chosen.append(best)
+	chosen.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["distance"] as float) < (b["distance"] as float))
+	for k: int in chosen.size():
+		var room: Dictionary = chosen[k]
+		var block: CityBlock = room["block"] as CityBlock
+		var storey: InteriorFloor = room["floor"] as InteriorFloor
+		var points: Array[int] = room["points"] as Array[int]
+		var center: Vector3 = _room_center(room)
+		var door: Vector3 = room["door"] as Vector3
+		# Odrodzenie blisko środka, terminal jak najdalej od drzwi (i nie na punkcie odrodzenia).
+		var spawn: Vector3 = network.get_point(points[0])
+		var terminal: Vector3 = spawn
+		for id: int in points:
+			var p: Vector3 = network.get_point(id)
+			if p.distance_to(center) < spawn.distance_to(center):
+				spawn = p
+		var far_door: float = -1.0
+		for id: int in points:
+			var p: Vector3 = network.get_point(id)
+			if p.distance_to(spawn) >= 2.4 and p.distance_to(door) > far_door:
+				far_door = p.distance_to(door)
+				terminal = p
+		var safehouse := Safehouse.new()
+		safehouse.name = "Safehouse%d" % k
+		safehouse.index = k
+		safehouse.area_size = Vector3(block.mass.size.x, InteriorFloor.HEIGHT - 0.4, block.mass.size.z)
+		safehouse.position = Vector3(block.mass.get_center().x, storey.y, block.mass.get_center().z)
+		safehouse.spawn_point = spawn
+		safehouse.terminal_point = terminal
+		var face: Vector3 = spawn - terminal
+		safehouse.terminal_yaw = atan2(-face.x, -face.z) + PI
+		add_child(safehouse)
+		_safehouse_floors.append(storey)
+
+
+func _room_center(room: Dictionary) -> Vector3:
+	var block: CityBlock = room["block"] as CityBlock
+	var storey: InteriorFloor = room["floor"] as InteriorFloor
+	return Vector3(block.mass.get_center().x, storey.y, block.mass.get_center().z)
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func _inside_xz(p: Vector3, box: AABB) -> bool:
@@ -1747,6 +1841,7 @@ func _setup_patrols() -> void:
 		var guard := node as GuardEnemy
 		if guard != null and guard.network == null:
 			guard.set_network(network)
+	_place_safehouses(network)
 	_spawn_interior_guards(network)
 	_spawn_mechs(network)
 	_spawn_hounds(network)

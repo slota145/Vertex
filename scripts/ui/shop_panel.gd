@@ -2,6 +2,7 @@ class_name ShopPanel
 extends HBoxContainer
 ## Zakładka HANDLARZ w oknie bazy: kupno (amunicja, apteczki, kanistry, ulepszenia, moduły)
 ## i sprzedaż (złom, moduły ze schowka). Płaci się kredytami ze schowka.
+## W kryjówce (`supplies_only`) tylko zaopatrzenie: amunicja, apteczki, kanistry.
 
 const COLOR_UPGRADE := Color(0.55, 0.8, 1.0)
 const SCRAP_BATCH: int = 10
@@ -9,6 +10,13 @@ const SCRAP_BATCH: int = 10
 var _buy_list: VBoxContainer
 var _sell_list: VBoxContainer
 var _refresh_queued: bool = false
+var _sell_column: VBoxContainer
+## Mini-handlarz w kryjówce: bez ulepszeń, modułów i sprzedaży.
+var supplies_only: bool = false:
+	set(value):
+		if supplies_only != value:
+			supplies_only = value
+			_queue_refresh()
 
 
 func _ready() -> void:
@@ -21,6 +29,7 @@ func _ready() -> void:
 	buy_column.add_child(UiStyle.make_label("KUP", UiStyle.COLOR_ACCENT, 30))
 	_buy_list = UiStyle.make_scroll_list(buy_column)
 	var sell_column := VBoxContainer.new()
+	_sell_column = sell_column
 	sell_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_child(sell_column)
 	sell_column.add_child(UiStyle.make_label("SPRZEDAJ", UiStyle.COLOR_ACCENT, 30))
@@ -37,8 +46,10 @@ func refresh() -> void:
 		return
 	_clear(_buy_list)
 	_clear(_sell_list)
+	_sell_column.visible = not supplies_only
 	_build_buy()
-	_build_sell()
+	if not supplies_only:
+		_build_sell()
 
 
 func _queue_refresh() -> void:
@@ -65,6 +76,10 @@ func _build_buy() -> void:
 	_offer(_buy_list, "KANISTER GAZU — pełny zbiornik, klawisz [G]   (masz %d/%d)" % [
 			Inventory.gas_cans, shop.max_consumables],
 			shop.gas_can_price, Color.WHITE, Inventory.gas_cans >= shop.max_consumables, Inventory.buy_gas_can)
+	if supplies_only:
+		_buy_list.add_child(UiStyle.make_label("Kredyty ze schowka (KREDYTY: %d). Ulepszenia, moduły i skup — u handlarza w bazie."
+				% credits, UiStyle.COLOR_DIM))
+		return
 
 	_section(_buy_list, "ULEPSZENIA (na stałe)")
 	for upgrade: ShopUpgradeData in shop.upgrades:

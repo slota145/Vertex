@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ResistanceData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/resistance/resistance_data.gd" id="1_data"]
+[ext_resource type="Script" path="res://scripts/resistance/resistance_project_data.gd" id="2_project"]
+
+[sub_resource type="Resource" id="informants"]
+script = ExtResource("2_project")
+id = &"informants"
+title = "Sieć informatorów"
+description = "Ludzie oporu w całym mieście donoszą o robocie i ruchach maszyn."
+level_descriptions = PackedStringArray("Tablica zleceń: 4 oferty zamiast 3", "Sygnały zleceń w mieście pojawiają się częściej", "Znaczniki ciężkich mechów na HUD", "Nagrody za zlecenia o rzadkość wyżej")
+prices = PackedInt32Array(200, 400, 700, 1000)
+required_levels = PackedInt32Array(1, 2, 3, 4)
+
+[sub_resource type="Resource" id="collectors"]
+script = ExtResource("2_project")
+id = &"collectors"
+title = "Zbieracze"
+description = "Zbieracz po śmierci przynosi łup ze skrzynki prosto do schowka (bierze działkę ze złomu i kredytów)."
+level_descriptions = PackedStringArray("Działka 20% zamiast 30%, powrót w 40 s", "Działka 10%, powrót w 20 s")
+prices = PackedInt32Array(250, 600)
+required_levels = PackedInt32Array(2, 4)
+
+[resource]
+script = ExtResource("1_data")
+projects = Array[ExtResource("2_project")]([SubResource("informants"), SubResource("collectors")])

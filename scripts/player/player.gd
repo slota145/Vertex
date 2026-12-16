@@ -360,6 +360,20 @@ func set_spawn(spawn: Transform3D) -> void:
 	_spawn_transform = spawn
 
 
+## Gdzie się odrodzić: baza albo najbliższa (od miejsca śmierci) otwarta kryjówka ruchu oporu.
+func get_respawn_transform() -> Transform3D:
+	var best: Transform3D = _spawn_transform
+	var best_dist: float = _safe_position.distance_to(_spawn_transform.origin)
+	for safehouse: Safehouse in Safehouse.find_all(get_tree()):
+		if not safehouse.is_unlocked():
+			continue
+		var dist: float = _safe_position.distance_to(safehouse.spawn_point)
+		if dist < best_dist:
+			best_dist = dist
+			best = safehouse.get_spawn_transform()
+	return best
+
+
 ## Ostatnie miejsce, w którym gracz stał na podłodze (tu zostaje łup po śmierci).
 func get_safe_position() -> Vector3:
 	return _safe_position
@@ -368,8 +382,9 @@ func get_safe_position() -> Vector3:
 func respawn() -> void:
 	for hook: GrappleHook in get_hooks():
 		hook.release()
-	global_transform = _spawn_transform
-	_safe_position = _spawn_transform.origin
+	var spawn: Transform3D = get_respawn_transform()
+	global_transform = spawn
+	_safe_position = spawn.origin
 	velocity = Vector3.ZERO
 	gas = gas_max
 	_mantling = false

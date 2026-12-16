@@ -89,6 +89,27 @@ func _run() -> void:
 	_check(hounds_on_network == hounds, "psy stoją na sieci patrolowej")
 	_check(mechs == _city.mech_count and mechs_on_arena == mechs,
 			"ciężkie mechy (%d) stoją na swoich dużych dachach z dala od bazy" % mechs)
+	# Kryjówki ruchu oporu: w pomieszczeniach na sieci, coraz dalej od bazy, z dala od siebie.
+	var safehouses: Array[Safehouse] = Safehouse.find_all(get_tree())
+	var base_point: Vector3 = _city.get_base_roof_point()
+	var ordered: bool = true
+	var spaced: bool = true
+	var on_network: bool = true
+	var last: float = 0.0
+	for k: int in safehouses.size():
+		var house: Safehouse = safehouses[k]
+		var d: float = Vector2(house.spawn_point.x - base_point.x, house.spawn_point.z - base_point.z).length()
+		ordered = ordered and d >= last - 0.1 and house.index == k
+		last = d
+		on_network = on_network and network.nearest(house.spawn_point, 1.0) >= 0 \
+				and house.terminal_point.distance_to(house.spawn_point) >= 2.0
+		for other: Safehouse in safehouses:
+			if other != house and Vector2(other.spawn_point.x - house.spawn_point.x,
+					other.spawn_point.z - house.spawn_point.z).length() < _city.safehouse_spacing - 0.1:
+				spaced = false
+	print("  kryjówki: %d" % safehouses.size())
+	_check(safehouses.size() == _city.safehouse_count, "kryjówki rozmieszczone (%d)" % safehouses.size())
+	_check(ordered and spaced and on_network, "kryjówki coraz dalej od bazy, rozstawione, na sieci")
 	for guard: GuardEnemy in guards:
 		_check(guard.network == network, "strażnik %s dostał sieć" % guard.name)
 		guard.queue_free()
@@ -109,6 +130,31 @@ func _run() -> void:
 			if zone.has_point(network.get_point(id) + Vector3.UP * 0.2) and network.has_cover(id):
 				window_cover += 1
 	_check(window_cover >= 10, "osłony w pomieszczeniach (okna, skrzynie): %d punktów" % window_cover)
+	var guarded_house: int = 0
+	for zone: AABB in zones:
+		for house: Safehouse in safehouses:
+			if zone.has_point(house.spawn_point + Vector3.UP * 0.2):
+				guarded_house += 1
+	_check(guarded_house == 0, "w kryjówkach nie ma strażników")
+	# Otwarta kryjówka w mieście: gracz w środku jest bezpieczny (strefa bazy) i tam się odradza.
+	if not safehouses.is_empty():
+		var house: Safehouse = safehouses[0]
+		Inventory.stash_credits = 5000
+		Inventory.stash_keycards = 5
+		_player.global_transform = house.get_spawn_transform()
+		_player.velocity = Vector3.ZERO
+		await _frames(4)
+		_check(house.is_player_inside() and not Inventory.in_base, "zamknięta kryjówka nie jest bazą")
+		_check(house.try_unlock(), "kryjówka otwiera się za kredyty i przepustkę")
+		await _frames(2)
+		_check(Inventory.in_base and Inventory.in_safehouse, "otwarta kryjówka = bezpieczna strefa z zaopatrzeniem")
+		_player.global_position = house.spawn_point + Vector3(0, 0.1, 0) + (house.terminal_point - house.spawn_point) * 0.3
+		await _frames(2)
+		_player.respawn()
+		await _frames(3)
+		_check(_player.global_position.distance_to(house.spawn_point) < 0.5 and Inventory.in_safehouse,
+				"odrodzenie w najbliższej otwartej kryjówce")
+		Inventory.reset()
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		node.queue_free()
 

@@ -1,16 +1,20 @@
 class_name LootPickup
 extends RigidBody3D
-## Leżący łup: moduł (świecąca kostka w kolorze rzadkości + słup światła), złom albo paczka amunicji.
+## Leżący łup: moduł (świecąca kostka w kolorze rzadkości + słup światła), złom, paczka amunicji
+## albo przepustka korporacyjna (różowa karta ze słupem światła).
 ## Po chwili od upadku przyciąga się do gracza w pobliżu i trafia do niesionych rzeczy.
 
 const SCRAP_COLOR := Color(0.6, 0.62, 0.65)
 const AMMO_COLOR := Color(0.95, 0.75, 0.25)
+const KEYCARD_COLOR := Color(1.0, 0.35, 0.8)
 
 ## Moduł albo null, jeśli to złom.
 var mod: ModItem
 var scrap: int = 0
 ## Naboje do zapasu (paczka amunicji), 0 = to nie amunicja.
 var ammo: int = 0
+## Przepustki korporacyjne (otwierają kryjówki), 0 = to nie przepustka.
+var keycards: int = 0
 
 var _armed_in: float = 0.6
 var _magnet: bool = false
@@ -57,7 +61,7 @@ func _wanted() -> bool:
 
 
 func _magnet_radius() -> float:
-	return 6.0 if mod == null else 4.5
+	return 6.0 if mod == null and keycards <= 0 else 4.5
 
 
 func _collect() -> void:
@@ -65,6 +69,9 @@ func _collect() -> void:
 		var added: int = Inventory.add_ammo(ammo)
 		Inventory.ammo_picked_up.emit(added)
 		Fx.play_sound(Fx.AMMO_PICKUP, -6.0, 0.1)
+	elif keycards > 0:
+		Inventory.add_keycards(keycards)
+		Fx.play_sound(Fx.LOOT_PICKUP, -4.0, 0.03)
 	elif mod != null:
 		Inventory.add_mod(mod)
 		Fx.play_sound(Fx.LOOT_PICKUP, -4.0, 0.03)
@@ -80,20 +87,24 @@ func _build_visual() -> void:
 	if ammo > 0:
 		_build_ammo_visual()
 		return
-	var color: Color = mod.rarity.color if mod != null else SCRAP_COLOR
+	var shiny: bool = mod != null or keycards > 0
+	var color: Color = mod.rarity.color if mod != null else (KEYCARD_COLOR if keycards > 0 else SCRAP_COLOR)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 2.5 if mod != null else 0.4
+	mat.emission_energy_multiplier = 2.5 if shiny else 0.4
 	mat.metallic = 0.6
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.26, 0.26, 0.26) if mod != null else Vector3(0.14, 0.08, 0.18)
+	if keycards > 0:
+		mesh.size = Vector3(0.3, 0.03, 0.2)
+	else:
+		mesh.size = Vector3(0.26, 0.26, 0.26) if mod != null else Vector3(0.14, 0.08, 0.18)
 	mesh.material = mat
 	var cube := MeshInstance3D.new()
 	cube.mesh = mesh
 	_visual.add_child(cube)
-	if mod == null:
+	if not shiny:
 		return
 
 	# Słup światła widoczny z daleka (jak w looter shooterach).

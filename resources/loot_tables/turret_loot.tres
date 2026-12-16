@@ -11,3 +11,4 @@ scrap_max = 12
 ammo_chance = 0.6
 ammo_min = 25
 ammo_max = 45
+keycard_chance = 0.1

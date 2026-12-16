@@ -63,6 +63,37 @@ narodowych ani istniejących marek**.
 sieć informacyjną (odkrywa zlecenia na mapie) i warsztaty (odblokowują ulepszenia).
 Opór przejmuje dzielnice, a władza próbuje je odbić.
 
+### Ruch oporu — etap 1 ✅
+- **Wpływy** (poziomy 1–8, progi 0/60/150/300/500/800/1200/1700): drugi licznik obok kredytów.
+  Rosną za dostarczony łup (moduł 2/4/8/15 wg rzadkości, 1 za 10 złomu, 1 za 25 kr, 5 za przepustkę),
+  wykonane zlecenie (+30) i zniszczonego ciężkiego mecha (+40, od razu). **Nie wydaje się ich i nie
+  przepadają**: odblokowują kryjówki i poziomy projektów. Kredyty płacą, wpływy otwierają.
+- **Przepustki korporacyjne** (przedmioty przejęte od korporacji): niesiony łup jak złom (przepadają
+  po śmierci, trafiają do skrzynki), z ciężkiego mecha zawsze, z wieżyczki 10%, za polowanie na elitę
+  i odzysk danych po 1. Potrzebne do otwarcia kryjówek.
+- **Kryjówki** (4 na mapę, w pomieszczeniach wież, coraz dalej od bazy): zamknięta = czerwony terminal;
+  [F] w środku otwiera ją za kredyty i przepustki ze schowka (300/600/1000/1500 kr, 1/1/2/3 przepustki,
+  wpływy 1/2/3/5). Otwarta: **dostarcza łup**, **strefa bez wrogów**, **odrodzenie** (najbliższa otwarta
+  kryjówka albo baza, liczone od miejsca śmierci), **mini-handlarz** (sama amunicja, apteczki, kanistry).
+  Warsztat, zlecenia, ulepszenia i moduły — tylko w głównej bazie. Na HUD: otwarte jak baza, zamknięte
+  szare do 150 m.
+- **Zbieracz łupu** (wariant B): po śmierci z zakładki RUCH OPORU wysyłasz zbieracza po skrzynkę.
+  Bez opłaty, ale bierze działkę 30% złomu i kredytów (moduły i przepustki oddaje), wraca po 60 s
+  prosto do schowka. Projekt **Zbieracze**: 20% / 40 s, potem 10% / 20 s.
+- **Sieć informatorów** (projekt, 4 poziomy): 4 oferty na tablicy, częstsze sygnały (×0,6 odstępu),
+  znaczniki ciężkich mechów na HUD, nagrody za zlecenia o rzadkość wyżej.
+- Zakładka **RUCH OPORU** w oknie bazy: wpływy, przepustki, zbieracz, stan kryjówek, projekty.
+  Dane: `resources/resistance/resistance.tres`.
+
+### Ruch oporu — na bardzo później 📝
+- **Placówki** ruchu oporu jako kolejne budynki albo ulepszenia: fabryki, laboratoria, szpitale,
+  koszary, magazyny… Otwarcie nowej placówki wymaga przedmiotów przejętych od korporacji.
+- **Członkowie ruchu oporu**: zatrudniamy ludzi, a placówki dają im sprzęt.
+- **Opór widoczny w świecie**: w miarę rozwoju widać w mieście, jak opór walczy z władzą — od pojedynczych
+  członków, przez całe drużyny, po drużyny wspierane pojazdami naziemnymi i powietrznymi.
+- Przejmowanie dzielnic i kontrataki władzy na kryjówki, szybka podróż między kryjówkami,
+  rosnące ryzyko przy dużym niesionym łupie.
+
 ## 5. Styl wizualny 💡
 
 **„Stylizowany neobrutalizm przyszłości”**: pomiędzy near future a cyberpunkiem.
@@ -135,8 +166,8 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 
 ### Waluty: złom i kredyty ✅
 - **Złom = sprzęt.** Wydawany w warsztacie na moduły (rozwój buildu, główny postęp).
-- **Kredyty = ludzie i usługi.** Wydawane u handlarza (zapasy, moduły, stałe ulepszenia), a później
-  na ruch oporu (kryjówki, informatorzy, zbieracz łupu).
+- **Kredyty = ludzie i usługi.** Wydawane u handlarza (zapasy, moduły, stałe ulepszenia)
+  i na ruch oporu (kryjówki, projekty: informatorzy, zbieracze).
 - Wymiana tylko w jedną stronę: złom można sprzedać za kredyty, za kredyty nie kupisz złomu.
 - ✅ **Warsztat (złom):**
   - **rozbiórka** modułu ze schowka: 5 / 12 / 30 / 70 złomu wg rzadkości + połowa złomu włożonego w moduł;
@@ -147,7 +178,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   - **porównanie** przed montażem: zmiana premii broni po zamianie modułu (zielone = lepiej).
   - ❌ Odrzucone: strojenie wartości, podnoszenie rzadkości, wytwarzanie zapasów ze złomu.
   - Ceny w `resources/loot/crafting.tres`.
-- 📝 Na później (razem z ulepszeniami ruchu oporu): kryjówki w mieście, płatny zbieracz łupu.
+- ✅ Kryjówki w mieście i zbieracz łupu — patrz „Ruch oporu — etap 1”.
 - ❓ Ile broni na starcie i jak je odblokowujemy?
 
 ### Śmierć i ekstrakcja ✅
@@ -159,9 +190,8 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   w ostatnim miejscu, gdzie gracz stał (znacznik „TWÓJ ŁUP” na HUD). Podejście oddaje łup do niesionych;
   kolejna śmierć przed odzyskaniem kasuje starą skrzynkę. Skrzynka nie przetrwa wyjścia z gry.
 - ✅ **Upadek pod miasto zabija** (poniżej −30 m); łup zostaje w ostatnim miejscu, gdzie gracz stał na podłodze.
-- 💡 Rozszerzenia: kryjówki ruchu oporu
-  w mieście jako dodatkowe punkty zdania łupu (odblokowywane wraz z rozwojem oporu),
-  rosnące ryzyko: im więcej niesiesz, tym bardziej polują na ciebie maszyny.
+- ✅ Kryjówki ruchu oporu: dodatkowe punkty zdania łupu i odrodzenia (otwierane za kredyty i przepustki).
+- 💡 Rosnące ryzyko: im więcej niesiesz, tym bardziej polują na ciebie maszyny.
 
 ## 8. Rozwój postaci: 4 ścieżki (nie wykluczają się) ✅
 
@@ -266,7 +296,8 @@ w powietrze, a strzał w locie go kończy.
      (krytyk, zabija); radiator z tyłu to krytyk ×2 dla flankujących; zniszczony sensor = mech prawie ślepy;
      wyrzutnia trafiona podczas ładowania wybucha i rani mecha; bez nogi mech klęka i stoi.
      Łup: moduł co najmniej rzadki (60% szans na drugi), 25–45 złomu, amunicja. Pasek zdrowia na HUD.
-   - 📝 Do zrobienia: wydawanie kredytów na ruch oporu, więcej rodzajów zleceń (eskorta, obrona kryjówki),
+   - ✅ Ruch oporu, etap 1: wpływy, przepustki korporacyjne, kryjówki, zbieracz, sieć informatorów.
+   - 📝 Do zrobienia: więcej rodzajów zleceń (eskorta, obrona kryjówki),
      poziomy trudności.
    - 🚧 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
      jak w zwykłego FPS-a (jeśli gracz chce):
