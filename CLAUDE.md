@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki i dachy)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, dachy, tunele i pomieszczenia)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -58,11 +58,18 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 ## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3), dron, zlecenia i handlarz (etap 4)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
-  Wokół bazy `mid_rings` pierścieni dachów „średniego poziomu” (wysokości `start_height` + `mid_tiers`),
-  połączonych kładkami na poziomie dachów (`walkways`, pochylnie do `walkway_max_rise`). Klocki wg konceptów A3/D1
-  w `RooftopKit` (`scripts/levels/rooftop_kit.gd`): kładka kratownicowa, attyka z przerwami na kładki,
+  Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
+  opcjonalna niższa przybudówka `annex` na krawędzi `annex_edge`, przerwy w attykach i puste poziomy `floors`
+  (`InteriorFloor`: ROOM albo TUNNEL, drzwi jako Vector3(krawędź, środek, szerokość), balkony).
+  Wokół bazy `mid_rings` pierścieni dachów „średniego poziomu” (`inner_tiers`/`outer_tiers`), połączonych kładkami
+  (`walkways`: `kind` „roof” na poziomie dachów, pochylnie do `walkway_max_rise`; „door” = do drzwi wyższej bryły,
+  wyjście z tunelu albo mostek drzwi–drzwi; `from_box`/`to_box` to dach albo bryła końca).
+  Wnętrza buduje `InteriorKit` (`scripts/levels/interior_kit.gd`): pełne odcinki bryły, pomieszczenia z oknami,
+  rdzeniem i zasłonami, tunele ze skrzyniami, balkony. Bryła bazy zostaje pełna.
+  Klocki dachów wg konceptów A3/D1 w `RooftopKit` (`scripts/levels/rooftop_kit.gd`): kładka kratownicowa, attyka z przerwami na kładki,
   rekwizyty w narożnikach dachów (środek i środki krawędzi wolne dla celów zleceń i strażników), wystające
-  belki, kable, dźwigi. Rekwizyty mają osobne ziarno (`random_seed + 202`).
+  belki, kable, dźwigi. Rekwizyty i wnętrza mają osobne ziarna (`random_seed + 202` / `+ 303`).
+  `get_roofs()` = dachy brył i przybudówek poza bazą (strażnicy, zlecenia, drony).
   **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`, na końcu `build()`):
   scalone siatki na materiał i kawałek mapy (90 m) + jedno `StaticBody3D` z kształtami na kawałek (budżet telefonu).
   Nie dodawaj geometrii miasta jako osobnych węzłów.

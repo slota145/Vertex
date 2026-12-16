@@ -228,13 +228,18 @@ w powietrze, a strzał w locie go kończy.
      poziomy trudności, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
    - 🚧 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
      jak w zwykłego FPS-a (jeśli gracz chce):
-     - ✅ Pierścień dachów „średniego poziomu” wokół bazy (wysokości 24–42 m, jak w koncepcie A3), połączonych
-       **kładkami kratownicowymi na poziomie dachów** (pochylnie przy różnicy do 12 m; baza ma kładki do sąsiadów).
+     - ✅ Pierścienie dachów „średniego poziomu” wokół bazy (koncept A3), wysokości od 18 do 75 m, kilka
+       **dużych dachów** scalonych nad ulicą, połączonych **kładkami kratownicowymi na poziomie dachów**
+       (pochylnie przy różnicy do 12 m; baza ma kładki do sąsiadów).
      - ✅ **Attyki** (murki 1 m) na krawędziach dachów z przerwami na kładki: zasłona i krawędź do wejścia.
      - ✅ **Zasłony na dachach** w narożnikach: zbiorniki na wodę na nóżkach, klimatyzatory, wyjścia z klatek
        schodowych, rury, skrzynie, anteny. Wystające dwuteowniki nad ulicę, zwisające kable, 2 dźwigi
        z wiszącą platformą (punkty zaczepienia).
-     - 📝 Tunele/przejścia przez budynki i kilka pomieszczeń w środku (nie wszystkie budynki).
+     - ✅ **Wnętrza:** przy dużej różnicy wysokości kładka z niższego dachu wchodzi drzwiami do wyższego
+       budynku; niższe **przybudówki** przyklejone do wysokich brył mają drzwi z dachu do środka.
+       W środku **pomieszczenia** (okna, rdzeń do obejścia, zasłony w kątach) albo **tunele na wylot**
+       (skrzynie przy ścianach) z wyjściem na kolejną kładkę, dach sąsiada albo balkon. Kilka pomieszczeń
+       z balkonami w wysokich budynkach (wejście z linki). Mostki w połowie wysokości łączą drzwi z drzwiami.
      - 📝 Wrogowie muszą umieć z tego korzystać (chodzenie po kładkach, chowanie się za zasłonami).
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.

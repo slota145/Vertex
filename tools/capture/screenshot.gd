@@ -47,6 +47,29 @@ func _run() -> void:
 	_aim_at(player, w_end + w_dir * 6.0 + Vector3.UP * 2.0)
 	await _physics_frames(2)
 	await _shot(out_dir + "/shot_walkway.png")
+	# Kładka z niższego dachu do drzwi wyższego budynku i widok wzdłuż tunelu.
+	for walkway: Dictionary in walkways:
+		if walkway["kind"] != "door" or (walkway["start"] as Vector3).distance_to(base_pos) > 120.0 \
+				or absf((walkway["from_box"] as AABB).end.y - (walkway["start"] as Vector3).y) > 0.01:
+			continue
+		var d_start: Vector3 = walkway["start"] as Vector3
+		var d_end: Vector3 = walkway["end"] as Vector3
+		var d_dir := Vector3(d_end.x - d_start.x, 0.0, d_end.z - d_start.z).normalized()
+		player.respawn()
+		await _physics_frames(2)
+		player.global_position = d_start - d_dir * 4.0 + Vector3(0, 0.1, 0)
+		player.velocity = Vector3.ZERO
+		await _physics_frames(3)
+		_aim_at(player, d_end + Vector3.UP * 1.6)
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_door_walkway.png")
+		player.global_position = d_end + d_dir * 1.5 + Vector3(0, 0.1, 0)
+		player.velocity = Vector3.ZERO
+		await _physics_frames(3)
+		_aim_at(player, d_end + d_dir * 20.0 + Vector3.UP * 1.6)
+		await _physics_frames(2)
+		await _shot(out_dir + "/shot_interior.png")
+		break
 	player.respawn()
 	await _physics_frames(3)
 	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
