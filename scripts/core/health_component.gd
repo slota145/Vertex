@@ -44,6 +44,11 @@ func take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> void
 		died.emit()
 
 
+func heal(amount: float) -> void:
+	if is_alive():
+		health = minf(max_health, health + amount)
+
+
 func reset() -> void:
 	health = max_health
 	_since_damage = 0.0

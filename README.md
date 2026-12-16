@@ -20,7 +20,8 @@
 | Strzał | LPM | RT | OGIEŃ (przeciąganie też celuje) |
 | Celowanie (ADS) | PPM | LT | CEL |
 | Przeładowanie | R | X | PRZEŁ. |
-| Warsztat (w bazie oporu) | F | Y | WARSZTAT |
+| Okno bazy: warsztat, zlecenia, handlarz (w bazie oporu) | F | Y | BAZA |
+| Apteczka / kanister gazu | H / G | krzyżak góra / dół | APT. / GAZ+ |
 | Zmiana broni (karabin / katana) | 1 / 2, kółko myszy | krzyżak | BROŃ |
 | Katana: cięcie (trzymaj = kombinacja) / blok | LPM / PPM | RT / LT | OGIEŃ / CEL |
 | Uwolnij mysz | Esc | | |
@@ -37,6 +38,16 @@ W szybkim locie WASD skręca tor lotu, a „do tyłu” hamuje.
 - **Rodzaje:** polowanie na elitę (złota maszyna), sabotaż nadajnika, odzysk danych (dowieź rdzeń do bazy,
   polują drony), wyścig na linkach (pierścienie w limicie czasu).
 - **Nagroda:** moduł, złom i kredyty. Trafia do niesionego łupu, więc trzeba ją dowieźć do bazy. Śmierć = zlecenie przepada.
+
+## Handlarz
+
+- Stoi na dachu bazy. [F] przy nim otwiera okno bazy od razu na zakładce HANDLARZ (z dala od niego: warsztat).
+- **Kupujesz za kredyty:** amunicję (paczka +30 albo uzupełnienie do pełna), apteczki (+50 HP, [H])
+  i kanistry gazu (pełny zbiornik, [G]), po 3 sztuki, stałe ulepszenia (pancerz, zbiornik gazu, ładownice)
+  i moduły (4 w ofercie, nowa dostawa po każdym dostarczeniu łupu).
+- **Sprzedajesz:** złom (2 kr za sztukę) i moduły ze schowka.
+- **Amunicja jest ograniczona i zapisywana** (limit 360, ładownice go podnoszą). Wrogowie mają 40% szansy
+  zrzucić paczkę 15–30 naboi. Paczka sama leci do gracza i nie przepada po śmierci.
 
 ## Wrogowie
 

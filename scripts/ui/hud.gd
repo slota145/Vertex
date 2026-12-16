@@ -42,6 +42,7 @@ func _ready() -> void:
 	Inventory.mod_picked_up.connect(_on_mod_picked_up)
 	Inventory.delivered.connect(_on_delivered)
 	Inventory.carried_lost.connect(_on_carried_lost)
+	Inventory.ammo_picked_up.connect(_on_ammo_picked_up)
 	EventBus.contract_started.connect(_on_contract_started)
 	EventBus.contract_completed.connect(_on_contract_completed)
 	EventBus.contract_failed.connect(_on_contract_failed)
@@ -119,6 +120,11 @@ func _on_delivered(mod_count: int, scrap: int, credits: int) -> void:
 
 func _on_carried_lost(mod_count: int, scrap: int, credits: int) -> void:
 	_toast("UTRACONO ŁUP: " + _loot_text(mod_count, scrap, credits), COLOR_KILL)
+
+
+func _on_ammo_picked_up(amount: int) -> void:
+	if amount > 0:
+		_toast("+%d amunicji" % amount, COLOR_CRIT)
 
 
 func _loot_text(mod_count: int, scrap: int, credits: int) -> String:
@@ -225,7 +231,12 @@ func _draw_toasts() -> void:
 func _draw_base_prompt(center: Vector2) -> void:
 	if not Inventory.in_base:
 		return
-	var hint: String = "BAZA OPORU — przycisk WARSZTAT" if Platform.is_mobile else "BAZA OPORU — [F] WARSZTAT"
+	var hint: String
+	if Merchant.find_near(_player) != null:
+		hint = "HANDLARZ — przycisk BAZA" if Platform.is_mobile else "HANDLARZ — [F] HANDEL"
+	else:
+		hint = "BAZA OPORU — przycisk BAZA" if Platform.is_mobile \
+				else "BAZA OPORU — [F] warsztat · zlecenia · handlarz"
 	_text(center + Vector2(-300, 140), hint, HORIZONTAL_ALIGNMENT_CENTER, 600, 24, COLOR_ACTIVE)
 
 
@@ -350,6 +361,13 @@ func _draw_health_bar() -> void:
 	draw_rect(rect, COLOR_IDLE, false, 1.0)
 	_text(rect.position + Vector2(0, -10), "ZDROWIE  %d" % ceili(_player.health.health),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, COLOR_TEXT)
+	# Zapasy od handlarza: apteczki i kanistry gazu.
+	var supplies: String = "APTECZKI %d · KANISTRY %d" % [Inventory.medkits, Inventory.gas_cans]
+	if not Platform.is_mobile:
+		supplies = "APTECZKI %d [H] · KANISTRY %d [G]" % [Inventory.medkits, Inventory.gas_cans]
+	var any: bool = Inventory.medkits > 0 or Inventory.gas_cans > 0
+	_text(rect.position + Vector2(rect.size.x + 16, 16), supplies, HORIZONTAL_ALIGNMENT_LEFT, -1, 18,
+			COLOR_TEXT if any else COLOR_IDLE)
 
 
 func _draw_melee_crosshair(center: Vector2, katana: MeleeWeapon) -> void:
@@ -378,7 +396,9 @@ func _draw_ammo() -> void:
 	var low: bool = weapon.ammo_in_magazine <= weapon.data.magazine_size / 4
 	var color: Color = COLOR_KILL if empty else (COLOR_CRIT if low else COLOR_TEXT)
 	_text(pos, "%d" % weapon.ammo_in_magazine, HORIZONTAL_ALIGNMENT_RIGHT, 150, 48, color)
-	_text(pos + Vector2(156, 0), "/ %d" % weapon.reserve_ammo, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
+	var reserve: int = weapon.reserve_ammo
+	var reserve_color: Color = COLOR_KILL if reserve == 0 else (COLOR_CRIT if reserve < 60 else COLOR_TEXT)
+	_text(pos + Vector2(156, 0), "/ %d" % reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, reserve_color)
 	_text(pos + Vector2(0, -50), weapon.data.display_name, HORIZONTAL_ALIGNMENT_RIGHT, 150, 18, COLOR_IDLE)
 
 
@@ -391,6 +411,9 @@ func _draw_reload(center: Vector2) -> void:
 		draw_rect(rect, COLOR_BAR_BG)
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x * weapon.reload_progress, rect.size.y)), COLOR_TEXT)
 		_text(center + Vector2(-100, 40), "PRZEŁADOWANIE", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, COLOR_TEXT)
+	elif weapon.ammo_in_magazine == 0 and weapon.reserve_ammo == 0:
+		_text(center + Vector2(-200, 50), "BRAK AMUNICJI — kup u handlarza", HORIZONTAL_ALIGNMENT_CENTER, 400, 20,
+				COLOR_KILL)
 	elif weapon.ammo_in_magazine == 0:
 		var hint: String = "PRZEŁADUJ" if Platform.is_mobile else "PRZEŁADUJ [R]"
 		_text(center + Vector2(-100, 50), hint, HORIZONTAL_ALIGNMENT_CENTER, 200, 20, COLOR_KILL)

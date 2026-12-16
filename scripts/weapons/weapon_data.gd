@@ -7,7 +7,6 @@ extends Resource
 @export var fire_rate_rpm: float = 620.0
 @export var automatic: bool = true
 @export var magazine_size: int = 30
-@export var reserve_ammo: int = 180
 @export var reload_time: float = 1.5
 @export var max_range: float = 220.0
 ## Siła wybicia odstrzelonych części.

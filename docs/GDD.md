@@ -128,6 +128,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 ### Śmierć i ekstrakcja ✅
 - **Wyposażenie zostaje**: bronie, zamontowane mody i sprzęt.
 - **Tracisz wszystko, co niesiesz**: surowce, kredyty, nowe moduły i modyfikatory.
+- ✅ Zapas amunicji, apteczki i kanistry gazu **zostają** (to wyposażenie, nie łup).
 - Łup liczy się dopiero po **dostarczeniu do bazy**. Każda wyprawa ma klimat extraction.
 - 💡 Rozszerzenia: odzyskanie zgubionego łupu z miejsca śmierci (jedna szansa), kryjówki ruchu oporu
   w mieście jako dodatkowe punkty zdania łupu (odblokowywane wraz z rozwojem oporu),
@@ -206,9 +207,17 @@ w powietrze, a strzał w locie go kończy.
      w tym czasie co 12 s nadlatuje dron łowca, maks. 3), **wyścig na linkach** (6 pierścieni nad dachami,
      limit czasu od długości trasy, start w pierwszym pierścieniu).
      Nagroda: moduł o rzadkości wylosowanej z góry (elita min. rzadki, reszta min. niepospolity) + złom
-     + **kredyty** (nowa waluta, na razie tylko zbierana). Nagroda trafia do niesionego łupu (trzeba ją dowieźć).
+     + **kredyty** (wydawane u handlarza). Nagroda trafia do niesionego łupu (trzeba ją dowieźć).
      Śmierć = zlecenie przepada. Złoty słup światła nad celem i znacznik na HUD.
-   - 📝 Do zrobienia: wydawanie kredytów (handlarz, ruch oporu), więcej rodzajów zleceń (eskorta, obrona kryjówki),
+   - ✅ **Handlarz** na dachu bazy (zakładka HANDLARZ w oknie bazy, [F] przy nim). Kupno za kredyty:
+     amunicja (paczka 30 szt. za 20 kr albo uzupełnienie do pełna), apteczka (+50 HP, klawisz H, 40 kr),
+     kanister gazu (pełny zbiornik, klawisz G, 30 kr), maks. 3 sztuki każdego; stałe ulepszenia, każde 3 poziomy
+     z ceną ×2 za poziom: pancerz (+20 zdrowia), zbiornik gazu (+25), ładownice (+120 limitu amunicji);
+     4 moduły co najmniej niepospolite (cena wg rzadkości, nowa dostawa po każdym dostarczeniu łupu).
+     Sprzedaż: złom (2 kr/szt.) i moduły ze schowka.
+   - ✅ **Amunicja ograniczona i zapisywana:** zapas 180 na start, limit 360. Wrogowie: 40% szansy na paczkę
+     15–30 naboi (magnes jak złom, trafia od razu do zapasu, nie przepada po śmierci).
+   - 📝 Do zrobienia: wydawanie kredytów na ruch oporu, więcej rodzajów zleceń (eskorta, obrona kryjówki),
      poziomy trudności, kolejne archetypy (pies/czworonóg, wieżyczka, ciężki mech).
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.

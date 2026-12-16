@@ -9,7 +9,6 @@ damage = 14.0
 fire_rate_rpm = 620.0
 automatic = true
 magazine_size = 30
-reserve_ammo = 180
 reload_time = 1.5
 max_range = 220.0
 impact_force = 4.0

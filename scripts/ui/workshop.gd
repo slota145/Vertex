@@ -1,19 +1,21 @@
 extends Control
-## Warsztat w bazie oporu: montowanie modułów ze schowka w 3 slotach karabinu i katany
-## oraz tablica zleceń (zakładka ZLECENIA).
-## Otwierany akcją `interact`, gdy gracz stoi w bazie. Pauzuje grę.
+## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach karabinu i katany),
+## tablica zleceń (zakładka ZLECENIA) i handlarz (zakładka HANDLARZ, `ShopPanel`).
+## Otwierany akcją `interact`, gdy gracz stoi w bazie (przy handlarzu — od razu na jego zakładce). Pauzuje grę.
 ## Interfejs budowany w kodzie ze zwykłych kontrolek (działa myszą i dotykiem).
 
 signal opened
 signal closed
 
-const COLOR_ACCENT := Color(1.0, 0.5, 0.12)
-const COLOR_PANEL := Color(0.08, 0.085, 0.09, 0.96)
-const COLOR_DIM := Color(0.7, 0.7, 0.72)
-const FONT_SIZE: int = 24
+const COLOR_ACCENT := UiStyle.COLOR_ACCENT
+const COLOR_PANEL := UiStyle.COLOR_PANEL
+const COLOR_DIM := UiStyle.COLOR_DIM
+const FONT_SIZE: int = UiStyle.FONT_SIZE
 const TAB_CONTRACTS: StringName = &"contracts"
-const TABS: Array[StringName] = [&"rifle", &"katana", &"contracts"]
-const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"contracts": "ZLECENIA"}
+const TAB_SHOP: StringName = &"shop"
+const TABS: Array[StringName] = [&"rifle", &"katana", &"contracts", &"shop"]
+const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"katana": "KATANA", &"contracts": "ZLECENIA",
+		&"shop": "HANDLARZ"}
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 
 var is_open: bool = false
@@ -29,6 +31,7 @@ var _summary: Label
 var _columns: HBoxContainer
 var _board: VBoxContainer
 var _board_scroll: ScrollContainer
+var _shop: ShopPanel
 
 
 func _ready() -> void:
@@ -38,6 +41,7 @@ func _ready() -> void:
 	_build()
 	Inventory.equipped_changed.connect(func(_k: StringName) -> void: _refresh())
 	EventBus.contract_started.connect(func(_c: RefCounted) -> void: _refresh())
+	Inventory.shop_changed.connect(_refresh_header)
 
 
 func _process(_delta: float) -> void:
@@ -45,7 +49,11 @@ func _process(_delta: float) -> void:
 		if is_open:
 			close()
 		elif Inventory.in_base:
-			open()
+			var player := get_tree().get_first_node_in_group("player") as Node3D
+			if player != null and Merchant.find_near(player) != null:
+				open_shop()
+			else:
+				open()
 	elif is_open and Input.is_action_just_pressed("pause"):
 		close()
 
@@ -57,7 +65,7 @@ func open() -> void:
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if _kind != TAB_CONTRACTS:
+	if _is_weapon_tab(_kind):
 		_slot = Inventory.get_catalog().get_slots(_kind)[0]
 	_refresh()
 	opened.emit()
@@ -76,7 +84,7 @@ func close() -> void:
 
 func _select_kind(kind: StringName) -> void:
 	_kind = kind
-	if kind != TAB_CONTRACTS:
+	if _is_weapon_tab(kind):
 		_slot = Inventory.get_catalog().get_slots(kind)[0]
 	_refresh()
 
@@ -85,6 +93,24 @@ func _select_kind(kind: StringName) -> void:
 func open_contracts() -> void:
 	_kind = TAB_CONTRACTS
 	open()
+
+
+## Otwiera okno bazy od razu u handlarza.
+func open_shop() -> void:
+	_kind = TAB_SHOP
+	if is_open:
+		_refresh()
+	open()
+
+
+func _is_weapon_tab(kind: StringName) -> bool:
+	return kind != TAB_CONTRACTS and kind != TAB_SHOP
+
+
+func _refresh_header() -> void:
+	if _scrap_label != null:
+		_scrap_label.text = "ZŁOM: %d · KREDYTY: %d · AMUNICJA: %d/%d" % [Inventory.stash_scrap,
+				Inventory.stash_credits, Inventory.ammo, Inventory.get_ammo_cap()]
 
 
 func _select_slot(slot: StringName) -> void:
@@ -96,13 +122,17 @@ func _refresh() -> void:
 	if not is_open:
 		return
 	var catalog: LootCatalog = Inventory.get_catalog()
-	_scrap_label.text = "ZŁOM: %d · KREDYTY: %d" % [Inventory.stash_scrap, Inventory.stash_credits]
+	_refresh_header()
 	for kind: StringName in TABS:
 		(_kind_buttons[kind] as Button).button_pressed = kind == _kind
-	_columns.visible = _kind != TAB_CONTRACTS
+	_columns.visible = _is_weapon_tab(_kind)
 	_board_scroll.visible = _kind == TAB_CONTRACTS
+	_shop.visible = _kind == TAB_SHOP
 	if _kind == TAB_CONTRACTS:
 		_refresh_board()
+		return
+	if _kind == TAB_SHOP:
+		_shop.refresh()
 		return
 
 	for child: Node in _slot_box.get_children():
@@ -178,12 +208,7 @@ func _refresh_board() -> void:
 
 
 func _make_label(text: String, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	label.add_theme_font_size_override("font_size", FONT_SIZE)
-	label.add_theme_color_override("font_color", color)
-	return label
+	return UiStyle.make_label(text, color)
 
 
 func _mod_text(mod: ModItem, catalog: LootCatalog) -> String:
@@ -236,7 +261,7 @@ func _build() -> void:
 	header.add_theme_constant_override("separation", 24)
 	root.add_child(header)
 	var title := Label.new()
-	title.text = "WARSZTAT OPORU"
+	title.text = "BAZA OPORU"
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", COLOR_ACCENT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -255,7 +280,7 @@ func _build() -> void:
 	for kind: StringName in TABS:
 		var tab: Button = _make_button(KIND_NAMES[kind] as String, Color.WHITE)
 		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(300, 64)
+		tab.custom_minimum_size = Vector2(260, 64)
 		tab.pressed.connect(_select_kind.bind(kind))
 		tabs.add_child(tab)
 		_kind_buttons[kind] = tab
@@ -274,6 +299,10 @@ func _build() -> void:
 	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board.add_theme_constant_override("separation", 14)
 	_board_scroll.add_child(_board)
+
+	_shop = ShopPanel.new()
+	_shop.visible = false
+	root.add_child(_shop)
 
 	_slot_box = VBoxContainer.new()
 	_slot_box.add_theme_constant_override("separation", 12)
@@ -309,28 +338,4 @@ func _build() -> void:
 
 
 func _make_button(text: String, color: Color) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD
-	button.add_theme_font_size_override("font_size", FONT_SIZE)
-	button.add_theme_color_override("font_color", color)
-	button.add_theme_color_override("font_pressed_color", color)
-	button.add_theme_color_override("font_hover_color", color.lightened(0.2))
-	button.add_theme_color_override("font_disabled_color", Color(color, 0.4))
-	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_stylebox_override("normal", _button_style(Color(0.14, 0.145, 0.155), Color(0.3, 0.3, 0.32)))
-	button.add_theme_stylebox_override("hover", _button_style(Color(0.18, 0.185, 0.2), Color(0.45, 0.45, 0.48)))
-	button.add_theme_stylebox_override("pressed", _button_style(Color(0.2, 0.13, 0.08), COLOR_ACCENT))
-	button.add_theme_stylebox_override("hover_pressed", _button_style(Color(0.22, 0.15, 0.09), COLOR_ACCENT))
-	return button
-
-
-func _button_style(bg: Color, border: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = border
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(14)
-	return style
+	return UiStyle.make_button(text, color)

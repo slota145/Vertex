@@ -1,13 +1,16 @@
 class_name LootPickup
 extends RigidBody3D
-## Leżący łup: moduł (świecąca kostka w kolorze rzadkości + słup światła) albo złom.
+## Leżący łup: moduł (świecąca kostka w kolorze rzadkości + słup światła), złom albo paczka amunicji.
 ## Po chwili od upadku przyciąga się do gracza w pobliżu i trafia do niesionych rzeczy.
 
 const SCRAP_COLOR := Color(0.6, 0.62, 0.65)
+const AMMO_COLOR := Color(0.95, 0.75, 0.25)
 
 ## Moduł albo null, jeśli to złom.
 var mod: ModItem
 var scrap: int = 0
+## Naboje do zapasu (paczka amunicji), 0 = to nie amunicja.
+var ammo: int = 0
 
 var _armed_in: float = 0.6
 var _magnet: bool = false
@@ -38,7 +41,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var target: Vector3 = player.global_position + Vector3(0, 1.0, 0)
 	var distance: float = global_position.distance_to(target)
-	if not _magnet and distance <= _magnet_radius():
+	if not _magnet and distance <= _magnet_radius() and _wanted():
 		_magnet = true
 		freeze = true
 	if _magnet:
@@ -48,12 +51,21 @@ func _physics_process(delta: float) -> void:
 			_collect()
 
 
+## Pełny zapas amunicji = paczka leży i czeka.
+func _wanted() -> bool:
+	return ammo <= 0 or Inventory.ammo < Inventory.get_ammo_cap()
+
+
 func _magnet_radius() -> float:
 	return 6.0 if mod == null else 4.5
 
 
 func _collect() -> void:
-	if mod != null:
+	if ammo > 0:
+		var added: int = Inventory.add_ammo(ammo)
+		Inventory.ammo_picked_up.emit(added)
+		Fx.play_sound(Fx.AMMO_PICKUP, -6.0, 0.1)
+	elif mod != null:
 		Inventory.add_mod(mod)
 		Fx.play_sound(Fx.LOOT_PICKUP, -4.0, 0.03)
 	else:
@@ -65,6 +77,9 @@ func _collect() -> void:
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
+	if ammo > 0:
+		_build_ammo_visual()
+		return
 	var color: Color = mod.rarity.color if mod != null else SCRAP_COLOR
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
@@ -105,4 +120,45 @@ func _build_visual() -> void:
 	light.light_color = color
 	light.light_energy = 1.2
 	light.omni_range = 3.0
+	add_child(light)
+
+
+## Skrzyneczka amunicji: oliwkowe pudełko z żółtym paskiem i trzema nabojami na wierzchu.
+func _build_ammo_visual() -> void:
+	var box_mat := StandardMaterial3D.new()
+	box_mat.albedo_color = Color(0.28, 0.33, 0.2)
+	box_mat.roughness = 0.7
+	var box := MeshInstance3D.new()
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = Vector3(0.26, 0.14, 0.16)
+	box_mesh.material = box_mat
+	box.mesh = box_mesh
+	_visual.add_child(box)
+	var stripe_mat := StandardMaterial3D.new()
+	stripe_mat.albedo_color = AMMO_COLOR
+	stripe_mat.emission_enabled = true
+	stripe_mat.emission = AMMO_COLOR
+	stripe_mat.emission_energy_multiplier = 1.5
+	var stripe := MeshInstance3D.new()
+	var stripe_mesh := BoxMesh.new()
+	stripe_mesh.size = Vector3(0.27, 0.035, 0.165)
+	stripe_mesh.material = stripe_mat
+	stripe.mesh = stripe_mesh
+	_visual.add_child(stripe)
+	var round_mesh := CylinderMesh.new()
+	round_mesh.top_radius = 0.008
+	round_mesh.bottom_radius = 0.016
+	round_mesh.height = 0.08
+	round_mesh.radial_segments = 6
+	round_mesh.rings = 1
+	round_mesh.material = stripe_mat
+	for i: int in 3:
+		var bullet := MeshInstance3D.new()
+		bullet.mesh = round_mesh
+		bullet.position = Vector3(-0.06 + 0.06 * i, 0.11, 0.0)
+		_visual.add_child(bullet)
+	var light := OmniLight3D.new()
+	light.light_color = AMMO_COLOR
+	light.light_energy = 0.6
+	light.omni_range = 1.5
 	add_child(light)

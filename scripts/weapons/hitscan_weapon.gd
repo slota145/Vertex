@@ -23,7 +23,12 @@ const COLOR_DUST := Color(0.75, 0.72, 0.68)
 @export var model_scale: float = 0.75
 
 var ammo_in_magazine: int = 0
-var reserve_ammo: int = 0
+## Zapas amunicji poza magazynkiem: trzyma go `Inventory` (zapisywany, kupowany u handlarza).
+var reserve_ammo: int:
+	get:
+		return Inventory.ammo
+	set(value):
+		Inventory.set_ammo(value)
 var current_spread_deg: float = 0.0
 var is_reloading: bool = false
 ## 0..1 w trakcie przeładowania.
@@ -56,7 +61,6 @@ func setup(player: Player, camera: Camera3D) -> void:
 		data = load("res://resources/weapons/rifle_ar7.tres") as WeaponData
 	_base_data = data
 	ammo_in_magazine = data.magazine_size
-	reserve_ammo = data.reserve_ammo
 	current_spread_deg = data.base_spread_deg
 	_base_position = hip_position
 	_build_model()

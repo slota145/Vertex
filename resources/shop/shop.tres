@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/shop/shop_data.gd" id="1_shop"]
+[ext_resource type="Script" path="res://scripts/shop/shop_upgrade_data.gd" id="2_upgrade"]
+
+[sub_resource type="Resource" id="up_armor"]
+script = ExtResource("2_upgrade")
+id = &"armor"
+title = "Pancerz ciała"
+description = "+20 maks. zdrowia"
+stat = &"max_health"
+amount_per_level = 20.0
+max_level = 3
+base_price = 150
+price_mult = 2.0
+
+[sub_resource type="Resource" id="up_gas"]
+script = ExtResource("2_upgrade")
+id = &"gas_tank"
+title = "Większy zbiornik gazu"
+description = "+25 maks. gazu"
+stat = &"gas_max"
+amount_per_level = 25.0
+max_level = 3
+base_price = 150
+price_mult = 2.0
+
+[sub_resource type="Resource" id="up_ammo"]
+script = ExtResource("2_upgrade")
+id = &"ammo_pouch"
+title = "Ładownice"
+description = "+120 limitu amunicji"
+stat = &"ammo_cap"
+amount_per_level = 120.0
+max_level = 3
+base_price = 100
+price_mult = 2.0
+
+[resource]
+script = ExtResource("1_shop")
+start_ammo = 180
+base_ammo_cap = 360
+ammo_pack_size = 30
+ammo_pack_price = 20
+medkit_price = 40
+medkit_heal = 50.0
+gas_can_price = 30
+max_consumables = 3
+offer_size = 4
+offer_min_rarity = &"uncommon"
+mod_prices = {
+"common": 50,
+"legendary": 600,
+"rare": 260,
+"uncommon": 120
+}
+mod_sell_prices = {
+"common": 10,
+"legendary": 150,
+"rare": 60,
+"uncommon": 25
+}
+scrap_sell_price = 2
+upgrades = Array[ExtResource("2_upgrade")]([SubResource("up_armor"), SubResource("up_gas"), SubResource("up_ammo")])

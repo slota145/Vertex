@@ -23,6 +23,9 @@ const LOOT_DELIVER: AudioStream = preload("res://assets/audio/sfx/loot_deliver.w
 const DRONE_HUM: AudioStream = preload("res://assets/audio/sfx/drone_hum.wav")
 const DRONE_BEEP: AudioStream = preload("res://assets/audio/sfx/drone_beep.wav")
 const WALL_STEP: AudioStream = preload("res://assets/audio/sfx/wall_step.wav")
+const AMMO_PICKUP: AudioStream = preload("res://assets/audio/sfx/ammo_pickup.wav")
+const MEDKIT_USE: AudioStream = preload("res://assets/audio/sfx/medkit_use.wav")
+const GAS_REFILL: AudioStream = preload("res://assets/audio/sfx/gas_refill.wav")
 
 const MAX_DECALS: int = 80
 

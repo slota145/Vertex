@@ -237,6 +237,11 @@ func _create_base() -> void:
 	var base := ExtractionPoint.new()
 	base.position = _cell_center(mid, mid) + Vector3(0, start_height, 0)
 	add_child(base)
+	# Handlarz z lewej strony płyty, lada zwrócona do środka bazy.
+	var merchant := Merchant.new()
+	merchant.name = "Merchant"
+	merchant.position = base.position + Vector3(-3.3, 0, 0)
+	add_child(merchant)
 	var dropper := LootDropper.new()
 	dropper.name = "LootDropper"
 	add_child(dropper)

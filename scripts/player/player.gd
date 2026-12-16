@@ -107,6 +107,8 @@ var _wall_running: bool = false
 var _wall_normal: Vector3 = Vector3.ZERO
 var _wall_run_cooldown: float = 0.0
 var _step_timer: float = 0.0
+var _base_gas_max: float = 0.0
+var _base_max_health: float = 0.0
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -121,6 +123,9 @@ var _step_timer: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
+	_base_gas_max = gas_max
+	_base_max_health = health.max_health
+	_apply_upgrades()
 	gas = gas_max
 	camera.fov = base_fov
 	hook_left.setup(self, camera)
@@ -133,6 +138,7 @@ func _ready() -> void:
 	_apply_all_mods()
 	Inventory.equipped_changed.connect(_on_equipped_changed)
 	health.died.connect(_on_died)
+	Inventory.shop_changed.connect(_apply_upgrades)
 	set_spawn(global_transform)
 	if not Platform.is_mobile:
 		_set_mouse_captured(true)
@@ -157,6 +163,10 @@ func _physics_process(delta: float) -> void:
 	if look != Vector2.ZERO:
 		add_look_input(look * gamepad_look_speed * _sensitivity_mult() * delta)
 	_update_weapon_switch()
+	if Input.is_action_just_pressed("use_medkit"):
+		use_medkit()
+	if Input.is_action_just_pressed("use_gas_can"):
+		use_gas_can()
 	current_weapon.tick(delta)
 	_update_recoil(delta)
 	if _mantling:
@@ -302,6 +312,28 @@ func take_damage(amount: float, from: Vector3) -> void:
 	damaged.emit(amount, from)
 
 
+## Apteczka z ekwipunku: leczy, jeśli gracz jest ranny. Zwraca, czy użyto.
+func use_medkit() -> bool:
+	if not health.is_alive() or health.health >= health.max_health:
+		return false
+	if not Inventory.use_medkit():
+		return false
+	health.heal(Inventory.get_shop().medkit_heal)
+	Fx.play_sound(Fx.MEDKIT_USE, -4.0, 0.05)
+	return true
+
+
+## Kanister gazu z ekwipunku: od razu napełnia zbiornik. Zwraca, czy użyto.
+func use_gas_can() -> bool:
+	if gas >= gas_max - 0.5:
+		return false
+	if not Inventory.use_gas_can():
+		return false
+	gas = gas_max
+	Fx.play_sound(Fx.GAS_REFILL, -4.0, 0.05)
+	return true
+
+
 func set_spawn(spawn: Transform3D) -> void:
 	_spawn_transform = spawn
 
@@ -408,6 +440,18 @@ func _on_equipped_changed(kind: StringName) -> void:
 	for weapon: Weapon in get_weapons():
 		if weapon.get_kind() == kind:
 			weapon.apply_mods(Inventory.get_equipped_mods(kind))
+
+
+## Stałe ulepszenia od handlarza: większe zdrowie i zbiornik gazu.
+func _apply_upgrades() -> void:
+	var new_health_max: float = _base_max_health + Inventory.get_stat_bonus(&"max_health")
+	var health_delta: float = new_health_max - health.max_health
+	health.max_health = new_health_max
+	if health.is_alive():
+		health.health = clampf(health.health + maxf(health_delta, 0.0), 0.0, new_health_max)
+	var new_gas_max: float = _base_gas_max + Inventory.get_stat_bonus(&"gas_max")
+	gas = clampf(gas + maxf(new_gas_max - gas_max, 0.0), 0.0, new_gas_max)
+	gas_max = new_gas_max
 
 
 func _sensitivity_mult() -> float:

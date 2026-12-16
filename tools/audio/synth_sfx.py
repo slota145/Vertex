@@ -237,6 +237,33 @@ def wall_step() -> np.ndarray:
     return thud + grit
 
 
+def ammo_pickup() -> np.ndarray:
+    d = 0.22
+    t = t_axis(d)
+    box = sweep(t, 300, 140, 0.02) * env(t, 0.03) * 0.6
+    return box + click(d, 0.0, 2600) + click(d, 0.07, 3400) * 0.8 + click(d, 0.12, 3000) * 0.6
+
+
+def medkit_use() -> np.ndarray:
+    d = 0.45
+    t = t_axis(d)
+    hiss = highpass(noise(d), 3000) * env(t, 0.06) * 0.3
+    tone = np.zeros_like(t)
+    for i, f in enumerate((660, 880, 1320)):
+        start = i * 0.08
+        tt = np.clip(t - start, 0.0, None)
+        tone += np.sin(2 * np.pi * f * tt) * env(tt, 0.12, 0.004) * (t >= start)
+    return tone * 0.6 + hiss
+
+
+def gas_refill() -> np.ndarray:
+    d = 0.5
+    t = t_axis(d)
+    rush = lowpass(noise(d), 1800) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.25)
+    rise = np.sin(2 * np.pi * np.cumsum(180 + 700 * t) / SR) * env(t, 0.2, 0.02) * 0.3
+    return rush + rise + click(d, 0.0, 2200) * 0.7
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -257,3 +284,6 @@ if __name__ == "__main__":
     save("drone_hum", drone_hum(), 0.7, fade_out=False)
     save("drone_beep", drone_beep(), 0.7)
     save("wall_step", wall_step(), 0.6)
+    save("ammo_pickup", ammo_pickup(), 0.7)
+    save("medkit_use", medkit_use(), 0.7)
+    save("gas_refill", gas_refill(), 0.7)

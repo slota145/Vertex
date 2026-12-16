@@ -123,8 +123,39 @@ func _run() -> void:
 	await _frames(3)
 	await _shot(out_dir + "/shot_contracts.png")
 	workshop.call("close")
+	# Handlarz: zakładka sklepu z kredytami i złomem do sprzedania.
+	Inventory.stash_credits = 640
+	Inventory.stash_scrap = 37
+	Inventory.medkits = 1
+	Inventory.upgrades["armor"] = 1
+	workshop.call("open_shop")
+	await _frames(4)
+	await _shot(out_dir + "/shot_shop.png")
+	workshop.call("close")
 	Inventory.set_in_base(false)
 	await _frames(2)
+
+	# Postać handlarza na dachu bazy.
+	var merchant := level.get_node("Merchant") as Node3D
+	player.respawn()
+	await _physics_frames(2)
+	player.global_position = merchant.global_position + Vector3(3.2, 0.1, 2.6)
+	player.velocity = Vector3.ZERO
+	await _physics_frames(2)
+	_aim_at(player, merchant.global_position + Vector3(0, 1.3, 0))
+	await _physics_frames(10)
+	_aim_at(player, merchant.global_position + Vector3(0, 1.3, 0))
+	await _shot(out_dir + "/shot_merchant.png")
+
+	# Paczka amunicji z wroga leży przed graczem.
+	Inventory.set_ammo(Inventory.get_ammo_cap())
+	var box := LootPickup.new()
+	box.ammo = 25
+	level.add_child(box)
+	box.global_position = player.global_position + (-player.global_basis.z * 2.5) + Vector3(0, 0.6, 0)
+	await _physics_frames(30)
+	await _shot(out_dir + "/shot_ammo.png")
+	box.queue_free()
 
 	# Zlecenia w świecie: sygnał, wyścig (pierwszy pierścień) i elita.
 	var contracts := level.get_node("Contracts") as ContractManager

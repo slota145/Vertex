@@ -38,12 +38,12 @@ więc nowe wersje instalują się jako aktualizacja. **Nigdy nie używać go do 
 
 ```
 scenes/       .tscn — main/, levels/, player/, weapons/, enemies/, loot/, ui/
-scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, contracts/, ui/
-resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, contracts/, items/, enemies/
+scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, contracts/, shop/, ui/
+resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, contracts/, shop/, items/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3), dron i zlecenia (etap 4)
+## Aktualny stan: ruch (etap 1), walka: karabin i katana (etap 2), pętla łupu (etap 3), dron, zlecenia i handlarz (etap 4)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
@@ -105,6 +105,17 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `Enemy.make_elite()`), nagroda do niesionego łupu, porażka przy `EventBus.player_died`. Zdarzenia przez
   `EventBus.contract_*`. HUD rysuje status i znacznik celu (`_draw_world_marker`).
 - Kredyty: `Inventory.carried_credits` / `stash_credits` (jak złom: przepadają po śmierci, zapis `stash_credits`).
+- Handlarz (`scripts/shop/`): dane `ShopData` + `ShopUpgradeData` w `resources/shop/shop.tres` (ceny, limity, ulepszenia).
+  Cała logika handlu w `Inventory` (`buy_*`, `sell_*`, `use_medkit/use_gas_can`, `buy_upgrade`, `shop_offer`;
+  każda transakcja → `Inventory.shop_changed` + autozapis). Płaci się tylko `stash_credits`.
+  `Merchant` (StaticBody3D, grupa `merchant`, `Merchant.find_near()`) stoi na dachu bazy; okno bazy (`workshop.gd`,
+  tytuł „BAZA OPORU”) ma zakładkę HANDLARZ = `ShopPanel` i otwiera się na niej przy handlarzu (`open_shop()`).
+  Wspólny wygląd okien: `UiStyle` (`scripts/ui/ui_style.gd`).
+  Stałe ulepszenia: `Inventory.get_stat_bonus(stat)` (`max_health`, `gas_max`, `ammo_cap`); gracz przelicza je
+  w `Player._apply_upgrades()` na `shop_changed`.
+- **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
+  `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka. Paczki z wrogów: `LootTable.ammo_*`, losowane na końcu
+  `LootDropper.drop_at` (żeby nie przesuwać wcześniejszych losowań), `LootPickup.ammo` (bez magnesu przy pełnym zapasie).
 - **Id cech i rzadkości trafiają do zapisu** — nie zmieniaj ich, dodawaj nowe.
 
 ## Autoloady
@@ -161,7 +172,8 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 ## Input (zdefiniowane w `project.godot`)
 
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
-`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3`, `inventory`, `pause`.
+`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3`, `inventory`, `pause`,
+`use_medkit` (H / krzyżak góra), `use_gas_can` (G / krzyżak dół).
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).
 `jump` w powietrzu = doładowanie gazem (w kierunku patrzenia, przyspiesza zwijanie linek).
 Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.

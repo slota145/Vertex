@@ -54,12 +54,18 @@ func _ready() -> void:
 	_add_button(&"aim", "CEL", Vector2(1, 1), Vector2(-620, -310), 55.0, true)
 	_add_button(&"reload", "PRZEŁ.", Vector2(1, 1), Vector2(-600, -130), 50.0, false)
 	_add_button(&"weapon_next", "BROŃ", Vector2(1, 1), Vector2(-620, -480), 50.0, false)
-	var workshop: TouchButton = _add_button(&"interact", "WARSZ-\nTAT", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
+	var workshop: TouchButton = _add_button(&"interact", "BAZA", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
 	workshop.enabled_check = func() -> bool: return Inventory.in_base
 	# Ten sam przycisk interakcji poza bazą przyjmuje sygnał ze zleceniem.
 	var accept: TouchButton = _add_button(&"interact", "PRZYJ-\nMIJ", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
 	accept.enabled_check = _has_signal
 	EventBus.contract_signal_changed.connect(func(_c: RefCounted) -> void: queue_redraw())
+	# Zapasy od handlarza: widoczne tylko, gdy coś zostało.
+	var medkit: TouchButton = _add_button(&"use_medkit", "APT.", Vector2(0, 1), Vector2(330, -540), 50.0, false)
+	medkit.enabled_check = func() -> bool: return Inventory.medkits > 0
+	var gas_can: TouchButton = _add_button(&"use_gas_can", "GAZ+", Vector2(0, 1), Vector2(170, -610), 50.0, false)
+	gas_can.enabled_check = func() -> bool: return Inventory.gas_cans > 0
+	Inventory.shop_changed.connect(queue_redraw)
 
 
 func _has_signal() -> bool:

@@ -2,7 +2,9 @@ extends Node
 ## Ekwipunek i postęp gracza (autoload: Inventory). Zapisywany na dysk.
 ## - niesione (carried): zebrane w terenie (moduły, złom, kredyty); przepadają po śmierci,
 ## - schowek (stash): dostarczone do bazy; bezpieczne,
-## - zamontowane (equipped): moduły w slotach broni; bezpieczne.
+## - zamontowane (equipped): moduły w slotach broni; bezpieczne,
+## - wyposażenie: zapas amunicji, apteczki, kanistry gazu, ulepszenia; nie przepada po śmierci.
+## Tu jest też handel z handlarzem w bazie (ceny w `resources/shop/shop.tres`).
 
 signal carried_changed
 signal mod_picked_up(mod: ModItem)
@@ -10,8 +12,13 @@ signal delivered(mod_count: int, scrap: int, credits: int)
 signal carried_lost(mod_count: int, scrap: int, credits: int)
 signal equipped_changed(kind: StringName)
 signal base_presence_changed(in_base: bool)
+signal ammo_changed(ammo: int)
+signal ammo_picked_up(amount: int)
+## Zmiana kredytów, ulepszeń, apteczek/kanistrów albo oferty handlarza.
+signal shop_changed
 
 const CATALOG: LootCatalog = preload("res://resources/loot/loot_catalog.tres")
+const SHOP: ShopData = preload("res://resources/shop/shop.tres")
 const SAVE_VERSION: int = 1
 
 ## Ścieżkę i zapisywanie można zmienić w testach.
@@ -28,11 +35,30 @@ var stash_credits: int = 0
 var equipped: Dictionary = {}
 ## Czy gracz stoi w strefie bazy.
 var in_base: bool = false
+## Zapas amunicji karabinu (poza magazynkiem).
+var ammo: int = SHOP.start_ammo
+var medkits: int = 0
+var gas_cans: int = 0
+## id ulepszenia (String) -> poziom
+var upgrades: Dictionary = {}
+## Moduły wystawione przez handlarza.
+var shop_offer: Array[ModItem] = []
+
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	_rng.randomize()
 	EventBus.player_died.connect(lose_carried)
 	load_game()
+	if shop_offer.is_empty():
+		refresh_shop_offer()
+
+
+func _notification(what: int) -> void:
+	# Na Androidzie aplikację zwykle się usypia, a nie zamyka.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_autosave()
 
 
 func get_catalog() -> LootCatalog:
@@ -74,6 +100,8 @@ func deliver() -> void:
 	carried_credits = 0
 	carried_changed.emit()
 	delivered.emit(count, scrap, credits)
+	# Handlarz wystawia nowy towar po każdej dostawie łupu.
+	refresh_shop_offer()
 	_autosave()
 
 
@@ -149,6 +177,151 @@ func stash_for_slot(kind: StringName, slot: StringName) -> Array[ModItem]:
 	return result
 
 
+# --- wyposażenie i handel ---------------------------------------------------
+
+func get_shop() -> ShopData:
+	return SHOP
+
+
+func get_upgrade_level(id: StringName) -> int:
+	return int(upgrades.get(String(id), 0))
+
+
+## Suma premii z ulepszeń danego rodzaju (np. max_health).
+func get_stat_bonus(stat: StringName) -> float:
+	var total: float = 0.0
+	for upgrade: ShopUpgradeData in SHOP.upgrades:
+		if upgrade.stat == stat:
+			total += upgrade.amount_per_level * get_upgrade_level(upgrade.id)
+	return total
+
+
+func get_ammo_cap() -> int:
+	return SHOP.base_ammo_cap + roundi(get_stat_bonus(&"ammo_cap"))
+
+
+func set_ammo(value: int) -> void:
+	var clamped: int = clampi(value, 0, get_ammo_cap())
+	if clamped == ammo:
+		return
+	ammo = clamped
+	ammo_changed.emit(ammo)
+
+
+## Dodaje amunicję do limitu. Zwraca, ile faktycznie weszło.
+func add_ammo(amount: int) -> int:
+	var before: int = ammo
+	set_ammo(ammo + amount)
+	return ammo - before
+
+
+func spend_credits(price: int) -> bool:
+	if price > stash_credits:
+		return false
+	stash_credits -= price
+	return true
+
+
+func buy_ammo_pack() -> bool:
+	if ammo >= get_ammo_cap() or not spend_credits(SHOP.ammo_pack_price):
+		return false
+	add_ammo(SHOP.ammo_pack_size)
+	return _traded()
+
+
+func get_ammo_fill_price() -> int:
+	return SHOP.get_ammo_price(get_ammo_cap() - ammo)
+
+
+func buy_ammo_fill() -> bool:
+	if ammo >= get_ammo_cap() or not spend_credits(get_ammo_fill_price()):
+		return false
+	set_ammo(get_ammo_cap())
+	return _traded()
+
+
+func buy_medkit() -> bool:
+	if medkits >= SHOP.max_consumables or not spend_credits(SHOP.medkit_price):
+		return false
+	medkits += 1
+	return _traded()
+
+
+func buy_gas_can() -> bool:
+	if gas_cans >= SHOP.max_consumables or not spend_credits(SHOP.gas_can_price):
+		return false
+	gas_cans += 1
+	return _traded()
+
+
+func use_medkit() -> bool:
+	if medkits <= 0:
+		return false
+	medkits -= 1
+	return _traded()
+
+
+func use_gas_can() -> bool:
+	if gas_cans <= 0:
+		return false
+	gas_cans -= 1
+	return _traded()
+
+
+func buy_upgrade(id: StringName) -> bool:
+	var upgrade: ShopUpgradeData = SHOP.get_upgrade(id)
+	if upgrade == null:
+		return false
+	var level: int = get_upgrade_level(id)
+	if level >= upgrade.max_level or not spend_credits(upgrade.get_price(level)):
+		return false
+	upgrades[String(id)] = level + 1
+	return _traded()
+
+
+func buy_offer(mod: ModItem) -> bool:
+	if not shop_offer.has(mod) or not spend_credits(SHOP.get_mod_price(mod)):
+		return false
+	shop_offer.erase(mod)
+	stash_mods.append(mod)
+	return _traded()
+
+
+## Sprzedaż modułu ze schowka (zamontowanych nie da się sprzedać).
+func sell_mod(mod: ModItem) -> bool:
+	var index: int = stash_mods.find(mod)
+	if index < 0:
+		return false
+	stash_mods.remove_at(index)
+	stash_credits += SHOP.get_sell_price(mod)
+	return _traded()
+
+
+## Sprzedaż złomu ze schowka. Zwraca zarobione kredyty.
+func sell_scrap(amount: int) -> int:
+	amount = mini(amount, stash_scrap)
+	if amount <= 0:
+		return 0
+	stash_scrap -= amount
+	stash_credits += amount * SHOP.scrap_sell_price
+	_traded()
+	return amount * SHOP.scrap_sell_price
+
+
+func refresh_shop_offer() -> void:
+	shop_offer.clear()
+	for i: int in SHOP.offer_size:
+		var rarity: RarityData = ModGenerator.roll_rarity_at_least(_rng, CATALOG, SHOP.offer_min_rarity)
+		shop_offer.append(ModGenerator.roll(_rng, CATALOG, &"", &"", rarity))
+	shop_changed.emit()
+
+
+func _traded() -> bool:
+	shop_changed.emit()
+	_autosave()
+	return true
+
+
 ## Czyści cały postęp (testy, nowa gra).
 func reset() -> void:
 	carried_mods.clear()
@@ -158,6 +331,12 @@ func reset() -> void:
 	stash_scrap = 0
 	stash_credits = 0
 	equipped.clear()
+	ammo = SHOP.start_ammo
+	medkits = 0
+	gas_cans = 0
+	upgrades.clear()
+	refresh_shop_offer()
+	ammo_changed.emit(ammo)
 	carried_changed.emit()
 	for kind: Variant in CATALOG.weapon_slots.keys():
 		equipped_changed.emit(StringName(str(kind)))
@@ -173,7 +352,11 @@ func save_game() -> void:
 		for slot: Variant in (equipped[kind] as Dictionary).keys():
 			kind_slots[slot] = ((equipped[kind] as Dictionary)[slot] as ModItem).to_dict()
 		slots_data[kind] = kind_slots
-	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap,
+	var offer: Array[Dictionary] = []
+	for mod: ModItem in shop_offer:
+		offer.append(mod.to_dict())
+	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo,
+			"medkits": medkits, "gas_cans": gas_cans, "upgrades": upgrades, "shop_offer": offer,
 			"stash_credits": stash_credits, "stash_mods": stash,
 			"equipped": slots_data}
 	var file := FileAccess.open(save_path, FileAccess.WRITE)
@@ -193,6 +376,18 @@ func load_game() -> void:
 	var data := parsed as Dictionary
 	stash_scrap = int(data.get("stash_scrap", 0))
 	stash_credits = int(data.get("stash_credits", 0))
+	medkits = int(data.get("medkits", 0))
+	gas_cans = int(data.get("gas_cans", 0))
+	upgrades.clear()
+	var saved_upgrades: Dictionary = data.get("upgrades", {}) as Dictionary
+	for id: Variant in saved_upgrades.keys():
+		upgrades[str(id)] = int(saved_upgrades[id])
+	ammo = clampi(int(data.get("ammo", SHOP.start_ammo)), 0, get_ammo_cap())
+	shop_offer.clear()
+	for entry: Variant in data.get("shop_offer", []) as Array:
+		var offered: ModItem = ModItem.from_dict(entry as Dictionary, CATALOG)
+		if offered != null:
+			shop_offer.append(offered)
 	stash_mods.clear()
 	for entry: Variant in data.get("stash_mods", []) as Array:
 		var mod: ModItem = ModItem.from_dict(entry as Dictionary, CATALOG)

@@ -31,6 +31,9 @@ func drop_at(position: Vector3, source: LootTable = null) -> void:
 	for i: int in pieces:
 		var amount: int = scrap / pieces + (1 if i < scrap % pieces else 0)
 		_spawn(position, null, amount)
+	# Amunicja losowana na końcu, żeby nie zmieniać wcześniejszych losowań.
+	if _rng.randf() < used.ammo_chance:
+		_spawn(position, null, 0, _rng.randi_range(used.ammo_min, used.ammo_max))
 
 
 func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:
@@ -41,10 +44,11 @@ func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:
 		drop_at(enemy.global_position + Vector3(0, 1.2, 0))
 
 
-func _spawn(position: Vector3, mod: ModItem, scrap: int) -> void:
+func _spawn(position: Vector3, mod: ModItem, scrap: int, ammo: int = 0) -> void:
 	var pickup := LootPickup.new()
 	pickup.mod = mod
 	pickup.scrap = scrap
+	pickup.ammo = ammo
 	var parent: Node = get_parent()
 	parent.add_child(pickup)
 	pickup.global_position = position + Vector3(_rng.randf_range(-0.3, 0.3), 0.0, _rng.randf_range(-0.3, 0.3))
