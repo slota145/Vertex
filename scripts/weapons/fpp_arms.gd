@@ -47,6 +47,13 @@ const POSES: Dictionary = {
 	## Kciuk wpycha nabój do okna ładowania: kciuk wyprostowany, palce luźno podwinięte.
 	&"thumb_push": {&"thumb": [-5.0, 0.0, 0.0], &"index": [40.0, 45.0, 30.0], &"middle": [45.0, 50.0, 30.0],
 		&"ring": [55.0, 60.0, 35.0], &"pinky": [60.0, 60.0, 35.0]},
+	# long guns
+	## Kulka rączki zamka (SR-9): palce obejmują kulkę od przodu, kciuk z tyłu.
+	&"bolt_knob": {&"thumb": [30.0, 35.0, 25.0], &"index": [48.0, 55.0, 35.0], &"middle": [55.0, 60.0, 38.0],
+		&"ring": [62.0, 66.0, 40.0], &"pinky": [66.0, 66.0, 40.0]},
+	## Rączka napinająca „T” (DM-5): wskazujący i środkowy zahaczają skrzydełko, reszta podwinięta.
+	&"charging_hook": {&"thumb": [15.0, 20.0, 15.0], &"index": [70.0, 80.0, 45.0], &"middle": [72.0, 82.0, 45.0],
+		&"ring": [80.0, 85.0, 50.0], &"pinky": [82.0, 85.0, 50.0]},
 }
 
 var _root: Node3D
