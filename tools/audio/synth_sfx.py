@@ -428,6 +428,35 @@ def ground_pound() -> np.ndarray:
     return boom + crack + rubble
 
 
+def dead_eye_in() -> np.ndarray:
+    """Martwe oko: czas zwalnia — opadający, głuchy „wuuum” i uderzenie serca."""
+    d = 0.9
+    t = t_axis(d)
+    whoom = sweep(t, 420, 55, 0.22) * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.4) * 0.8
+    air = lowpass(noise(d), 900) * np.clip(t / 0.08, 0, 1) * np.exp(-t / 0.3) * 0.9
+    beat = sweep(t, 70, 45, 0.05) * env(np.clip(t - 0.32, 0, None), 0.09, 0.004) * (t > 0.32) * 0.9
+    return whoom + air + beat
+
+
+def dead_eye_out() -> np.ndarray:
+    """Martwe oko: czas wraca — krótki, rosnący świst."""
+    d = 0.45
+    t = t_axis(d)
+    rise = sweep(t, 90, 520, 0.12) * np.clip(t / 0.02, 0, 1) * np.exp(-t / 0.15) * 0.6
+    air = highpass(lowpass(noise(d), 3500), 400) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.12) * 0.6
+    return rise + air
+
+
+def katana_throw() -> np.ndarray:
+    """Rzut kataną: wirujące ostrze — pulsujący świst i metaliczny dzwięk."""
+    d = 0.9
+    t = t_axis(d)
+    whirl = highpass(lowpass(noise(d), 2500), 500) * (0.35 + 0.65 * np.abs(np.sin(2 * np.pi * 7.0 * t)))
+    whirl *= np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.5) * 0.9
+    ring = np.sin(2 * np.pi * 2350 * t) * env(t, 0.25, 0.002) * 0.25
+    return whirl + ring
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -468,3 +497,6 @@ if __name__ == "__main__":
     save("katana_execute", katana_execute(), 0.85)
     save("slingshot", slingshot(), 0.75)
     save("ground_pound", ground_pound(), 0.95)
+    save("dead_eye_in", dead_eye_in(), 0.85)
+    save("dead_eye_out", dead_eye_out(), 0.6)
+    save("katana_throw", katana_throw(), 0.7)

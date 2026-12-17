@@ -16,6 +16,11 @@ signal weapon_switched(weapon: Weapon)
 signal slingshot_fired()
 ## Uderzenie z powietrza wylądowało: wysokość spadku i liczba trafionych wrogów.
 signal ground_pounded(height: float, hits: int)
+## Martwe oko włączone/wyłączone.
+signal dead_eye_changed(active: bool)
+
+## Martwe oko: ile sekund działa na ziemi (wg poziomu perku; poz. 1 tylko w locie).
+const DEAD_EYE_GROUND_TIME: Array[float] = [0.0, 0.0, 1.5, 3.0]
 
 @export_group("Ground")
 @export var walk_speed: float = 6.0
@@ -128,6 +133,12 @@ signal ground_pounded(height: float, hits: int)
 @export var pound_force: float = 12.0
 @export var pound_lift: float = 5.0
 @export var pound_stun: float = 1.0
+## Martwe oko (perk `gun_dead_eye`): celowanie z broni palnej w locie zwalnia świat do wartości perku;
+## gaz na sekundę czasu rzeczywistego i czas przejścia (s).
+@export var dead_eye_gas_drain: float = 14.0
+@export var dead_eye_blend: float = 0.15
+## Ile gazu trzeba, żeby spowolnienie wystartowało (po wyczerpaniu nie miga przy odnowie gazu w locie).
+@export var dead_eye_min_gas: float = 10.0
 
 var gas: float = 0.0
 var is_boosting: bool = false
@@ -176,6 +187,9 @@ var _pound_start_y: float = 0.0
 ## Stan przycisków w poprzedniej klatce (zbocza także dla dotyku i testów, które wciskają poza klatką fizyki).
 var _crouch_was_pressed: bool = false
 var _hook_was_pressed: Dictionary = {}
+var _dead_eye: bool = false
+var _dead_eye_scale: float = 1.0
+var _dead_eye_ground_left: float = 0.0
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -254,6 +268,7 @@ func _physics_process(delta: float) -> void:
 	psi.tick(delta)
 	current_weapon.tick(delta)
 	_update_recoil(delta)
+	_update_dead_eye(delta)
 	if _mantling:
 		_update_mantle(delta)
 		_update_camera_effects(delta)
@@ -364,6 +379,19 @@ func is_mantling() -> bool:
 
 func is_wall_running() -> bool:
 	return _wall_running
+
+
+## Martwe oko: spowolnienie czasu w toku.
+func is_dead_eye() -> bool:
+	return _dead_eye
+
+
+## Siła spowolnienia Martwego oka 0..1 (HUD).
+func get_dead_eye_strength() -> float:
+	var target: float = Inventory.get_skill_value(&"gun_dead_eye")
+	if target <= 0.0 or target >= 1.0:
+		return 0.0
+	return clampf((1.0 - _dead_eye_scale) / (1.0 - target), 0.0, 1.0)
 
 
 ## Parkour: bieg po ścianie bez linki (perk `mob_parkour`).
@@ -536,6 +564,7 @@ func respawn() -> void:
 	_slide_left = 0.0
 	_pounding = false
 	_parkour_left = 0.0
+	_reset_dead_eye()
 	health.reset()
 	shield.reset()
 	psi.reset()
@@ -625,7 +654,12 @@ func _update_mantle(delta: float) -> void:
 		velocity = _mantle_dir * mantle_exit_speed
 
 
+func _exit_tree() -> void:
+	_reset_dead_eye()
+
+
 func _on_died() -> void:
+	_reset_dead_eye()
 	EventBus.player_died.emit()
 	respawn()
 
@@ -1004,6 +1038,41 @@ func _show_pound_ring(center: Vector3, radius: float) -> void:
 	tween.tween_property(ring, "scale", Vector3(radius, 1.0, radius), 0.3).set_ease(Tween.EASE_OUT)
 	tween.tween_property(material, "albedo_color:a", 0.0, 0.35)
 	tween.chain().tween_callback(ring.queue_free)
+
+
+## Martwe oko: celowanie z broni palnej w locie (od poz. 2 krótko także na ziemi) zwalnia cały świat,
+## kosztem gazu. Czas mierzony jest w sekundach rzeczywistych (delta / tempo czasu).
+func _update_dead_eye(delta: float) -> void:
+	var real_delta: float = delta / maxf(Engine.time_scale, 0.01)
+	var level: int = Inventory.get_skill_level(&"gun_dead_eye")
+	var aiming: bool = Input.is_action_pressed("aim") and current_weapon is HitscanWeapon
+	if not aiming:
+		_dead_eye_ground_left = DEAD_EYE_GROUND_TIME[clampi(level, 0, DEAD_EYE_GROUND_TIME.size() - 1)]
+	var on_floor: bool = is_on_floor()
+	var enough_gas: bool = gas > 0.0 if _dead_eye else gas >= dead_eye_min_gas
+	var active: bool = level > 0 and aiming and enough_gas and health.is_alive() and not _mantling \
+			and (not on_floor or _dead_eye_ground_left > 0.0)
+	if active:
+		if on_floor:
+			_dead_eye_ground_left -= real_delta
+		gas = maxf(0.0, gas - dead_eye_gas_drain * real_delta)
+	if active != _dead_eye:
+		_dead_eye = active
+		Fx.play_sound(Fx.DEAD_EYE_IN if active else Fx.DEAD_EYE_OUT, -3.0 if active else -8.0, 0.03)
+		dead_eye_changed.emit(active)
+	var target: float = Inventory.get_skill_value(&"gun_dead_eye") if active else 1.0
+	var next: float = move_toward(_dead_eye_scale, target, real_delta / maxf(dead_eye_blend, 0.01))
+	if not is_equal_approx(next, _dead_eye_scale) or not is_equal_approx(Fx.get_slow_motion(), next):
+		_dead_eye_scale = next
+		Fx.set_slow_motion(next)
+
+
+func _reset_dead_eye() -> void:
+	_dead_eye = false
+	_dead_eye_scale = 1.0
+	_dead_eye_ground_left = 0.0
+	if not is_equal_approx(Fx.get_slow_motion(), 1.0):
+		Fx.set_slow_motion(1.0)
 
 
 ## Dash gazem: dwa szybkie wciśnięcia gazu (skok + gaz albo gaz + gaz w locie) = zryw w kierunku ruchu

@@ -126,6 +126,7 @@ func _draw() -> void:
 	var center: Vector2 = size * 0.5
 	_draw_speed_lines(center)
 	_draw_damage_vignette()
+	_draw_dead_eye(center)
 	_draw_damage_arcs(center)
 	_draw_hunter_sense()
 	_draw_execution_marks()
@@ -133,6 +134,10 @@ func _draw() -> void:
 	_draw_hit_markers(center)
 	if _player.is_pendulum():
 		_text(center + Vector2(-100, 80), "WAHADŁO", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, COLOR_ACTIVE)
+	var blade: KatanaThrow = _player.katana.get_thrown_blade()
+	if blade != null and _player.current_weapon == _player.katana:
+		_text(center + Vector2(-140, -150), "OSTRZE WRACA" if blade.is_returning() else "[R] PRZYWOŁAJ OSTRZE",
+				HORIZONTAL_ALIGNMENT_CENTER, 280, 16, MeleeWeapon.COLOR_EDGE)
 	if _player.is_slingshot_ready():
 		_text(center + Vector2(-100, 104), "PROCA", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color(1.0, 0.6, 0.25))
 	for hook: GrappleHook in _player.get_hooks():
@@ -570,6 +575,17 @@ func _draw_damage_vignette() -> void:
 	var strength: float = maxf(_damage_flash, low_health)
 	_draw_vignette(COLOR_SHIELD, _shield_flash * 0.8)
 	_draw_vignette(COLOR_DAMAGE, strength)
+
+
+## Martwe oko: chłodna winieta i napis, gdy czas zwalnia.
+func _draw_dead_eye(center: Vector2) -> void:
+	var strength: float = _player.get_dead_eye_strength()
+	if strength <= 0.01:
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.25, 0.45, 0.75, 0.1 * strength))
+	_draw_vignette(Color(0.35, 0.65, 1.0), strength * 2.6)
+	_text(Vector2(center.x - 150.0, 90.0), "MARTWE OKO", HORIZONTAL_ALIGNMENT_CENTER, 300, 22,
+			Color(0.55, 0.85, 1.0, strength))
 
 
 func _draw_vignette(base: Color, strength: float) -> void:

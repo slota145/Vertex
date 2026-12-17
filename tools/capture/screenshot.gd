@@ -25,6 +25,7 @@ func _run() -> void:
 	await _melee_perk_shot(player, out_dir)
 	await _psi_perk_shots(player, out_dir)
 	await _ground_pound_shot(player, out_dir)
+	await _tier3_shots(player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -570,6 +571,65 @@ func _ground_pound_shot(player: Player, out_dir: String) -> void:
 	Inventory.skills.erase("mob_ground_pound")
 	await _physics_frames(60)
 	guard.global_transform = home
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+	await _physics_frames(10)
+
+
+## Próg III: rzucona katana w locie do strażnika i Martwe oko w powietrzu (winieta, napis).
+func _tier3_shots(player: Player, out_dir: String) -> void:
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard == null:
+		return
+	var home: Transform3D = guard.global_transform
+	var start: Transform3D = player.global_transform
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	guard.global_position = player.global_position + forward * 9.0
+	guard.look_at(Vector3(player.global_position.x, guard.global_position.y, player.global_position.z))
+	await _physics_frames(3)
+	guard.set_physics_process(false)
+	Inventory.skills["melee_throw"] = 3
+	player.switch_weapon(1)
+	await _physics_frames(20)
+	_aim_at(player, guard.get_aim_point() + Vector3.UP * 0.2)
+	await _physics_frames(1)
+	player.katana.call(&"_throw")
+	for i: int in 4:
+		await get_tree().physics_frame
+	get_tree().paused = true
+	await _frames(2)
+	await _shot(out_dir + "/shot_katana_throw.png")
+	get_tree().paused = false
+	player.katana.get_thrown_blade().recall()
+	for i: int in 120:
+		if not player.katana.is_thrown():
+			break
+		await get_tree().physics_frame
+	Inventory.skills.erase("melee_throw")
+
+	Inventory.skills["gun_dead_eye"] = 3
+	player.switch_weapon(0)
+	await _physics_frames(20)
+	player.global_position = start.origin + Vector3.UP * 4.0
+	player.velocity = Vector3(0, 4, 0)
+	_aim_at(player, guard.get_aim_point())
+	Input.action_press(&"aim")
+	for i: int in 60:
+		await get_tree().physics_frame
+		if player.get_dead_eye_strength() >= 1.0:
+			break
+	# HUD rysuje się raz na klatkę obrazu (przy 1 FPS rzadziej niż fizyka): jeszcze 2 klatki przed pauzą.
+	await _frames(2)
+	get_tree().paused = true
+	await _frames(1)
+	await _shot(out_dir + "/shot_dead_eye.png")
+	get_tree().paused = false
+	Input.action_release(&"aim")
+	Inventory.skills.erase("gun_dead_eye")
+	await _physics_frames(30)
+	guard.global_transform = home
+	guard.set_physics_process(true)
 	player.global_transform = start
 	player.velocity = Vector3.ZERO
 	await _physics_frames(10)

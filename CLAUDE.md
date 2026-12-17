@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III broni palnej i walki wręcz)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -183,7 +183,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
     i strzela) → KAMIKAZE (po utracie działka) / CRASHING (po utracie wirnika; wybucha przy uderzeniu).
     Sensor = krytyk. Brzęczenie wirników to zapętlony `drone_hum.wav` (`loop_mode` w `.import`).
 - `Fx` (`scripts/core/fx.gd`): statyczne efekty jednorazowe (dźwięk, smugi, iskry, dziury, łuski, liczby obrażeń,
-  hitstop). Dźwięki generuje `tools/audio/synth_sfx.py` (numpy) do `assets/audio/sfx/`.
+  hitstop). **Tempo czasu ustawia tylko `Fx`**: `set_slow_motion(scale)`/`get_slow_motion()` (bazowe spowolnienie,
+  dźwięk `AudioServer.playback_speed_scale`), `hitstop()` wraca do niego, a nie do 1. Dźwięki generuje `tools/audio/synth_sfx.py` (numpy) do `assets/audio/sfx/`.
 - `HealthComponent` (`scripts/core/health_component.gd`): zdrowie z regeneracją; gracz ma `%Health`.
 - `EnergyShield` (`scripts/player/energy_shield.gd`, tworzona w `Player._ready`, `Player.shield`): pula przed
   zdrowiem. `Player.take_damage`: blok broni → `shield.absorb()` (część `absorb_fraction`, max 95%) → reszta
@@ -315,6 +316,16 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   dalej niż `pound_min_height` → pikowanie `pound_dive_speed`; lądowanie → `_pound_impact()`: `Enemy.apply_push` w
   promieniu = wartość (|dy| < 2,5), obrażenia z wysokości (`pound_damage_per_m`, `pound_min/max_damage`), pierścień
   `_show_pound_ring`, sygnał `ground_pounded(height, hits)`.
+  **Próg III**: `gun_dead_eye` (`Player._update_dead_eye`, `is_dead_eye()`, `get_dead_eye_strength()`, sygnał
+  `dead_eye_changed`): trzymane `aim` z `HitscanWeapon` w locie (od poz. 2 na ziemi przez `DEAD_EYE_GROUND_TIME`
+  na jedno celowanie) → `Fx.set_slow_motion(wartość)`, gaz `dead_eye_gas_drain` na sekundę rzeczywistą
+  (delta fizyki jest już przeskalowana: realna = delta / `Engine.time_scale`), start od `dead_eye_min_gas`;
+  śmierć, respawn i `_exit_tree` → `_reset_dead_eye()`. HUD `_draw_dead_eye` (winieta, napis).
+  `melee_throw` (`MeleeWeapon`: zbocze `reload` → `_throw()`, `is_thrown()`, `can_throw()`, sygnały `thrown`/
+  `throw_caught`): `KatanaThrow` (`scripts/weapons/katana_throw.gd`, w `Fx.container()`) leci `THROW_SPEED` do
+  `THROW_RANGE[poziom]` albo ściany, wraca do `get_catch_point()` (bezpiecznik `MAX_BACK_TIME`), kula `HIT_RADIUS`
+  tnie każdą część raz na odcinek → `throw_hit()` → `_cut()` (× wartość, części × `THROW_PART_MULT`). W locie
+  katana nie tnie i nie blokuje; ponowne R = `recall()`. HUD: „[R] PRZYWOŁAJ OSTRZE”.
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
   `get_reserve(ammo_type)`/`set_reserve`; `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka.

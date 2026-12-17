@@ -69,9 +69,9 @@ id = &"gun_dead_eye"
 title = "Martwe oko"
 path = &"gun"
 tier = 3
-description = "Celowanie w locie zwalnia czas (kosztem gazu); poz. 2: krótko także na ziemi."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Celowanie z broni palnej w locie zwalnia cały świat, a celowanie myszą zostaje szybkie. Zużywa gaz; od poz. 2 działa krótko także na ziemi."
+level_descriptions = PackedStringArray("Celowanie w locie: czas ×0,45", "Czas ×0,35; na ziemi do 1,5 s", "Czas ×0,25; na ziemi do 3 s")
+values = PackedFloat32Array(0.45, 0.35, 0.25)
 
 [sub_resource type="Resource" id="melee_long_lunge"]
 script = ExtResource("2_skill")
@@ -139,9 +139,9 @@ id = &"melee_throw"
 title = "Rzut kataną"
 path = &"melee"
 tier = 3
-description = "Ostrze leci jak bumerang, odcina części po drodze i wraca."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Przeładowanie (R) z kataną rzuca ostrze jak bumerang: tnie wszystko po drodze (łatwo odcina części) i wraca do ręki. Ponowne R przywołuje je od razu."
+level_descriptions = PackedStringArray("Zasięg 16 m, obrażenia ×1", "Zasięg 20 m, obrażenia ×1,35", "Zasięg 25 m, obrażenia ×1,7")
+values = PackedFloat32Array(1.0, 1.35, 1.7)
 
 [sub_resource type="Resource" id="psi_push"]
 script = ExtResource("2_skill")
