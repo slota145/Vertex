@@ -5,11 +5,15 @@
 Output: assets/models/enemies/mech.glb (+ assets/models/enemies/mech_rocket.glb).
 Blender axes: front = +Y, up = +Z, metres, origin at the feet (glTF turns +Y into Godot -Z).
 Every top-level object is named like the hit part in `scripts/enemies/mech_enemy.gd` and its mesh
-sits in the mech's own space at rest pose. Animated pieces are child objects with the origin at the joint:
+sits in the mech's own space at rest pose (~4.6 m tall power armour, legs and arms hanging straight down).
+Animated pieces are child objects with the origin at the joint:
   leg_s (hip) -> shin_s (knee) -> foot_s (ankle), s = l / r
-  arm_r (shoulder) -> barrels (spinning cluster), muzzle (empty)
-  pod (hinge at the back of the pod) -> pod_lid (hinge at the top front edge), rocket_0..2 (empties)
-  hull -> arm_l (left shoulder), pelvis (goes to the hips in Godot), plates, core, vent, sensor.
+  pelvis (origin in the pelvis), hull (origin in the waist) -> pauldron_s (shoulder), pod_post (post base)
+  sensor (helmet, origin at the neck), core, plate_front, plate_l, plate_r, vent (hex radiator)
+  arm_r (shoulder) -> fore_r (elbow) -> barrels (spinning cluster, axis = Z), muzzle (empty)
+  arm_l (shoulder) -> fore_l (elbow) -> hand_l (wrist) -> finger_l_0..3 (knuckles), thumb_l
+  pod (hinge on top of the post) -> pod_tubes (2x3 tubes, slide out), pod_lid (hinge at the back edge),
+    rocket_0..5 (empties at the tube mouths, top row first)
 Materials: body* = part armour (hit flash, elite tint), dark* = graphite, glow* = enemy eye colour;
 joint/recess keep their own colours; core_glow, vent_glow, pod_glow are driven from code.
 The helpers here are reused by tools/blender/build_transmitter.py.
@@ -21,6 +25,9 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from limb_kit import bm_hull, rect_x, rect_y, rect_z  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_OUT = os.path.join(ROOT, "assets/models/enemies/mech.glb")
@@ -263,259 +270,421 @@ def reset_scene() -> None:
 
 
 # --- mech --------------------------------------------------------------------------------------
+#
+# A tall power-armour giant (E10): long legs (hip at ~half height), heavy upper body with broad
+# pauldrons, a separate helmet on a short neck, a cannon forearm on the right, an articulated hand on
+# the left and a rocket box on a post behind the left shoulder. Rest pose: legs straight, both arms
+# hanging straight down (the cannon points at the ground); Godot poses everything procedurally.
+# Coordinates are given for the right side (+X) and mirrored for the left one.
 
-HIP = (0.5, 0.0, 1.45)
-KNEE = (0.53, 0.07, 0.86)
-ANKLE = (0.55, -0.02, 0.24)
-SHOULDER_R = (0.88, -0.05, 2.55)
-SHOULDER_L = (-0.88, -0.05, 2.55)
-POD_HINGE = (-0.95, -0.38, 2.92)
-POD_CENTER = (-0.95, 0.0, 3.15)
+HIP = (0.5, 0.0, 2.12)
+KNEE = (0.52, 0.1, 1.22)
+ANKLE = (0.53, -0.02, 0.33)
+PELVIS = (0.0, 0.0, 2.2)
+WAIST = (0.0, -0.02, 2.5)
+NECK = (0.0, 0.04, 4.0)
+SHOULDER = (1.02, -0.02, 3.58)
+ELBOW = (1.06, 0.0, 2.8)
+WRIST = (1.06, 0.02, 2.08)
+CANNON = (1.06, 0.02, 1.98)
+MUZZLE = (1.06, 0.02, 1.25)
+POST_BASE = (-0.6, -0.5, 3.84)
+POD_HINGE = (-0.86, -0.36, 4.3)
+HAND_SCALE = 1.3
+POD_CENTER = (-0.9, -0.12, 4.62)
+POD_HALF = (0.39, 0.52, 0.28)
+CORE = (0.0, 0.3, 3.36)
+VENT = (0.0, -0.99, 3.42)
 
 
 def joint(p: Part, center: tuple, r: float, length: float, side: float, ring: bool = True) -> None:
-	"""Joint drum along X with a cyan ring on the outer side (side = +1 right, -1 left)."""
-	p.add(cyl(center, "x", r, length, 14, 0.012), "dark")
+	"""Joint drum along X with a cyan disc on the outer side (side = +1 right, -1 left)."""
+	p.add(cyl(center, "x", r, length, 12, 0.0), "dark")
 	if ring:
 		x = center[0] + side * (length * 0.5 + 0.008)
-		p.add(cyl((x, center[1], center[2]), "x", r * 0.62, 0.02, 14), "glow")
-		p.add(cyl((x + side * 0.006, center[1], center[2]), "x", r * 0.4, 0.02, 10), "joint")
+		p.add(cyl((x, center[1], center[2]), "x", r * 0.66, 0.02, 12), "glow")
+		p.add(cyl((x + side * 0.006, center[1], center[2]), "x", r * 0.42, 0.02, 8), "joint")
+
+
+def hull(*sections: list, bevel: float = 0.02) -> bmesh.types.BMesh:
+	"""Faceted convex body through cross-sections (limb_kit.rect_*), with one chamfer on every edge."""
+	bm = bm_hull(*sections)
+	_bevel(bm, bevel)
+	return bm
+
+
+def side(bm: bmesh.types.BMesh, s: float) -> bmesh.types.BMesh:
+	"""Pieces are described for the right side; s = -1 mirrors them to the left."""
+	return mirror_x(bm) if s < 0.0 else bm
+
+
+def at(p: tuple, s: float) -> tuple:
+	return (p[0] * s, p[1], p[2])
+
+
+def scale_about(p: Part, center: tuple, s: float, f: float) -> None:
+	"""Scales a part (mesh and pivot) about a point given for the right side (mirrored with s)."""
+	c = Vector(at(center, s))
+	bmesh.ops.transform(p.bm, matrix=Matrix.Translation(c) @ Matrix.Diagonal((f, f, f, 1.0)) @ Matrix.Translation(-c),
+		verts=p.bm.verts[:])
+	p.pivot = c + (p.pivot - c) * f
+
+
+def ring_y(p: Part, center: tuple, r: float) -> None:
+	"""Cyan joint disc facing forward (shoulder sockets)."""
+	p.add(cyl(center, "y", r, 0.03, 14), "glow")
+	p.add(cyl((center[0], center[1] + 0.012, center[2]), "y", r * 0.55, 0.03, 10), "joint")
 
 
 def build_leg(s: float) -> bpy.types.Object:
-	suffix = "r" if s > 0 else "l"
-	hip = (s * HIP[0], HIP[1], HIP[2])
-	knee = (s * KNEE[0], KNEE[1], KNEE[2])
-	ankle = (s * ANKLE[0], ANKLE[1], ANKLE[2])
+	tag = "r" if s > 0 else "l"
+	x = HIP[0]
+	hip, knee, ankle = at(HIP, s), at(KNEE, s), at(ANKLE, s)
 
-	thigh = Part("leg_" + suffix, hip)
-	joint(thigh, hip, 0.17, 0.3, s)
-	# Thigh armour: wide on top, narrowing toward the knee, front plate leaning forward.
-	thigh.add(cube((hip[0] + s * 0.02, 0.05, 1.14), (0.38, 0.44, 0.5), 0.07, top=(1.05, 1.0), top_shift=(0.0, -0.03)),
-		"body")
-	thigh.add(cube((hip[0] + s * 0.02, 0.29, 1.12), (0.3, 0.06, 0.34), 0.02, top=(1.0, 1.0), top_shift=(0.0, -0.03)),
-		"body")
-	thigh.add(cube((hip[0] + s * 0.02, 0.325, 1.12), (0.05, 0.02, 0.22), 0.0), "dark")
-	thigh.add(cube((hip[0] - s * 0.12, -0.12, 1.08), (0.14, 0.18, 0.46), 0.02), "dark")
-	thigh.add(cube((hip[0] + s * 0.22, 0.02, 1.0), (0.04, 0.2, 0.12), 0.01), "recess")
-	leg = thigh.make()
+	t = Part("leg_" + tag, hip)
+	joint(t, hip, 0.22, 0.3, s)
+	t.add(side(hull(rect_z(2.0, x - 0.21, x + 0.12, -0.27, 0.14, 0.05),
+		rect_z(1.36, x - 0.16, x + 0.1, -0.2, 0.18, 0.04), bevel=0.0), s), "dark")
+	t.add(side(hull(rect_z(2.03, x - 0.17, x + 0.29, -0.22, 0.38, 0.09),
+		rect_z(1.74, x - 0.19, x + 0.32, -0.29, 0.47, 0.11),
+		rect_z(1.42, x - 0.14, x + 0.25, -0.16, 0.42, 0.08), bevel=0.025), s), "body")
+	t.add(side(cube((x + 0.07, 0.465, 1.66), (0.06, 0.02, 0.32), 0.0), s), "dark")
+	t.add(side(cube((x + 0.07, 0.42, 1.47), (0.16, 0.03, 0.05), 0.0), s), "dark")
+	t.add(side(cube((x + 0.33, 0.06, 1.76), (0.03, 0.26, 0.24), 0.0), s), "dark")
+	t.add(side(beam((x - 0.04, -0.3, 1.98), (x - 0.04, -0.22, 1.36), 0.08, 0.08), s), "joint")
+	leg = t.make()
 
-	shin = Part("shin_" + suffix, knee)
-	joint(shin, knee, 0.14, 0.34, s)
-	shin.add(cube((knee[0], 0.21, 0.88), (0.26, 0.1, 0.26), 0.035, top=(0.8, 0.7), rot=(-12.0, 0.0, 0.0)), "body")
-	outline = [(0.15, 0.78), (0.18, 0.56), (0.12, 0.33), (-0.12, 0.3), (-0.21, 0.48), (-0.19, 0.72), (-0.07, 0.8)]
-	shin.add(prism(outline, "x", knee[0] - 0.19, knee[0] + 0.19, 0.055), "body")
-	shin.add(cube((knee[0], 0.17, 0.56), (0.2, 0.04, 0.3), 0.01), "dark")
-	shin.add(cube((knee[0], 0.19, 0.6), (0.05, 0.02, 0.12), 0.0), "glow")
-	shin.add(cube((knee[0] + s * 0.2, -0.02, 0.55), (0.03, 0.22, 0.26), 0.008), "dark")
-	shin.add(cube((knee[0], -0.05, 0.3), (0.24, 0.2, 0.14), 0.02), "joint")
-	leg_shin = shin.make(leg)
+	sh = Part("shin_" + tag, knee)
+	joint(sh, knee, 0.18, 0.44, s)
+	sh.add(cyl((knee[0] - s * 0.23, 0.1, 1.22), "x", 0.11, 0.02, 10), "joint")
+	sh.add(side(hull(rect_y(0.28, x - 0.18, x + 0.18, 1.02, 1.46, 0.07), rect_y(0.48, x - 0.13, x + 0.13, 1.08, 1.4, 0.05)),
+		s), "body")
+	sh.add(side(hull(rect_z(1.06, x - 0.21, x + 0.22, -0.26, 0.34, 0.07), rect_z(0.78, x - 0.26, x + 0.27, -0.36, 0.42, 0.1),
+		rect_z(0.46, x - 0.18, x + 0.19, -0.19, 0.27, 0.06), bevel=0.025), s), "body")
+	sh.add(side(cube((x, 0.425, 0.84), (0.15, 0.02, 0.2), 0.0), s), "dark")
+	sh.add(side(cube((x, 0.4, 0.6), (0.2, 0.02, 0.04), 0.0), s), "dark")
+	sh.add(side(hull(rect_z(1.0, x - 0.11, x + 0.11, -0.4, -0.2, 0.0), rect_z(0.5, x - 0.09, x + 0.09, -0.23, -0.1, 0.0),
+		bevel=0.0), s), "dark")
+	sh.add(side(cube((x + 0.275, 0.04, 0.78), (0.02, 0.24, 0.22), 0.0), s), "dark")
+	leg_shin = sh.make(leg)
 
-	foot = Part("foot_" + suffix, ankle)
-	joint(foot, ankle, 0.11, 0.3, s)
-	side = [(-0.3, 0.05), (0.42, 0.05), (0.47, 0.1), (0.32, 0.2), (0.06, 0.24), (-0.22, 0.22), (-0.31, 0.13)]
-	foot.add(prism(side, "x", ankle[0] - 0.2, ankle[0] + 0.2, 0.045), "body")
-	foot.add(cube((ankle[0], 0.07, 0.03), (0.46, 0.84, 0.06), 0.015), "dark")
-	foot.add(cube((ankle[0], 0.43, 0.09), (0.36, 0.1, 0.08), 0.02, top=(1.0, 0.6)), "dark")
-	foot.add(cube((ankle[0], -0.32, 0.09), (0.3, 0.06, 0.1), 0.015), "dark")
-	foot.make(leg_shin)
+	f = Part("foot_" + tag, ankle)
+	joint(f, ankle, 0.14, 0.4, s)
+	f.add(side(hull(rect_z(0.46, x - 0.15, x + 0.15, -0.17, 0.13, 0.0), rect_z(0.2, x - 0.18, x + 0.18, -0.21, 0.17, 0.0),
+		bevel=0.0), s), "dark")
+	f.add(side(hull(rect_z(0.0, x - 0.28, x + 0.29, -0.46, 0.68, 0.09), rect_z(0.09, x - 0.29, x + 0.3, -0.48, 0.71, 0.1),
+		bevel=0.0), s), "dark")
+	f.add(side(hull(rect_z(0.09, x - 0.27, x + 0.28, 0.16, 0.66, 0.09), rect_z(0.24, x - 0.23, x + 0.24, 0.14, 0.46, 0.07),
+		rect_y(0.69, x - 0.22, x + 0.23, 0.09, 0.14, 0.0), bevel=0.018), s), "body")
+	f.add(side(hull(rect_z(0.09, x - 0.22, x + 0.23, -0.16, 0.22, 0.0), rect_z(0.32, x - 0.17, x + 0.18, -0.09, 0.15, 0.0),
+		bevel=0.015), s), "body")
+	f.add(side(hull(rect_z(0.09, x - 0.26, x + 0.27, -0.48, -0.14, 0.06), rect_z(0.28, x - 0.19, x + 0.2, -0.41, -0.16, 0.0),
+		bevel=0.015), s), "body")
+	f.add(side(cube((x, 0.44, 0.26), (0.24, 0.12, 0.02), 0.0, rot=(-30.0, 0.0, 0.0)), s), "dark")
+	f.make(leg_shin)
 	return leg
 
 
 def build_pelvis() -> bpy.types.Object:
-	p = Part("pelvis", (0.0, 0.0, 1.45))
-	p.add(cube((0.0, -0.03, 1.48), (0.78, 0.44, 0.28), 0.04), "dark")
-	p.add(cyl((0.0, 0.0, 1.66), "z", 0.24, 0.2, 14, 0.015), "joint")
-	crotch = [(-0.24, 1.64), (0.24, 1.64), (0.2, 1.36), (0.09, 1.24), (-0.09, 1.24), (-0.2, 1.36)]
-	p.add(prism(crotch, "y", 0.12, 0.27, 0.03), "body")
-	p.add(cube((0.0, 0.275, 1.48), (0.16, 0.02, 0.05), 0.0), "glow")
-	back = [(-0.22, 1.62), (0.22, 1.62), (0.16, 1.36), (-0.16, 1.36)]
-	p.add(prism(back, "y", -0.32, -0.2, 0.025), "body")
+	p = Part("pelvis", PELVIS)
+	p.add(hull(rect_z(1.98, -0.3, 0.3, -0.2, 0.18, 0.06), rect_z(2.45, -0.4, 0.4, -0.26, 0.24, 0.08), bevel=0.0), "dark")
 	for s in (-1.0, 1.0):
-		p.add(cube((s * 0.38, 0.0, 1.56), (0.12, 0.36, 0.2), 0.03), "body")
+		p.add(cyl((s * 0.36, 0.0, 2.12), "x", 0.23, 0.16, 12), "dark")
+	p.add(hull(rect_z(2.36, -0.5, 0.5, -0.31, 0.3, 0.1), rect_z(2.5, -0.48, 0.48, -0.29, 0.28, 0.1), bevel=0.012), "body")
+	front = [(-0.42, 2.47), (0.42, 2.47), (0.36, 2.18), (0.2, 1.88), (-0.2, 1.88), (-0.36, 2.18)]
+	back = [Vector((px, 0.16, pz)) for px, pz in front]
+	face = [Vector((px * 0.86, 0.34, pz + (2.2 - pz) * 0.06)) for px, pz in front]
+	p.add(hull(back, face, bevel=0.022), "body")
+	p.add(cube((0.0, 0.335, 2.3), (0.44, 0.02, 0.025), 0.0), "dark")
+	p.add(cube((0.0, 0.33, 2.06), (0.12, 0.02, 0.1), 0.006), "dark")
+	p.add(hull(rect_y(-0.24, -0.26, 0.26, 2.0, 2.4, 0.06), rect_y(-0.33, -0.2, 0.2, 2.04, 2.36, 0.05)), "body")
 	return p.make()
 
 
 def build_hull() -> bpy.types.Object:
-	h = Part("hull", (0.0, 0.0, 1.75))
-	# Back block (behind the chest cavity) + upper chest yoke under the head.
-	h.add(cube((0.0, -0.32, 2.26), (1.02, 0.86, 1.0), 0.13, top=(1.22, 0.95)), "body")
-	h.add(cube((0.0, 0.16, 2.74), (1.12, 0.84, 0.2), 0.07, top=(0.82, 0.78), top_shift=(0.0, -0.06)), "body")
+	h = Part("hull", WAIST)
+	# Spine and the dark ribbed abdomen (E10: below the chest plate, cyan lines at the sides).
+	h.add(hull(rect_z(2.42, -0.22, 0.22, -0.32, 0.0, 0.05), rect_z(3.0, -0.3, 0.3, -0.38, 0.0, 0.06)), "dark")
+	for i in range(4):
+		z0, w, d = 2.46 + i * 0.13, 0.33 + i * 0.04, 0.25 + i * 0.025
+		h.add(hull(rect_z(z0, -w, w, -0.26, d, 0.09), rect_z(z0 + 0.105, -w - 0.025, w + 0.025, -0.27, d + 0.025, 0.1),
+			bevel=0.0), "dark")
 	for s in (-1.0, 1.0):
-		h.add(cube((s * 0.66, -0.36, 2.18), (0.04, 0.46, 0.42), 0.012), "dark")
-		h.add(cube((s * 0.685, -0.08, 2.2), (0.02, 0.03, 0.3), 0.0), "glow")
-		h.add(cube((s * 0.62, -0.5, 1.88), (0.2, 0.3, 0.2), 0.03), "dark")
-	# Ribbed dark abdomen under the chest plate.
-	for i in range(3):
-		h.add(cube((0.0, 0.12, 1.66 + i * 0.1), (0.62 - i * 0.04 + 0.08, 0.56, 0.075), 0.02), "dark")
+		h.add(beam((s * 0.3, 0.27, 2.5), (s * 0.42, 0.33, 2.94), 0.03, 0.03), "glow")
+	# Chest frame (dark, visible where the plates are gone), core cavity, white collar under the head.
+	h.add(hull(rect_z(2.92, -0.52, 0.52, -0.42, 0.32, 0.12), rect_z(3.3, -0.8, 0.8, -0.5, 0.4, 0.16),
+		rect_z(3.78, -0.8, 0.8, -0.5, 0.36, 0.16), rect_z(3.9, -0.56, 0.56, -0.42, 0.24, 0.1), bevel=0.0), "dark")
+	h.add(cube((0.0, 0.38, 3.36), (0.66, 0.08, 0.64), 0.02), "recess")
+	h.add(hull(rect_z(3.8, -0.6, 0.6, -0.44, 0.3, 0.12), rect_z(3.98, -0.42, 0.42, -0.34, 0.2, 0.1), bevel=0.018), "body")
 	for s in (-1.0, 1.0):
-		h.add(cube((s * 0.28, 0.42, 1.76), (0.03, 0.04, 0.2), 0.0, rot=(0.0, s * 20.0, 0.0)), "glow")
-	# Chest cavity behind the core (visible once the plates are gone).
-	h.add(cube((0.0, 0.2, 2.2), (0.82, 0.12, 0.8), 0.02), "recess")
+		h.add(cube((s * 0.25, -0.12, 4.0), (0.14, 0.26, 0.08), 0.015), "dark")
+		for k in range(3):
+			h.add(cube((s * 0.25, -0.2 + k * 0.08, 4.045), (0.15, 0.025, 0.02), 0.0), "joint")
+	h.add(cyl((0.0, 0.04, 4.02), "z", 0.14, 0.28, 10), "dark")
+	h.add(cyl((0.0, 0.04, 3.95), "z", 0.165, 0.04, 12), "joint")
+	h.add(cyl((0.0, 0.04, 4.06), "z", 0.15, 0.03, 10), "joint")
+	# Shoulder sockets with forward-facing cyan discs.
 	for s in (-1.0, 1.0):
-		h.add(cube((s * 0.4, 0.42, 2.2), (0.08, 0.42, 0.82), 0.02), "dark")
-	h.add(cube((0.0, 0.42, 1.8), (0.8, 0.42, 0.08), 0.02), "dark")
-	# Neck.
-	h.add(cyl((0.0, 0.18, 2.86), "z", 0.14, 0.12, 12, 0.01), "joint")
-	# Shoulder sockets, left shoulder pad, pod strut.
+		h.add(cyl((s * 0.84, -0.02, 3.58), "x", 0.24, 0.16, 12), "dark")
+		ring_y(h, (s * 0.8, 0.24, 3.48), 0.07)
+	# Backpack: white shell, the hex radiator in the middle is the vent part; side vents, nozzles.
+	h.add(hull(rect_y(-0.42, -0.6, 0.6, 2.96, 3.88, 0.12), rect_y(-0.97, -0.55, 0.55, 3.0, 3.84, 0.16), bevel=0.025),
+		"body")
 	for s in (-1.0, 1.0):
-		h.add(cyl((s * 0.76, -0.05, 2.55), "x", 0.2, 0.12, 14, 0.015), "dark")
-	h.add(cube((-1.06, -0.05, 2.7), (0.56, 0.7, 0.44), 0.1, top=(0.76, 0.8), top_shift=(0.05, 0.0)), "body")
-	h.add(cube((-1.06, -0.05, 2.5), (0.5, 0.56, 0.08), 0.02), "dark")
-	h.add(cube((-1.25, 0.08, 2.64), (0.03, 0.1, 0.1), 0.0), "glow")
-	h.add(cube((-0.95, -0.38, 2.86), (0.16, 0.16, 0.12), 0.02), "dark")
-	# Backpack: frame, side grilles, exhaust nozzles (the centre radiator is the vent part).
-	pack = [(-0.6, 2.0), (-0.48, 1.82), (0.48, 1.82), (0.6, 2.0), (0.6, 2.56), (0.42, 2.72), (-0.42, 2.72),
-		(-0.6, 2.56)]
-	h.add(prism(pack, "y", -0.88, -0.66, 0.04), "body")
-	for s in (-1.0, 1.0):
-		h.add(cube((s * 0.47, -0.88, 2.3), (0.12, 0.03, 0.3), 0.0, top=(1.0, 1.0)), "vent_glow")
-		for k in range(4):
-			h.add(cube((s * 0.47, -0.895, 2.18 + k * 0.08), (0.14, 0.02, 0.025), 0.0), "dark")
-		h.add(cyl((s * 0.4, -0.93, 1.95), "y", 0.08, 0.16, 12, 0.01), "joint")
-		h.add(cyl((s * 0.4, -1.005, 1.95), "y", 0.055, 0.02, 10), "vent_glow")
-	hull = h.make()
+		h.add(cube((s * 0.43, -0.97, 3.45), (0.15, 0.03, 0.52), 0.01), "dark")
+		h.add(cube((s * 0.43, -0.98, 3.45), (0.11, 0.03, 0.44), 0.0), "vent_glow")
+		for k in range(5):
+			h.add(cube((s * 0.43, -0.995, 3.27 + k * 0.09), (0.13, 0.02, 0.022), 0.0), "dark")
+		h.add(cube((s * 0.6, -0.7, 3.42), (0.03, 0.16, 0.42), 0.008), "dark")
+		h.add(cube((s * 0.607, -0.7, 3.42), (0.02, 0.1, 0.34), 0.0), "vent_glow")
+		h.add(cyl((s * 0.38, -0.96, 3.02), "y", 0.12, 0.2, 12, 0.0), "joint")
+		h.add(cyl((s * 0.38, -1.065, 3.02), "y", 0.09, 0.02, 10), "recess")
+		h.add(cyl((s * 0.38, -1.07, 3.02), "y", 0.06, 0.02, 10), "vent_glow")
+	# Launcher mount on the backpack (left), the post itself is a child.
+	h.add(cube((-0.6, -0.52, 3.8), (0.28, 0.3, 0.14), 0.025), "dark")
+	hull_obj = h.make()
 
-	# Left arm hanging at the side (no hit part of its own): rides with the hull.
-	a = Part("arm_l", SHOULDER_L)
-	sx = SHOULDER_L[0]
-	a.add(cube((sx - 0.16, -0.05, 2.33), (0.22, 0.24, 0.34), 0.03), "dark")
-	a.add(cube((sx - 0.17, -0.04, 2.3), (0.3, 0.32, 0.28), 0.06), "body")
-	joint(a, (sx - 0.17, -0.04, 2.06), 0.14, 0.3, -1.0)
-	a.add(cube((sx - 0.18, 0.0, 1.78), (0.32, 0.34, 0.44), 0.06, top=(1.1, 1.08)), "body")
-	a.add(cube((sx - 0.355, 0.0, 1.8), (0.02, 0.06, 0.18), 0.0), "glow")
-	a.add(cube((sx - 0.18, 0.18, 1.8), (0.14, 0.02, 0.2), 0.0), "dark")
-	a.add(cube((sx - 0.18, 0.03, 1.5), (0.2, 0.22, 0.16), 0.03), "dark")
-	for k in range(3):
-		a.add(cube((sx - 0.18, -0.05 + k * 0.07, 1.36), (0.16, 0.05, 0.16), 0.012, rot=(12.0, 0.0, 0.0)), "dark")
-	a.add(cube((sx - 0.08, 0.12, 1.44), (0.06, 0.06, 0.14), 0.012, rot=(25.0, 0.0, -20.0)), "dark")
-	a.make(hull)
-	return hull
+	for s in (-1.0, 1.0):
+		tag = "r" if s > 0 else "l"
+		pd = Part("pauldron_" + tag, at(SHOULDER, s))
+		pd.add(side(hull(rect_x(0.74, -0.38, 0.38, 3.64, 4.02, 0.13), rect_x(1.14, -0.45, 0.45, 3.42, 4.08, 0.17),
+			rect_x(1.42, -0.36, 0.36, 3.38, 3.9, 0.12), bevel=0.03), s), "body")
+		pd.add(side(hull(rect_x(0.92, -0.4, 0.4, 3.33, 3.42, 0.07), rect_x(1.38, -0.33, 0.33, 3.33, 3.42, 0.06), bevel=0.0),
+			s), "dark")
+		pd.add(side(cube((1.14, 0.0, 4.085), (0.32, 0.56, 0.03), 0.0), s), "dark")
+		pd.add(side(cube((1.43, 0.14, 3.68), (0.02, 0.2, 0.04), 0.0), s), "dark")
+		pd.make(hull_obj)
+
+	post = Part("pod_post", POST_BASE)
+	post.add(cyl(POST_BASE, "x", 0.11, 0.24, 12), "joint")
+	post.add(beam(POST_BASE, POD_HINGE, 0.16, 0.18, 0.02), "dark")
+	b0, b1 = Vector(POST_BASE), Vector(POD_HINGE)
+	post.add(beam(tuple(b0 + Vector((0.0, 0.12, 0.06))), tuple(b1 + Vector((0.0, 0.1, -0.12))), 0.05, 0.05), "joint")
+	post.add(cyl(POD_HINGE, "x", 0.09, 0.28, 12), "dark")
+	post.make(hull_obj)
+	return hull_obj
 
 
 def build_core() -> bpy.types.Object:
-	c = Part("core", (0.0, 0.45, 2.15))
-	c.add(cube((0.0, 0.42, 2.15), (0.54, 0.34, 0.52), 0.06), "dark")
-	c.add(cube((0.0, 0.52, 2.15), (0.32, 0.28, 0.32), 0.07), "core_glow")
+	c = Part("core", CORE)
+	c.add(cube((0.0, 0.29, 3.36), (0.5, 0.24, 0.5), 0.05), "dark")
+	c.add(cube((0.0, 0.38, 3.36), (0.3, 0.12, 0.3), 0.06), "core_glow")
 	for s in (-1.0, 1.0):
-		c.add(cube((s * 0.2, 0.62, 2.15), (0.04, 0.06, 0.42), 0.01), "joint")
-		c.add(cube((0.0, 0.62, 2.15 + s * 0.2), (0.42, 0.06, 0.04), 0.01), "joint")
+		c.add(cube((s * 0.18, 0.42, 3.36), (0.04, 0.06, 0.4), 0.0), "joint")
+		c.add(cube((0.0, 0.42, 3.36 + s * 0.18), (0.4, 0.06, 0.04), 0.0), "joint")
 	return c.make()
 
 
 def build_plates() -> list:
-	front = Part("plate_front", (0.0, 0.72, 2.2))
-	outline = [(-0.5, 2.63), (0.5, 2.63), (0.53, 2.42), (0.41, 2.02), (0.19, 1.79), (-0.19, 1.79), (-0.41, 2.02),
-		(-0.53, 2.42)]
-	front.add(prism(outline, "y", 0.63, 0.77, 0.035), "body")
-	ridge = [(-0.36, 2.36), (0.36, 2.36), (0.3, 2.1), (0.14, 1.94), (-0.14, 1.94), (-0.3, 2.1)]
-	front.add(prism(ridge, "y", 0.76, 0.8, 0.015), "body")
-	front.add(cube((0.0, 0.775, 2.45), (0.84, 0.02, 0.025), 0.0), "dark")
+	front = Part("plate_front", (0.0, 0.56, 3.42))
+	outline = [(-0.5, 3.92), (0.5, 3.92), (0.56, 3.62), (0.5, 3.24), (0.2, 2.98), (-0.2, 2.98), (-0.5, 3.24),
+		(-0.56, 3.62)]
+	back = [Vector((px, 0.44, pz)) for px, pz in outline]
+	face = [Vector((px * 0.8, 0.65, pz + (3.45 - pz) * 0.08)) for px, pz in outline]
+	front.add(hull(back, face, bevel=0.03), "body")
+	front.add(cube((0.0, 0.652, 3.52), (0.74, 0.02, 0.025), 0.0), "dark")
+	front.add(cube((0.0, 0.62, 3.86), (0.22, 0.08, 0.08), 0.015), "dark")
 	for s in (-1.0, 1.0):
-		front.add(cube((s * 0.33, 0.785, 2.16), (0.13, 0.02, 0.035), 0.0, rot=(0.0, s * 40.0, 0.0)), "glow")
-		front.add(cube((s * 0.24, 0.765, 2.56), (0.1, 0.02, 0.05), 0.008), "dark")
+		front.add(cube((s * 0.24, 0.652, 3.33), (0.17, 0.02, 0.04), 0.0, rot=(0.0, s * 32.0, 0.0)), "glow")
+		front.add(cube((s * 0.2, 0.652, 3.7), (0.12, 0.02, 0.05), 0.006), "dark")
 	plates = [front.make()]
 	for s in (-1.0, 1.0):
-		suffix = "r" if s > 0 else "l"
-		p = Part("plate_" + suffix, (s * 0.62, 0.5, 2.2))
-		p.add(cube((s * 0.62, 0.48, 2.2), (0.34, 0.52, 0.98), 0.07, top=(1.12, 0.92), rot=(0.0, 0.0, -s * 24.0)), "body")
-		p.add(cube((s * 0.76, 0.6, 2.2), (0.02, 0.03, 0.42), 0.0, rot=(0.0, 0.0, -s * 24.0)), "glow")
-		p.add(cube((s * 0.8, 0.36, 1.98), (0.02, 0.16, 0.16), 0.006, rot=(0.0, 0.0, -s * 24.0)), "dark")
+		tag = "r" if s > 0 else "l"
+		p = Part("plate_" + tag, (s * 0.66, 0.28, 3.52))
+		p.add(side(hull(rect_x(0.46, 0.08, 0.56, 3.26, 3.94, 0.08), rect_x(0.76, -0.14, 0.53, 3.24, 3.92, 0.12),
+			rect_x(0.9, -0.26, 0.38, 3.32, 3.8, 0.1), bevel=0.025), s), "body")
+		p.add(side(cube((0.66, 0.535, 3.52), (0.03, 0.02, 0.24), 0.0, rot=(0.0, -25.0, 0.0)), s), "glow")
+		p.add(side(cube((0.86, 0.12, 3.44), (0.04, 0.2, 0.03), 0.0), s), "dark")
 		plates.append(p.make())
 	return plates
 
 
 def build_vent() -> bpy.types.Object:
-	v = Part("vent", (0.0, -0.82, 2.3))
-	hexo = [(-0.35, 2.12), (-0.25, 2.04), (0.25, 2.04), (0.35, 2.12), (0.35, 2.5), (0.25, 2.56), (-0.25, 2.56),
-		(-0.35, 2.5)]
-	v.add(prism(hexo, "y", -0.9, -0.74, 0.025), "dark")
-	v.add(cube((0.0, -0.905, 2.3), (0.54, 0.02, 0.4), 0.0), "vent_glow")
-	for k in range(6):
-		v.add(cube((0.0, -0.92, 2.13 + k * 0.068), (0.56, 0.03, 0.025), 0.0), "dark")
-	v.add(cube((0.0, -0.92, 2.3), (0.03, 0.035, 0.42), 0.0), "dark")
+	v = Part("vent", VENT)
+	hexo = [(-0.18, 3.08), (0.18, 3.08), (0.31, 3.24), (0.31, 3.62), (0.18, 3.77), (-0.18, 3.77), (-0.31, 3.62),
+		(-0.31, 3.24)]
+	rim = [(x * 1.18, 3.42 + (z - 3.42) * 1.14) for x, z in hexo]
+	v.add(prism(rim, "y", -1.0, -0.95, 0.0), "body")
+	v.add(prism(hexo, "y", -1.035, -0.96, 0.0), "dark")
+	v.add(cube((0.0, -1.04, 3.42), (0.46, 0.02, 0.56), 0.0), "vent_glow")
+	for k in range(8):
+		v.add(cube((0.0, -1.055, 3.15 + k * 0.077), (0.5, 0.025, 0.022), 0.0), "dark")
 	return v.make()
 
 
 def build_sensor() -> bpy.types.Object:
-	s = Part("sensor", (0.0, 0.18, 2.86))
-	s.add(cube((0.0, 0.18, 3.0), (0.48, 0.5, 0.34), 0.1, top=(0.8, 0.8), top_shift=(0.0, -0.03)), "body")
-	s.add(cube((0.0, 0.42, 2.96), (0.38, 0.08, 0.22), 0.03, top=(0.9, 1.0)), "dark")
-	s.add(cube((0.0, 0.462, 2.995), (0.3, 0.02, 0.05), 0.0), "glow")
+	s = Part("sensor", NECK)
+	s.add(hull(rect_z(3.98, -0.2, 0.2, -0.2, 0.16, 0.08), rect_z(4.12, -0.26, 0.26, -0.27, 0.25, 0.13),
+		rect_z(4.3, -0.24, 0.24, -0.24, 0.23, 0.13), rect_z(4.43, -0.12, 0.12, -0.13, 0.1, 0.06), bevel=0.02), "body")
+	s.add(hull(rect_y(0.16, -0.21, 0.21, 3.98, 4.3, 0.07), rect_y(0.33, -0.15, 0.15, 4.03, 4.25, 0.05),
+		rect_y(0.29, -0.05, 0.05, 3.94, 3.98, 0.01), bevel=0.015), "body")
+	s.add(hull(rect_y(0.28, -0.18, 0.18, 4.11, 4.21, 0.02), rect_y(0.345, -0.155, 0.155, 4.125, 4.2, 0.02), bevel=0.0),
+		"dark")
+	s.add(cube((0.0, 0.352, 4.168), (0.2, 0.02, 0.038), 0.0), "glow")
 	for k in (-1.0, 1.0):
-		s.add(cube((k * 0.12, 0.462, 2.962), (0.12, 0.02, 0.035), 0.0, rot=(0.0, k * 28.0, 0.0)), "glow")
-		s.add(cyl((k * 0.24, 0.14, 2.99), "x", 0.09, 0.06, 12, 0.008), "dark")
-		s.add(cyl((k * 0.275, 0.14, 2.99), "x", 0.04, 0.02, 10), "joint")
-	s.add(cube((0.0, 0.16, 3.17), (0.09, 0.36, 0.06), 0.02), "body")
-	s.add(cube((0.0, -0.06, 2.93), (0.3, 0.06, 0.16), 0.02), "dark")
+		s.add(cube((k * 0.11, 0.35, 4.172), (0.1, 0.02, 0.034), 0.0, rot=(0.0, -k * 14.0, k * 12.0)), "glow")
+		s.add(cyl((k * 0.265, -0.03, 4.15), "x", 0.11, 0.06, 12), "joint")
+		s.add(cyl((k * 0.3, -0.03, 4.15), "x", 0.06, 0.02, 10), "dark")
+		s.add(cube((k * 0.3, -0.03, 4.15), (0.015, 0.1, 0.018), 0.0), "joint")
+	s.add(cube((0.0, -0.02, 4.41), (0.08, 0.38, 0.07), 0.0), "body")
+	s.add(cube((0.0, 0.2, 3.97), (0.18, 0.14, 0.05), 0.01), "dark")
+	s.add(cube((0.0, -0.26, 4.12), (0.26, 0.04, 0.12), 0.012), "dark")
+	# The helmet is modelled around a lower neck; lift it and scale it up (E10: the head rises clearly
+	# above the collar and the pauldrons).
+	pv = Vector(NECK)
+	bmesh.ops.transform(s.bm, matrix=Matrix.Translation(pv) @ Matrix.Diagonal((1.2, 1.15, 1.16, 1.0))
+		@ Matrix.Translation(Vector((0.0, 0.0, 0.06)) - pv), verts=s.bm.verts[:])
 	return s.make()
 
 
+def upper_arm(a: Part, s: float) -> None:
+	x = SHOULDER[0]
+	joint(a, at(SHOULDER, s), 0.22, 0.28, s)
+	a.add(side(hull(rect_z(3.46, x - 0.17, x + 0.15, -0.17, 0.17, 0.0), rect_z(2.9, x - 0.13, x + 0.13, -0.13, 0.13, 0.0),
+		bevel=0.0), s), "dark")
+	a.add(side(hull(rect_z(3.38, x - 0.16, x + 0.27, -0.23, 0.28, 0.08), rect_z(3.0, x - 0.12, x + 0.23, -0.19, 0.24, 0.06),
+		bevel=0.02), s), "body")
+	a.add(side(cube((x + 0.05, 0.0, 3.04), (0.36, 0.38, 0.05), 0.0), s), "dark")
+
+
 def build_arm_r() -> bpy.types.Object:
-	sx, sy, sz = SHOULDER_R
-	a = Part("arm_r", SHOULDER_R)
-	joint(a, (sx + 0.06, sy, sz), 0.16, 0.18, 1.0, ring=False)
-	a.add(cube((sx + 0.2, sy, 2.71), (0.56, 0.7, 0.44), 0.1, top=(0.76, 0.8), top_shift=(-0.05, 0.0)), "body")
-	a.add(cube((sx + 0.2, sy, 2.5), (0.5, 0.56, 0.08), 0.02), "dark")
-	a.add(cube((sx + 0.42, 0.06, 2.64), (0.03, 0.1, 0.1), 0.0), "glow")
-	a.add(cube((sx + 0.18, -0.08, 2.34), (0.2, 0.22, 0.36), 0.03), "dark")
-	joint(a, (sx + 0.17, -0.1, 2.12), 0.13, 0.3, 1.0)
-	gx, gz = sx + 0.17, 2.1
-	# Gun housing (forearm), top rail, cyan strips, ammo drum under it.
-	a.add(cube((gx, 0.12, gz), (0.34, 0.7, 0.34), 0.06), "body")
-	a.add(cube((gx, 0.06, gz + 0.17), (0.14, 0.42, 0.05), 0.015), "dark")
-	a.add(cube((gx, 0.24, gz + 0.155), (0.05, 0.22, 0.02), 0.0), "glow")
-	a.add(cube((gx + 0.152, 0.16, gz), (0.02, 0.24, 0.04), 0.0), "glow")
-	a.add(cyl((gx, 0.0, gz - 0.22), "x", 0.15, 0.36, 14, 0.015), "dark")
-	a.add(cyl((gx, 0.0, gz - 0.22), "x", 0.08, 0.38, 10), "joint")
-	a.add(cube((gx - 0.16, 0.18, gz - 0.02), (0.03, 0.3, 0.16), 0.008), "dark")
-	a.add(cyl((gx, 0.47, gz), "y", 0.13, 0.08, 14, 0.012), "dark")
+	a = Part("arm_r", SHOULDER)
+	upper_arm(a, 1.0)
 	arm = a.make()
 
-	b = Part("barrels", (gx, 0.47, gz))
+	x = ELBOW[0]
+	f = Part("fore_r", ELBOW)
+	joint(f, ELBOW, 0.18, 0.36, 1.0)
+	# Big white gun housing, rail on top (front in the rest pose), drum on the back, ammo feed loop outside.
+	f.add(hull(rect_z(2.74, x - 0.22, x + 0.24, -0.24, 0.3, 0.08), rect_z(2.4, x - 0.25, x + 0.28, -0.26, 0.35, 0.09),
+		rect_z(2.04, x - 0.21, x + 0.24, -0.21, 0.3, 0.08), bevel=0.025), "body")
+	f.add(cube((x, 0.36, 2.4), (0.18, 0.05, 0.52), 0.0), "dark")
+	f.add(cube((x, 0.388, 2.4), (0.05, 0.02, 0.26), 0.0), "glow")
+	f.add(cube((x + 0.288, 0.05, 2.4), (0.02, 0.07, 0.28), 0.0), "glow")
+	f.add(cube((x - 0.255, 0.04, 2.4), (0.02, 0.22, 0.32), 0.0), "dark")
+	f.add(cyl((x, -0.32, 2.36), "x", 0.19, 0.38, 12), "dark")
+	f.add(cyl((x, -0.32, 2.36), "x", 0.1, 0.4, 8), "joint")
+	cx, cz, r = x + 0.24, 2.38, 0.26
+	prev = None
+	for k in range(10):
+		ang = math.pi * (0.5 - k / 9.0)
+		p = (cx + r * math.cos(ang) * 1.15, -0.28, cz + r * math.sin(ang))
+		if prev is not None:
+			f.add(beam(prev, p, 0.08, 0.12), "dark")
+			f.add(cube(p, (0.06, 0.13, 0.03), 0.0), "joint")
+		prev = p
+	f.add(cyl((x, 0.02, 2.0), "z", 0.18, 0.1, 12), "dark")
+	fore = f.make(arm)
+
+	b = Part("barrels", CANNON)
+	b.add(cyl((x, 0.02, 1.92), "z", 0.16, 0.1, 12), "joint")
 	for k in range(6):
 		ang = k * math.pi / 3.0
-		b.add(cyl((gx + 0.075 * math.cos(ang), 0.79, gz + 0.075 * math.sin(ang)), "y", 0.027, 0.62, 8), "dark")
-	b.add(cyl((gx, 0.76, gz), "y", 0.03, 0.62, 8), "joint")
-	b.add(cyl((gx, 0.78, gz), "y", 0.115, 0.04, 12, 0.008), "joint")
-	b.add(cyl((gx, 1.04, gz), "y", 0.115, 0.06, 12, 0.01), "dark")
-	b.add(cyl((gx, 0.55, gz), "y", 0.11, 0.08, 12, 0.01), "joint")
-	b.make(arm)
-	empty("muzzle", (gx, 1.1, gz), arm)
+		bx, by = x + 0.095 * math.cos(ang), 0.02 + 0.095 * math.sin(ang)
+		b.add(cyl((bx, by, 1.6), "z", 0.036, 0.66, 8), "dark")
+		b.add(cyl((bx, by, 1.285), "z", 0.021, 0.012, 6), "recess")
+	b.add(cyl((x, 0.02, 1.6), "z", 0.03, 0.66, 6), "joint")
+	b.add(cyl((x, 0.02, 1.68), "z", 0.145, 0.05, 12), "joint")
+	b.add(cyl((x, 0.02, 1.33), "z", 0.15, 0.08, 12, 0.01), "dark")
+	b.make(fore)
+	empty("muzzle", MUZZLE, fore)
+	return arm
+
+
+def build_arm_l() -> bpy.types.Object:
+	s = -1.0
+	a = Part("arm_l", at(SHOULDER, s))
+	upper_arm(a, s)
+	arm = a.make()
+
+	x = ELBOW[0]
+	f = Part("fore_l", at(ELBOW, s))
+	joint(f, at(ELBOW, s), 0.17, 0.34, s)
+	f.add(side(hull(rect_z(2.74, x - 0.18, x + 0.2, -0.19, 0.23, 0.07), rect_z(2.42, x - 0.19, x + 0.23, -0.2, 0.26, 0.08),
+		rect_z(2.16, x - 0.14, x + 0.17, -0.14, 0.19, 0.05), bevel=0.022), s), "body")
+	f.add(side(cube((x + 0.235, 0.03, 2.44), (0.02, 0.06, 0.26), 0.0), s), "glow")
+	f.add(side(cube((x, 0.265, 2.5), (0.16, 0.02, 0.03), 0.0), s), "dark")
+	f.add(side(cyl((x, 0.02, 2.1), "z", 0.11, 0.1, 10), s), "dark")
+	fore = f.make(arm)
+
+	# Robotic hand: palm faces the thigh (medial = -X before mirroring), fingers hang down.
+	h = Part("hand_l", at(WRIST, s))
+	h.add(side(hull(rect_z(2.07, x - 0.07, x + 0.07, -0.12, 0.15, 0.03), rect_z(1.86, x - 0.06, x + 0.08, -0.13, 0.16, 0.03),
+		bevel=0.01), s), "dark")
+	h.add(side(hull(rect_x(x + 0.08, -0.1, 0.13, 1.9, 2.04, 0.03), rect_x(x + 0.11, -0.08, 0.11, 1.92, 2.02, 0.025),
+		bevel=0.008), s), "body")
+	h.add(side(cyl((x, 0.02, 2.08), "x", 0.07, 0.16, 10), s), "joint")
+	scale_about(h, WRIST, s, HAND_SCALE)
+	hand = h.make(fore)
+	for k, fy in enumerate((-0.09, -0.03, 0.03, 0.09)):
+		knuckle = (x, fy + 0.01, 1.86)
+		length = 0.11 if k in (0, 3) else 0.13
+		fp = Part("finger_l_%d" % k, at(knuckle, s))
+		fp.add(side(cyl(knuckle, "y", 0.032, 0.056, 8), s), "joint")
+		fp.add(side(cube((x, knuckle[1], 1.86 - length * 0.5), (0.058, 0.05, length), 0.01), s), "dark")
+		mid = (x, knuckle[1], 1.86 - length)
+		fp.add(side(cyl(mid, "y", 0.027, 0.052, 8), s), "joint")
+		tip = cube((x, knuckle[1], mid[2] - 0.05), (0.05, 0.044, 0.1), 0.008, top=(1.0, 1.0))
+		fp.add(side(xform(tip, mid, (0.0, 28.0, 0.0)), s), "dark")
+		scale_about(fp, WRIST, s, HAND_SCALE)
+		fp.make(hand)
+	tp = Part("thumb_l", at((x - 0.06, 0.15, 1.97), s))
+	tp.add(side(cyl((x - 0.06, 0.15, 1.97), "x", 0.03, 0.05, 8), s), "joint")
+	tp.add(side(xform(cube((x - 0.07, 0.17, 1.9), (0.05, 0.05, 0.13), 0.01), (x - 0.06, 0.15, 1.97), (-20.0, 20.0, 0.0)),
+		s), "dark")
+	scale_about(tp, WRIST, s, HAND_SCALE)
+	tp.make(hand)
 	return arm
 
 
 def build_pod() -> bpy.types.Object:
 	cx, cy, cz = POD_CENTER
+	hx, hy, hz = POD_HALF
 	p = Part("pod", POD_HINGE)
-	p.add(cyl(POD_HINGE, "x", 0.07, 0.2, 12, 0.01), "joint")
-	p.add(cube((cx, cy - 0.02, cz), (0.6, 0.76, 0.5), 0.07), "body")
-	for s in (-1.0, 1.0):
-		for z in (cz - 0.1, cz + 0.1):
-			p.add(cube((cx + s * 0.302, cy - 0.04, z), (0.02, 0.5, 0.025), 0.0), "dark")
-		p.add(cube((cx + s * 0.305, cy - 0.3, cz + 0.12), (0.02, 0.06, 0.06), 0.0), "glow")
-		p.add(cyl((cx + s * 0.32, cy - 0.3, cz - 0.1), "x", 0.05, 0.04, 10, 0.006), "dark")
-	p.add(cube((cx, cy - 0.12, cz + 0.255), (0.36, 0.3, 0.02), 0.006), "dark")
-	p.add(cube((cx, cy - 0.12, cz + 0.27), (0.06, 0.18, 0.02), 0.0), "glow")
-	p.add(cube((cx, 0.38, cz), (0.58, 0.04, 0.48), 0.02), "dark")
+	p.add(cyl(POD_HINGE, "x", 0.1, 0.22, 12), "joint")
+	p.add(cube((cx + 0.04, -0.33, 4.36), (0.3, 0.3, 0.12), 0.02), "dark")
+	p.add(hull(rect_y(cy - hy, cx - hx, cx + hx, cz - hz, cz + hz, 0.08),
+		rect_y(cy + hy - 0.06, cx - hx, cx + hx, cz - hz, cz + hz, 0.08),
+		rect_y(cy + hy, cx - hx + 0.04, cx + hx - 0.04, cz - hz + 0.04, cz + hz - 0.04, 0.06), bevel=0.025), "body")
+	# Front: dark tube frame, the 2x3 tubes are a child (they slide out before a salvo).
+	front = cy + hy
+	p.add(cube((cx, front + 0.004, cz), (0.62, 0.03, 0.42), 0.012), "dark")
+	# Back: dark exhaust grid.
+	p.add(cube((cx, cy - hy - 0.005, cz), (0.6, 0.03, 0.42), 0.012), "dark")
 	for row in (1.0, -1.0):
 		for col in (-1.0, 0.0, 1.0):
-			x, z = cx + col * 0.17, cz + row * 0.115
-			p.add(cyl((x, 0.405, z), "y", 0.072, 0.03, 12, 0.006), "joint")
-			p.add(cyl((x, 0.41, z), "y", 0.052, 0.03, 10), "recess")
-			p.add(cyl((x, 0.405, z), "y", 0.04, 0.02, 10), "pod_glow")
+			p.add(cube((cx + col * 0.19, cy - hy - 0.02, cz + row * 0.105), (0.15, 0.02, 0.16), 0.0), "joint")
+	# Sides: panel lines and the two drums at the back end (E10 side view).
+	for s in (-1.0, 1.0):
+		sx = cx + s * (hx + 0.003)
+		p.add(cube((sx, cy - 0.05, cz + 0.12), (0.02, 0.7, 0.025), 0.0), "dark")
+		p.add(cube((sx, cy + 0.2, cz - 0.08), (0.02, 0.36, 0.025), 0.0), "dark")
+		p.add(cube((sx, cy + 0.38, cz + 0.02), (0.02, 0.06, 0.08), 0.0), "glow")
+		for dz in (-0.12, 0.12):
+			p.add(cyl((cx + s * (hx + 0.03), cy - hy + 0.14, cz + dz), "x", 0.065, 0.06, 10), "dark")
+	p.add(cube((cx, -0.09, cz + hz + 0.002), (0.54, 0.66, 0.012), 0.0), "recess")
 	pod = p.make()
 
-	lid = Part("pod_lid", (cx, 0.45, cz + 0.25))
-	lid.add(cube((cx, 0.44, cz), (0.6, 0.045, 0.5), 0.015), "body")
-	lid.add(cube((cx, 0.47, cz), (0.54, 0.02, 0.44), 0.01), "dark")
+	tubes = Part("pod_tubes", (cx, front, cz))
 	for row in (1.0, -1.0):
 		for col in (-1.0, 0.0, 1.0):
-			lid.add(cyl((cx + col * 0.17, 0.485, cz + row * 0.115), "y", 0.07, 0.03, 12, 0.008), "joint")
-			lid.add(cyl((cx + col * 0.17, 0.5, cz + row * 0.115), "y", 0.035, 0.01, 10), "dark")
+			tx, tz = cx + col * 0.19, cz + row * 0.105
+			tubes.add(cyl((tx, front - 0.0, tz), "y", 0.088, 0.1, 10), "joint")
+			tubes.add(cyl((tx, front + 0.052, tz), "y", 0.066, 0.01, 10), "recess")
+			tubes.add(cyl((tx, front + 0.058, tz), "y", 0.044, 0.01, 8), "pod_glow")
+	tubes.make(pod)
+
+	lid = Part("pod_lid", (cx, -0.44, cz + hz))
+	lid.add(hull(rect_z(cz + hz - 0.005, cx - 0.29, cx + 0.29, -0.44, 0.26, 0.04),
+		rect_z(cz + hz + 0.04, cx - 0.27, cx + 0.27, -0.42, 0.24, 0.035), bevel=0.008), "body")
+	lid.add(cube((cx, -0.08, cz + hz + 0.045), (0.05, 0.36, 0.012), 0.0), "glow")
+	lid.add(cube((cx, 0.18, cz + hz + 0.045), (0.4, 0.03, 0.012), 0.0), "dark")
 	lid.make(pod)
-	for k, col in enumerate((-1.0, 0.0, 1.0)):
-		empty("rocket_%d" % k, (cx + col * 0.17, 0.5, cz + 0.115), pod)
+	k = 0
+	for row in (1.0, -1.0):
+		for col in (-1.0, 0.0, 1.0):
+			empty("rocket_%d" % k, (cx + col * 0.19, front + 0.1, cz + row * 0.105), pod)
+			k += 1
 	return pod
 
 
@@ -531,6 +700,7 @@ def build_mech() -> list:
 	objs += collect(build_vent())
 	objs += collect(build_sensor())
 	objs += collect(build_arm_r())
+	objs += collect(build_arm_l())
 	objs += collect(build_pod())
 	return objs
 
@@ -570,7 +740,7 @@ def render(out_dir: str, objs: list, name: str, height: float) -> None:
 	sc.camera = cam
 	views = {"front": (0.0, 1.0), "side": (1.0, 0.0), "back": (0.0, -1.0), "three": (0.7, 0.7)}
 	for view, (dx, dy) in views.items():
-		d = Vector((dx, dy, 0.25)).normalized()
+		d = Vector((dx, dy, 0.1)).normalized()
 		cam.location = Vector((0.0, 0.0, height * 0.5)) + d * 12.0
 		cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
 		sc.render.filepath = os.path.join(out_dir, "%s_%s.png" % (name, view))
@@ -585,7 +755,7 @@ def main() -> None:
 	reset_scene()
 	objs = build_mech()
 	if "--render" in argv:
-		render(argv[argv.index("--render") + 1], objs, "mech", 3.4)
+		render(argv[argv.index("--render") + 1], objs, "mech", 5.0)
 	export(objs, out)
 	reset_scene()
 	export(build_rocket(), ROCKET_OUT)

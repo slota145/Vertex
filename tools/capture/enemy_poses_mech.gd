@@ -56,9 +56,9 @@ func _mech() -> void:
 	var mech: MechEnemy = _spawn_mech(Vector3.ZERO, network, arena)
 	mech.set("_rocket_timer", 100.0)
 	await _frames(20)
-	_view(mech, -30.0, 1.8, 7.5)
+	_view(mech, -30.0, 2.4, 10.1, 2.4)
 	await _shot("mech_idle")
-	_view(mech, 150.0, 2.0, 7.5)
+	_view(mech, 150.0, 2.7, 10.1, 2.4)
 	await _shot("mech_idle_back")
 	# Chód: patrol do punktu na wschód (widok z boku).
 	mech.set("_wait", 0.0)
@@ -67,10 +67,10 @@ func _mech() -> void:
 	mech.call("_path_to", goal)
 	for i: int in 50:
 		await _frames(1)
-		_view(mech, 90.0, 1.4, 8.0)
+		_view(mech, 90.0, 1.9, 10.8, 2.4)
 	for k: int in 4:
 		await _frames(9)
-		_view(mech, 90.0, 1.4, 8.0)
+		_view(mech, 90.0, 1.9, 10.8, 2.4)
 		await _shot("mech_walk_%d" % k)
 	await _frames(240)
 	# Obrót w miejscu: gracz z boku, nogi stoją, korpus się kręci.
@@ -79,7 +79,7 @@ func _mech() -> void:
 	_player_spot = mech.global_position + Vector3(18, 0, 4)
 	mech.alert()
 	await _frames(25)
-	_view(mech, -20.0, 1.6, 8.0)
+	_view(mech, -20.0, 2.2, 10.8, 2.4)
 	await _shot("mech_twist")
 	await _frames(150)
 	# Walka: celowanie i seria.
@@ -89,7 +89,7 @@ func _mech() -> void:
 		await _frames(1)
 		if (mech.get("_burst_left") as int) > 3:
 			break
-	_view(mech, 40.0, 1.6, 8.0)
+	_view(mech, 40.0, 2.2, 10.8, 2.4)
 	await _shot("mech_firing")
 	# Rakiety: ładowanie (pokrywa otwarta, wyrzutnia uniesiona) i salwa.
 	mech.set("_rocket_timer", 0.0)
@@ -98,14 +98,14 @@ func _mech() -> void:
 		await _frames(1)
 		if mech.is_charging_rockets() and (mech.get("_rocket_charge") as float) < 0.6:
 			break
-	_view(mech, 140.0, 1.9, 8.0)
+	_view(mech, 140.0, 2.6, 10.8, 2.4)
 	await _shot("mech_rocket_charge")
 	for i: int in 60:
 		await _frames(1)
 		if not mech.is_charging_rockets():
 			break
 	await _frames(4)
-	_view(mech, 60.0, 1.8, 9.0)
+	_view(mech, 60.0, 2.4, 12.2, 2.4)
 	await _shot("mech_salvo")
 	mech.set("_rocket_timer", 100.0)
 	await _frames(90)
@@ -115,14 +115,14 @@ func _mech() -> void:
 		await _frames(1)
 		if mech.state == MechEnemy.State.STOMP and (mech.get("_state_time") as float) > mech.stomp_windup * 0.85:
 			break
-	_view(mech, 75.0, 1.4, 8.0)
+	_view(mech, 75.0, 1.9, 10.8, 2.4)
 	await _shot("mech_stomp_windup")
 	for i: int in 30:
 		await _frames(1)
 		if mech.state != MechEnemy.State.STOMP:
 			break
 	await _frames(5)
-	_view(mech, 40.0, 2.4, 10.0)
+	_view(mech, 40.0, 3.2, 13.5, 2.4)
 	await _shot("mech_stomp_impact")
 	_player_spot = mech.global_position - mech.global_basis.z * 16.0
 	await _frames(60)
@@ -131,17 +131,17 @@ func _mech() -> void:
 		_break(mech, part_name)
 	_break(mech, &"sensor")
 	await _frames(40)
-	_view(mech, 25.0, 1.6, 7.0)
+	_view(mech, 25.0, 2.2, 9.5, 2.4)
 	await _shot("mech_core_exposed_blind")
 	# Bez wyrzutni i działka, potem bez nogi: klęk.
 	_break(mech, &"pod")
 	_break(mech, &"arm_r")
 	await _frames(30)
-	_view(mech, -35.0, 1.6, 8.0)
+	_view(mech, -35.0, 2.2, 10.8, 2.4)
 	await _shot("mech_no_pod_arm")
 	_break(mech, &"leg_l")
 	await _frames(80)
-	_view(mech, 50.0, 1.4, 8.0)
+	_view(mech, 50.0, 1.9, 10.8, 2.4)
 	await _shot("mech_kneel")
 	mech.queue_free()
 	await _frames(5)
@@ -153,7 +153,7 @@ func _mech() -> void:
 	elite.set_network(network, arena)
 	elite.set("_rocket_timer", 100.0)
 	await _frames(30)
-	_view(elite, 35.0, 1.6, 9.0)
+	_view(elite, 35.0, 2.2, 12.2, 2.4)
 	await _shot("mech_elite")
 	elite.queue_free()
 
