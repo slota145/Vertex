@@ -147,6 +147,8 @@ func unequip() -> void:
 	super.unequip()
 	is_reloading = false
 	reload_progress = 0.0
+	if _viewmodel != null:
+		_viewmodel.clear_casings()
 
 
 ## Model karabinu z ruchomymi częściami (null dla strzelby).
@@ -276,7 +278,10 @@ func _fire() -> void:
 		Fx.play_sound(Fx.SHOTGUN_SHOT, -1.0, 0.06)
 		get_tree().create_timer(0.32, false).timeout.connect(_pump)
 	else:
-		Fx.casing(_ejector.global_position, _camera.global_basis)
+		if _viewmodel != null:
+			_viewmodel.eject_casing(_view_space)
+		else:
+			Fx.casing(_ejector.global_position, _camera.global_basis)
 		Fx.play_sound(Fx.RIFLE_SHOT, -3.0, 0.07)
 	_show_muzzle_flash()
 	# Odrzut śrutu w powietrzu pcha gracza do tyłu (przedłużenie lotu, hamowanie przed krawędzią).

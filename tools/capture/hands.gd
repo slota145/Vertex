@@ -1,8 +1,9 @@
 extends Node3D
 ## Szybkie zrzuty rąk z karabinem w prostej scenie (bez miasta): biodro, celowanie i widok z boku
-## (łokcie). Z `--reload`: klatki przeładowania taktycznego i z pustego (widok gracza i z lewej). Użycie:
+## (łokcie). Z `--reload`: klatki przeładowania taktycznego i z pustego (widok gracza i z lewej),
+## z `--fire`: klatki serii (lot łusek). Użycie:
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
-##     res://tools/capture/hands.tscn -- --out=/katalog [--reload]
+##     res://tools/capture/hands.tscn -- --out=/katalog [--reload | --fire]
 
 ## Postęp przeładowania, przy którym robimy klatki.
 const RELOAD_FRAMES: Array[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
@@ -18,11 +19,14 @@ func _ready() -> void:
 
 func _run() -> void:
 	var reload_only: bool = false
+	var fire_only: bool = false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out_dir = arg.substr(6)
 		elif arg == "--reload":
 			reload_only = true
+		elif arg == "--fire":
+			fire_only = true
 	Inventory.autosave = false
 	Inventory.reset()
 	_build_stage()
@@ -34,6 +38,15 @@ func _run() -> void:
 	await _frames(40)
 	if reload_only:
 		await _reload_shots(player)
+		get_tree().quit()
+		return
+	if fire_only:
+		Input.action_press(&"fire")
+		for i: int in 9:
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			await _shot("fire_%02d" % i)
+		Input.action_release(&"fire")
 		get_tree().quit()
 		return
 	await _shot("hands_hip")

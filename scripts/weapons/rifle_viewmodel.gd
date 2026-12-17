@@ -35,6 +35,17 @@ const COLOR_LOW_AMMO := Color(1.0, 0.16, 0.1)
 const MAG_THROW := Vector3(-1.3, -0.5, 0.5)
 const MAG_FALL := Vector3(0.0, -0.7, 0.0)
 const MAG_DROP_LIFETIME: float = 8.0
+## Łuski: lecą w przestrzeni widoku (jak broń), z okna wyrzutowego w prawo i w górę.
+## Kierunek w układzie broni, prędkość (m/s), rozrzut, grawitacja, czas życia, obrót (rad/s).
+const CASING_DIR := Vector3(1.0, 0.75, -0.2)
+const CASING_SPEED := Vector2(1.5, 2.0)
+const CASING_JITTER: float = 0.25
+const CASING_GRAVITY: float = 7.0
+const CASING_LIFETIME: float = 0.55
+const CASING_SPIN := Vector2(18.0, 30.0)
+## Trochę większa niż prawdziwa (5,56 mm), żeby była czytelna w ruchu.
+const CASING_RADIUS: float = 0.0055
+const CASING_LENGTH: float = 0.046
 ## Chwyty dłoni w układzie modelu: [środek dłoni, kierunek palców, grzbiet dłoni].
 ## Prawa: dłoń na prawym boku rękojeści, palce w przód prostopadle do pochylonej rękojeści, kciuk u góry.
 const GRIP_R := [Vector3(0.031, -0.108, 0.088), Vector3(0.0, -0.37, -0.93), Vector3(1.0, 0.1, 0.0)]
@@ -91,6 +102,9 @@ var _cover: float = 0.0
 var _cover_open: bool = false
 var _heat: float = 0.0
 var _core_flash: float = 0.0
+## Lecące łuski: [węzeł, prędkość, oś obrotu, prędkość obrotu, wiek].
+var _casings: Array[Array] = []
+static var _casing_mesh: CylinderMesh
 
 
 ## Model budowany od razu (przed wejściem do drzewa), żeby broń mogła wziąć znaczniki lufy i wyrzutu.
@@ -203,6 +217,37 @@ func on_fired(cycle_time: float, empty: bool) -> void:
 
 ## Co klatkę. `ammo_ratio` = ułamek magazynka na pasku, `reload` = postęp przeładowania
 ## (ujemny, gdy nie przeładowujemy), `kind` = jego rodzaj.
+## Wyrzuca łuskę z okna wyrzutowego; leci w przestrzeni `space` (rodzic modelu broni i ramion),
+## więc nie zostaje w tyle, gdy gracz biegnie, i ma ten sam FOV co broń.
+func eject_casing(space: Node3D) -> void:
+	var to_space: Transform3D = space.global_transform.affine_inverse() * _ejector.global_transform
+	var basis: Basis = to_space.basis.orthonormalized()
+	var dir: Vector3 = (CASING_DIR.normalized() + Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0),
+			randf_range(-1.0, 1.0)) * CASING_JITTER).normalized()
+	var casing := MeshInstance3D.new()
+	casing.mesh = _get_casing_mesh()
+	casing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	space.add_child(casing)
+	# Łuska leży wzdłuż lufy (cylinder ma oś Y).
+	casing.transform = Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5), to_space.origin)
+	var axis := Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized()
+	_casings.append([casing, basis * dir * randf_range(CASING_SPEED.x, CASING_SPEED.y), basis * axis,
+			randf_range(CASING_SPIN.x, CASING_SPIN.y), 0.0])
+
+
+## Usuwa lecące łuski (np. przy chowaniu broni).
+func clear_casings() -> void:
+	for c: Array in _casings:
+		if is_instance_valid(c[0] as Node):
+			(c[0] as Node).queue_free()
+	_casings.clear()
+
+
+## Liczba łusek w powietrzu (testy).
+func get_casing_count() -> int:
+	return _casings.size()
+
+
 func animate(delta: float, ammo_ratio: float, trigger_held: bool, reload: float,
 		kind: RifleReload.Kind = RifleReload.Kind.TACTICAL) -> void:
 	var prev: float = _reload_t
@@ -222,6 +267,7 @@ func animate(delta: float, ammo_ratio: float, trigger_held: bool, reload: float,
 	_trigger.rotation.x = lerpf(_trigger.rotation.x, -deg_to_rad(TRIGGER_PULL_DEG) * pull, 1.0 - exp(-40.0 * delta))
 	_update_core(delta)
 	_update_tilt(delta, reload)
+	_update_casings(delta)
 	_update_magazine(ammo_ratio)
 
 
@@ -248,6 +294,43 @@ func _update_bolt(delta: float, ammo_ratio: float, reload: float) -> void:
 		_release_t = minf(1.0, _release_t + delta / BOLT_RELEASE_TIME)
 		offset = _release_from * (1.0 - _ease_in(_release_t))
 	_bolt.position = _bolt_rest + Vector3(0.0, 0.0, BOLT_TRAVEL * offset)
+
+
+func _update_casings(delta: float) -> void:
+	for i: int in range(_casings.size() - 1, -1, -1):
+		var c: Array = _casings[i]
+		var node: MeshInstance3D = c[0]
+		c[4] = float(c[4]) + delta
+		if not is_instance_valid(node) or float(c[4]) >= CASING_LIFETIME:
+			if is_instance_valid(node):
+				node.queue_free()
+			_casings.remove_at(i)
+			continue
+		var velocity: Vector3 = c[1]
+		velocity.y -= CASING_GRAVITY * delta
+		c[1] = velocity
+		node.position += velocity * delta
+		node.basis = Basis(c[2] as Vector3, float(c[3]) * delta) * node.basis
+
+
+static func _get_casing_mesh() -> CylinderMesh:
+	if _casing_mesh == null:
+		_casing_mesh = CylinderMesh.new()
+		_casing_mesh.top_radius = CASING_RADIUS * 0.85
+		_casing_mesh.bottom_radius = CASING_RADIUS
+		_casing_mesh.height = CASING_LENGTH
+		_casing_mesh.radial_segments = 10
+		_casing_mesh.rings = 1
+		var brass := StandardMaterial3D.new()
+		brass.albedo_color = Color(0.86, 0.63, 0.3)
+		brass.metallic = 0.7
+		brass.roughness = 0.35
+		# Lekka emisja, żeby łuska błyskała także w ciemnych wnętrzach.
+		brass.emission_enabled = true
+		brass.emission = Color(0.9, 0.62, 0.25)
+		brass.emission_energy_multiplier = 0.25
+		_casing_mesh.material = brass
+	return _casing_mesh
 
 
 func _update_core(delta: float) -> void:

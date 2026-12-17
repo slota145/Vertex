@@ -2,7 +2,7 @@ extends Node
 ## Test modelu karabinu w dłoni (`RifleViewmodel`): znaczniki z modelu, cykl zamka przy strzale,
 ## zaczep zamka po ostatnim naboju i jego zwolnienie, pokrywa okna wyrzutowego, pasek amunicji,
 ## połączenie z `HitscanWeapon` gracza, ręce (IK) na chwytach, przeładowanie taktyczne i z pustego
-## (magazynek w dłoni, zrzucony magazynek, dociągnięcie zamka).
+## (magazynek w dłoni, zrzucony magazynek, dociągnięcie zamka), łuski.
 ## Uruchamianie: tools/run_tests.sh
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
@@ -154,7 +154,9 @@ func _test_player_rifle() -> void:
 	Input.action_press(&"fire")
 	await _physics_frames(2)
 	Input.action_release(&"fire")
-	await _physics_frames(30)
+	_check(vm.get_casing_count() == 1, "strzał wyrzuca łuskę w przestrzeni broni (%d)" % vm.get_casing_count())
+	await _physics_frames(45)
+	_check(vm.get_casing_count() == 0, "łuska znika po wylocie z kadru")
 	_check(rifle.ammo_in_magazine == 0 and vm.bolt_locked, "ostatni nabój gracza blokuje zamek z tyłu")
 	rifle.start_reload()
 	_check(rifle.is_empty_reload() and is_equal_approx(rifle.get_reload_duration(),
