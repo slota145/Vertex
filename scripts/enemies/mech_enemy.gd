@@ -11,7 +11,8 @@ extends Enemy
 enum State { PATROL, COMBAT, STOMP }
 
 const COLOR_MARKER := Color(1.0, 0.2, 0.12)
-const HIP_HEIGHT: float = 1.5
+## Wysokość środka klatki piersiowej (punkt celowania, znacznik HUD) i szyi nad stopami.
+const CHEST_HEIGHT: float = 3.3
 ## Jazda na maszynie: szarpanie korpusem (rad/s) i jak często zmienia kierunek.
 const RIDE_SHAKE_SPEED: float = 2.2
 const RIDE_SHAKE_RATE: float = 2.5
@@ -20,21 +21,29 @@ const MODEL_PATH: String = "res://assets/models/enemies/mech.glb"
 const COLOR_GRAPHITE := Color(0.2, 0.21, 0.23)
 const COLOR_CORE := Color(0.25, 0.9, 1.0)
 const COLOR_DUST := Color(0.55, 0.55, 0.58)
-## Osie animacji w układzie mecha (z modelu): biodra (korpus), prawy bark, zawias wyrzutni, szyja w korpusie.
-const TORSO_PIVOT := Vector3(0.0, 1.45, 0.0)
-const SHOULDER_R := Vector3(0.88, 2.55, 0.05)
-const POD_HINGE := Vector3(-0.95, 2.92, 0.38)
-const NECK := Vector3(0.0, 1.41, -0.18)
-## Chód: długość kroku (m), część cyklu na podparciu, wysokość uniesienia stopy, opadnięcie korpusu przy kroku.
-const STRIDE: float = 1.2
+## Osie animacji w układzie mecha, gdy modelu brak (normalnie czytane z węzłów modelu): pas (korpus),
+## barki, szyja, podstawa słupa wyrzutni i zawias wyrzutni na jego szczycie.
+const WAIST := Vector3(0.0, 2.5, 0.02)
+const SHOULDER_R := Vector3(1.02, 3.58, 0.02)
+const SHOULDER_L := Vector3(-1.02, 3.58, 0.02)
+const NECK := Vector3(0.0, 4.0, -0.04)
+const POST_BASE := Vector3(-0.6, 3.84, 0.5)
+const POD_HINGE := Vector3(-0.86, 4.3, 0.36)
+## Chód: długość kroku (m), część cyklu na podparciu, wysokość uniesienia stopy, opadnięcie korpusu przy kroku,
+## rozstaw stóp na zewnątrz od bioder (szeroka postawa z E10) i kołysanie bioder na boki.
+const STRIDE: float = 1.5
 const STANCE: float = 0.6
-const STEP_HEIGHT: float = 0.26
-const STEP_BOB: float = 0.07
+const STEP_HEIGHT: float = 0.34
+const STEP_BOB: float = 0.1
+const STANCE_WIDTH: float = 0.18
+const HIP_SWAY: float = 0.06
 ## Obrót nóg względem korpusu: największy i ten, od którego mech przestępuje.
 const TWIST_MAX: float = 0.6
 const TWIST_STEP: float = 0.35
 ## Obroty luf działka przy serii (rad/s).
 const BARREL_SPIN: float = 28.0
+## Klęk bez nogi: o ile opada miednica.
+const KNEEL_DROP: float = 0.95
 
 @export_group("Parts")
 @export var core_health: float = 120.0
@@ -107,15 +116,27 @@ var _core_glow: StandardMaterial3D
 var _vent_glow: StandardMaterial3D
 var _torso: Node3D
 var _hips: Node3D
-var _pelvis: Node3D
+var _waist: Vector3 = WAIST
+var _pelvis: EnemyPart
 var _pelvis_rest: Vector3 = Vector3.ZERO
-var _arm_pivot: Node3D
-var _arm_l: Node3D
+var _neck: Node3D
+var _neck_rest: Vector3 = NECK
+var _arm_r: ArmRig
+var _arm_l: ArmRig
+var _fingers: Array[Node3D] = []
+var _thumb: Node3D
 var _barrels: Node3D
+var _post: Node3D
+var _post_base: Vector3 = POST_BASE
+var _pod_hinge: Vector3 = POD_HINGE
 var _pod_pivot: Node3D
 var _pod_lid: Node3D
+var _pod_tubes: Node3D
+var _pod_tubes_rest: Vector3 = Vector3.ZERO
 var _rocket_ports: Array[Node3D] = []
 var _legs: Array[LegRig] = []
+## Dodatkowe bryły stref trafień (nazwa części → bryły), wyłączane, gdy część odpadnie.
+var _extra_shapes: Dictionary = {}
 var _anim_time: float = 0.0
 var _stride: float = 0.0
 var _impact: float = 0.0
@@ -126,7 +147,11 @@ var _roll: float = 0.0
 var _twist: float = 0.0
 var _last_yaw: float = 0.0
 var _shuffling: bool = false
-var _arm_pitch: float = -0.35
+var _sway: float = 0.0
+var _lead: float = 0.0
+var _head_yaw: float = 0.0
+var _head_pitch: float = 0.0
+var _curl: float = 0.3
 var _barrel_speed: float = 0.0
 var _last_burst: int = 0
 var _gun_kick: float = 0.0
@@ -184,7 +209,7 @@ func set_network(value: PatrolNetwork, roof: AABB) -> void:
 
 
 func get_aim_point() -> Vector3:
-	return global_position + Vector3(0, HIP_HEIGHT + 0.7, 0)
+	return global_position + Vector3(0, CHEST_HEIGHT, 0)
 
 
 ## Czy wyrzutnia właśnie ładuje rakiety (kręgi na ziemi widoczne).
@@ -205,9 +230,9 @@ func _create_collision() -> void:
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.8
-	capsule.height = 3.2
+	capsule.height = 4.0
 	shape.shape = capsule
-	shape.position.y = 1.6
+	shape.position.y = 2.0
 	add_child(shape)
 
 
@@ -229,6 +254,9 @@ func _part_kills(part: EnemyPart) -> bool:
 
 
 func _on_part_broken(part: EnemyPart) -> void:
+	var shapes: Array = _extra_shapes.get(part.part_name, [])
+	for shape: Variant in shapes:
+		(shape as CollisionShape3D).set_deferred("disabled", true)
 	match part.part_name:
 		&"arm_r":
 			is_armed = false
@@ -256,9 +284,6 @@ func _on_part_broken(part: EnemyPart) -> void:
 
 func _on_died() -> void:
 	_cancel_rockets()
-	# Miednica nie jest częścią (nie odpada jako złom): znika w wybuchu.
-	if is_instance_valid(_pelvis):
-		_pelvis.visible = false
 
 
 func _on_calm() -> void:
@@ -567,10 +592,12 @@ func _facing_error(point: Vector3) -> float:
 
 # --- animacja ---------------------------------------------------------------
 
-## Proceduralna animacja (E10c): ciężki chód z IK nóg (stopy stoją na ziemi, korpus opada przy każdym
-## kroku), nogi zostają w miejscu, gdy korpus się obraca (po przekroczeniu kąta mech przestępuje),
-## ramię z działkiem celuje w gracza, lufy się kręcą, wyrzutnia otwiera się i unosi przed salwą,
-## przysiad i uderzenie przy tupnięciu, klęk bez nogi, rozglądanie się bez sensora.
+## Proceduralna animacja (E10c): ciężki chód z IK nóg (`EnemyLimbIK`; stopy stoją na ziemi w szerokim
+## rozkroku, korpus opada i kołysze się na boki przy każdym kroku), nogi zostają w miejscu, gdy korpus się
+## obraca (po przekroczeniu kąta mech przestępuje), korpus i głowa odwracają się do celu, prawe ramię podnosi
+## działko do celowania, lufy się kręcą, lewa ręka kołysze się w marszu i zwisa w spoczynku, słup wyrzutni
+## odchyla się, a wyrzutnia unosi, wysuwa rury i uchyla pokrywę przed salwą, przysiad z pięścią w górze
+## i uderzenie przy tupnięciu, klęk bez nogi (dłoń na kolanie, działko oparte), rozglądanie się bez sensora.
 func _animate(delta: float) -> void:
 	if _rig == null or _torso == null:
 		return
@@ -585,53 +612,62 @@ func _animate(delta: float) -> void:
 	_impact *= exp(-7.0 * delta)
 	_stomp_anim *= exp(-5.0 * delta)
 
-	# Poza korpusu: wysokość (przysiad), pochylenie, przechył.
-	var drop: float = 0.04 * _stride
-	var pitch: float = -0.06 * _stride
+	# Poza korpusu: wysokość (ugięte kolana, przysiad), pochylenie, przechył, kołysanie bioder.
+	var drop: float = 0.08 * _stride
+	var pitch: float = -0.05 - 0.06 * _stride
 	var roll: float = 0.035 * _stride * sin(TAU * _gait)
+	var sway: float = HIP_SWAY * _stride * sin(TAU * _gait)
 	var stomp_lift: float = 0.0
 	if crippled:
-		drop = 0.62
-		pitch = -0.22
-		roll = 0.12 if _is_leg_gone(&"leg_l") else -0.12
+		drop = KNEEL_DROP
+		pitch = -0.36
+		roll = 0.1 if _is_leg_gone(&"leg_l") else -0.1
+		sway = 0.0
 	elif state == State.STOMP:
 		var k: float = ease(clampf(_state_time / stomp_windup, 0.0, 1.0), 0.5)
-		drop = 0.28 * k
-		pitch = 0.08 * k
-		roll = -0.05 * k
+		drop = 0.32 * k
+		pitch = 0.06 * k
+		roll = -0.06 * k
+		sway = -0.1 * k
 		stomp_lift = k
-	drop += 0.14 * _stomp_anim
-	pitch -= 0.1 * _stomp_anim
+	drop += 0.2 * _stomp_anim
+	pitch -= 0.14 * _stomp_anim
 	var blend: float = 1.0 - exp(-8.0 * delta)
 	_drop = lerpf(_drop, drop, blend)
 	_pitch = lerpf(_pitch, pitch, blend)
 	_roll = lerpf(_roll, roll, blend)
+	_sway = lerpf(_sway, sway, blend)
 	var bob: float = STEP_BOB * _impact * _stride
-	var yaw: float = 0.0
+	var lead: float = 0.0
 	if blind and not crippled:
-		yaw = 0.22 * sin(_anim_time * 1.6) + 0.08 * sin(_anim_time * 4.3)
+		lead = 0.22 * sin(_anim_time * 1.6) + 0.08 * sin(_anim_time * 4.3)
 		_update_blind_sparks(delta)
-	_torso.position = TORSO_PIVOT + Vector3(0.0, -_drop - bob, 0.0)
-	_torso.rotation = Vector3(_pitch, lerpf(_torso.rotation.y, yaw, blend), _roll)
+	elif is_alert and not is_ridden() and state != State.STOMP:
+		lead = clampf(_local_yaw(_target_pos()), -0.3, 0.3)
+	_lead = lerpf(_lead, lead, 1.0 - exp(-3.0 * delta))
+	_torso.position = _waist + Vector3(_sway, -_drop - bob, 0.0)
+	_torso.rotation = Vector3(_pitch, _lead, _roll)
 	if _pelvis != null:
-		_pelvis.position = _pelvis_rest + Vector3(0.0, -_drop - bob, 0.0)
-		_pelvis.rotation.z = _roll * 0.5
+		_pelvis.position = _pelvis_rest + Vector3(_sway, -_drop - bob, 0.0)
+		_pelvis.rotation = Vector3(_pitch * 0.4, 0.0, _roll * 0.5)
 
 	for leg: LegRig in _legs:
 		if leg.part.destroyed:
 			continue
 		var foot: Vector3 = _gait_offset(leg, fposmod(_gait + leg.phase, 1.0))
 		var foot_pitch: float = foot.x
-		foot.x = 0.0
+		foot.x = leg.side * STANCE_WIDTH
 		if crippled:
-			foot = Vector3(0.0, 0.0, -0.38)
+			foot = Vector3(leg.side * 0.04, 0.0, -0.62)
 			foot_pitch = 0.0
 		elif leg.side > 0.0 and (stomp_lift > 0.0 or _stomp_anim > 0.05):
-			foot = foot.lerp(Vector3(0.0, 0.42, -0.18), stomp_lift)
-			foot_pitch = lerpf(foot_pitch, 0.25, stomp_lift)
-		_solve_leg(leg, _drop + bob, foot, foot_pitch)
+			foot = foot.lerp(Vector3(leg.side * 0.2, 0.62, -0.3), stomp_lift)
+			foot_pitch = lerpf(foot_pitch, 0.2, stomp_lift)
+		leg.swing = foot.z
+		leg.solve(_drop + bob, _sway, foot, foot_pitch)
 
 	_animate_arms(delta)
+	_animate_head(delta)
 	_animate_pod(delta)
 	var heat: float = _barrel_speed / BARREL_SPIN
 	if _vent_glow != null:
@@ -676,27 +712,9 @@ func _gait_offset(leg: LegRig, u: float) -> Vector3:
 	return Vector3(0.3 * sin(PI * k) * _stride, lift, lerpf(half, -half, smoothstep(0.0, 1.0, k)))
 
 
-## Dwuczłonowe IK nogi w płaszczyźnie YZ: biodro opuszczone o `drop`, kostka przesunięta o `foot`
-## (y = w górę, z = do tyłu), kolano zawsze do przodu; stopa leży płasko (+ `foot_pitch`).
-func _solve_leg(leg: LegRig, drop: float, foot: Vector3, foot_pitch: float) -> void:
-	var hip := Vector2(leg.hip_rest.y - drop, leg.hip_rest.z)
-	var ankle_rest: Vector3 = leg.hip_rest + leg.knee_rest + leg.ankle_rest
-	var d: Vector2 = Vector2(ankle_rest.y + foot.y, ankle_rest.z + foot.z) - hip
-	var reach: float = clampf(d.length(), absf(leg.len_a - leg.len_b) + 0.01, leg.len_a + leg.len_b - 0.001)
-	var cos_hip: float = (leg.len_a * leg.len_a + reach * reach - leg.len_b * leg.len_b) / (2.0 * leg.len_a * reach)
-	var thigh_angle: float = d.angle() + acos(clampf(cos_hip, -1.0, 1.0))
-	var knee: Vector2 = hip + Vector2.from_angle(thigh_angle) * leg.len_a
-	var shin_angle: float = (hip + d.normalized() * reach - knee).angle()
-	var thigh_rot: float = wrapf(thigh_angle - leg.rest_a, -PI, PI)
-	var shin_rot: float = wrapf(shin_angle - leg.rest_b - thigh_rot, -PI, PI)
-	leg.thigh.position = Vector3(leg.hip_rest.x, hip.x, hip.y)
-	leg.thigh.rotation = Vector3(thigh_rot, 0.0, 0.0)
-	leg.shin.rotation = Vector3(shin_rot, 0.0, 0.0)
-	leg.foot.rotation = Vector3(foot_pitch - thigh_rot - shin_rot, 0.0, 0.0)
-
-
-## Ramię z działkiem celuje w gracza (w patrolu opuszczone), lufy kręcą się przy ostrzeżeniu i serii,
-## każdy strzał lekko szarpie ramieniem. Lewa ręka kołysze się w rytm kroków.
+## Prawe ramię: w spoczynku działko zwisa skośnie w przód, w walce ramię i łokieć podnoszą je na linię
+## celu (lufy kręcą się przy ostrzeżeniu i serii, każdy strzał szarpie łokciem). Lewa ręka kołysze się
+## w rytm kroków (przeciwnie do nogi po tej samej stronie), przy tupnięciu zaciska pięść nad głową.
 func _animate_arms(delta: float) -> void:
 	var arm: EnemyPart = get_part(&"arm_r")
 	var armed: bool = arm != null and not arm.destroyed
@@ -710,41 +728,111 @@ func _animate_arms(delta: float) -> void:
 		_gun_kick = 1.0
 	_last_burst = _burst_left
 	_gun_kick *= exp(-14.0 * delta)
-	if armed:
-		var aim: float = -0.35
+	var t: float = 1.0 - exp(-5.0 * delta)
+	var half: float = STRIDE * 0.5
+	var swing_l: float = 0.0
+	var swing_r: float = 0.0
+	for leg: LegRig in _legs:
+		if leg.side < 0.0:
+			swing_l = leg.swing / half
+		else:
+			swing_r = leg.swing / half
+	var stomp: float = ease(clampf(_state_time / stomp_windup, 0.0, 1.0), 0.5) if state == State.STOMP else 0.0
+	if armed and _arm_r != null:
+		var shoulder: float = 0.16 + 0.12 * swing_r
+		var elbow: float = 0.55
+		var yaw: float = 0.0
 		if crippled:
-			aim = -0.75
+			shoulder = 0.3
+			elbow = 0.55
 		elif state == State.STOMP:
-			aim = -0.55
+			shoulder = lerpf(shoulder, -0.2, stomp)
+			elbow = lerpf(elbow, 0.35, stomp)
 		elif is_alert and not is_ridden():
-			var from: Vector3 = _arm_pivot.global_position
-			var to: Vector3 = _target_eye()
-			aim = clampf(atan2(to.y - from.y + 0.45, Vector2(to.x - from.x, to.z - from.z).length()), -0.6, 0.5)
-		_arm_pitch = lerpf(_arm_pitch, aim, 1.0 - exp(-4.0 * delta))
-		_arm_pivot.rotation.x = _arm_pitch
-		_arm_pivot.position = SHOULDER_R - TORSO_PIVOT + Vector3(0.0, 0.0, 0.05 * _gun_kick)
+			var aim: Vector2 = _arm_aim(_arm_r, _target_eye())
+			yaw = aim.x
+			shoulder = clampf(aim.y * 0.4, 0.15, 0.85)
+			elbow = clampf(aim.y - shoulder, 0.2, 1.6)
+		_arm_r.pose(shoulder, elbow - 0.14 * _gun_kick, yaw, 0.06, t, Vector3(0.0, 0.0, 0.06 * _gun_kick))
 		if is_instance_valid(_barrels):
-			_barrels.rotation.z = wrapf(_barrels.rotation.z + _barrel_speed * delta, -PI, PI)
-	var hull: EnemyPart = get_part(&"hull")
-	if is_instance_valid(_arm_l) and hull != null and not hull.destroyed:
-		var swing: float = -0.22 * _stride * sin(TAU * _gait)
-		_arm_l.rotation.x = lerpf(_arm_l.rotation.x, -0.5 if crippled else swing, 1.0 - exp(-6.0 * delta))
+			_barrels.rotation.y = wrapf(_barrels.rotation.y + _barrel_speed * delta, -PI, PI)
+	if _arm_l != null and not _arm_l.part.destroyed:
+		var shoulder_l: float = 0.06 + 0.02 * sin(_anim_time * 1.3) + 0.26 * swing_l
+		var elbow_l: float = 0.22 + 0.12 * _stride
+		var roll_l: float = -0.08
+		var curl: float = 0.35 + 0.1 * _stride
+		if crippled:
+			shoulder_l = 0.55
+			elbow_l = 0.45
+			roll_l = -0.02
+			curl = 0.15
+		elif state == State.STOMP or _stomp_anim > 0.05:
+			var fist: float = maxf(stomp, _stomp_anim)
+			shoulder_l = lerpf(shoulder_l, 0.7, fist)
+			elbow_l = lerpf(elbow_l, 1.6, fist)
+			roll_l = lerpf(roll_l, -0.25, fist)
+			curl = lerpf(curl, 1.4, fist)
+		elif _rocket_charge > 0.0:
+			curl = 1.0
+		_arm_l.pose(shoulder_l, elbow_l, 0.0, roll_l, t, Vector3.ZERO)
+		_curl = lerpf(_curl, curl, t)
+		for i: int in _fingers.size():
+			_fingers[i].rotation.z = _curl * (0.9 + 0.08 * float(i))
+		if is_instance_valid(_thumb):
+			_thumb.rotation.z = _curl * 0.6
 
 
-## Wyrzutnia: przy ładowaniu otwiera pokrywę i unosi się, po salwie odskakuje i chwilę zostaje otwarta.
+## Kierunek celu z barku w układzie korpusu: x = odchylenie ramienia, y = kąt przedramienia od pionu w dół.
+func _arm_aim(arm: ArmRig, target: Vector3) -> Vector2:
+	var local: Vector3 = _torso.global_transform.affine_inverse() * target - arm.shoulder
+	var yaw: float = clampf(atan2(-local.x, -local.z), -0.35, 0.35)
+	var elevation: float = atan2(local.y, Vector2(local.x, local.z).length())
+	return Vector2(yaw, clampf(PI * 0.5 + elevation, 0.6, 2.3))
+
+
+## Głowa (sensor) obraca się na szyi w stronę celu; bez celu powoli się rozgląda.
+func _animate_head(delta: float) -> void:
+	var sensor: EnemyPart = get_part(&"sensor")
+	if _neck == null or sensor == null or sensor.destroyed:
+		return
+	var yaw: float = 0.35 * sin(_anim_time * 0.35) + 0.1 * sin(_anim_time * 1.1)
+	var pitch: float = -0.1
+	if crippled:
+		pitch = 0.15
+	if is_alert and not is_ridden():
+		var local: Vector3 = _torso.global_transform.affine_inverse() * _target_eye() - _neck.position
+		yaw = clampf(atan2(-local.x, -local.z), -0.75, 0.75)
+		pitch = clampf(atan2(local.y, Vector2(local.x, local.z).length()), -0.45, 0.35)
+	var t: float = 1.0 - exp(-4.0 * delta)
+	_head_yaw = lerpf(_head_yaw, yaw, t)
+	_head_pitch = lerpf(_head_pitch, pitch, t)
+	_neck.rotation = Vector3(_head_pitch, _head_yaw, 0.0)
+
+
+## Wyrzutnia: przy ładowaniu słup odchyla się, wyrzutnia unosi przód, wysuwa rury i uchyla pokrywę,
+## po salwie odskakuje i chwilę zostaje otwarta.
 func _animate_pod(delta: float) -> void:
 	var pod: EnemyPart = get_part(&"pod")
-	if pod == null or pod.destroyed:
-		return
 	_pod_hold -= delta
 	var open: float = 1.0 if _rocket_charge > 0.0 or _pod_hold > 0.0 else 0.0
+	if pod == null or pod.destroyed:
+		open = 0.0
 	_pod_open = move_toward(_pod_open, open, delta * (3.5 if open > _pod_open else 1.5))
 	_pod_kick *= exp(-6.0 * delta)
 	var eased: float = smoothstep(0.0, 1.0, _pod_open)
-	_pod_pivot.rotation.x = 0.32 * eased + 0.18 * _pod_kick
-	_pod_pivot.position = POD_HINGE - TORSO_PIVOT + Vector3(0.0, 0.0, 0.12 * _pod_kick)
+	var post_angle: float = 0.18 * eased - 0.12 * _pod_kick
+	if is_instance_valid(_post):
+		_post.rotation.x = post_angle
+	if pod == null or pod.destroyed:
+		return
+	var base: Vector3 = _post_base - _waist
+	var hinge: Vector3 = base + Basis(Vector3.RIGHT, post_angle) * (_pod_hinge - _post_base)
+	_pod_pivot.position = hinge + Vector3(0.0, 0.0, 0.1 * _pod_kick)
+	_pod_pivot.rotation.x = post_angle + 0.2 * eased + 0.2 * _pod_kick
 	if is_instance_valid(_pod_lid):
-		_pod_lid.rotation.x = 1.8 * eased
+		_pod_lid.rotation.x = 0.75 * eased
+	if is_instance_valid(_pod_tubes):
+		_pod_tubes.position = _pod_tubes_rest + Vector3(0.0, 0.0, -0.1 * eased + 0.08 * _pod_kick)
 	if _rocket_charge > 0.0:
 		_pod_glow.emission_energy_multiplier += 1.5 * sin(_anim_time * 40.0)
 
@@ -763,7 +851,7 @@ func _update_blind_sparks(delta: float) -> void:
 	if _spark_timer > 0.0:
 		return
 	_spark_timer = randf_range(0.5, 1.3)
-	Fx.sparks(_torso.to_global(NECK), Vector3.UP, COLOR_CYAN, 6, 3.0, 0.03, 0.25)
+	Fx.sparks(_torso.to_global(_neck_rest - _waist), Vector3.UP, COLOR_CYAN, 6, 3.0, 0.03, 0.25)
 
 
 ## Fala uderzeniowa tupnięcia: pierścień rosnący do `stomp_radius`.
@@ -798,6 +886,12 @@ func _is_leg_gone(leg_name: StringName) -> bool:
 	return leg == null or leg.destroyed
 
 
+## Kąt (w poziomie) od przodu mecha do punktu; dodatni = cel po lewej.
+func _local_yaw(point: Vector3) -> float:
+	var local: Vector3 = global_transform.affine_inverse() * point
+	return atan2(-local.x, -local.z)
+
+
 ## Punkt startu rakiety `index`: wylot rury w wyrzutni (stary punkt, gdy modelu brak).
 func _rocket_start(index: int) -> Vector3:
 	if index < _rocket_ports.size() and is_instance_valid(_rocket_ports[index]):
@@ -807,9 +901,11 @@ func _rocket_start(index: int) -> Vector3:
 
 # --- budowa -----------------------------------------------------------------
 
-## Model z `tools/blender/build_mech.py`. Korpus (`_torso`, oś w biodrach) niesie płyty, rdzeń, radiator,
-## sensor, ramię (`_arm_pivot` w barku) i wyrzutnię (`_pod_pivot` na zawiasie); nogi i miednica wiszą
-## pod `_hips`, który odkręca się od korpusu, gdy mech obraca się w miejscu.
+## Model z `tools/blender/build_mech.py` (E10). Korpus (`_torso`, oś w pasie) niesie kadłub z naramiennikami
+## i słupem wyrzutni, płyty, rdzeń, radiator, głowę (`_neck`), oba ramiona (`ArmRig`: bark → łokieć, prawe
+## z działkiem, lewe z dłonią) i wyrzutnię (`_pod_pivot` na szczycie słupa); nogi i miednica wiszą pod
+## `_hips`, który odkręca się od korpusu, gdy mech obraca się w miejscu. Lewe ramię i miednica to osobne
+## strefy trafień (×0,5 jak kadłub, nie do odstrzelenia), żeby kule trafiały w to, co widać.
 func _build_body() -> void:
 	var model: Node3D = _load_model(MODEL_PATH)
 	var dark: StandardMaterial3D = _material(COLOR_GRAPHITE)
@@ -818,90 +914,166 @@ func _build_body() -> void:
 	_pod_glow = _glow_material(MechRocket.COLOR_ROCKET, 1.0)
 	_legs.clear()
 	_rocket_ports.clear()
+	_fingers.clear()
+	_extra_shapes.clear()
 	_twist = 0.0
 	_last_yaw = rotation.y
 	_drop = 0.0
 	_pitch = 0.0
 	_roll = 0.0
-	_arm_pitch = -0.35
+	_sway = 0.0
+	_lead = 0.0
+	_head_yaw = 0.0
+	_head_pitch = 0.0
 	_pod_open = 0.0
 	_barrel_speed = 0.0
+	_waist = _point(model, "hull", WAIST)
+	_neck_rest = _point(model, "sensor", NECK)
+	_post_base = _point(model, "pod_post", POST_BASE)
+	_pod_hinge = _point(model, "pod", POD_HINGE)
+	_pelvis_rest = _point(model, "pelvis", Vector3(0.0, 2.2, 0.0))
+	var shoulder_r: Vector3 = _point(model, "arm_r", SHOULDER_R)
+	var shoulder_l: Vector3 = _point(model, "arm_l", SHOULDER_L)
 	_hips = Node3D.new()
 	_rig.add_child(_hips)
 	_torso = Node3D.new()
-	_torso.position = TORSO_PIVOT
+	_torso.position = _waist
 	_rig.add_child(_torso)
-	_arm_pivot = Node3D.new()
-	_arm_pivot.position = SHOULDER_R - TORSO_PIVOT
-	_torso.add_child(_arm_pivot)
+	_neck = Node3D.new()
+	_neck.position = _neck_rest - _waist
+	_torso.add_child(_neck)
 	_pod_pivot = Node3D.new()
-	_pod_pivot.position = POD_HINGE - TORSO_PIVOT
+	_pod_pivot.position = _pod_hinge - _waist
 	_torso.add_child(_pod_pivot)
-	var hip: float = HIP_HEIGHT
-	var chest: float = hip + 0.7
 
 	for side: float in [-1.0, 1.0]:
 		var suffix: String = "l" if side < 0.0 else "r"
-		var leg: EnemyPart = _add_part(StringName("leg_" + suffix), Vector3(side * 0.55, hip * 0.5, 0.0),
-				Vector3(0.45, hip, 0.6), 0.6, false, leg_health)
+		var hip: Vector3 = _point(model, "leg_" + suffix, Vector3(side * 0.5, 2.12, 0.0))
+		var leg: EnemyPart = _add_part(StringName("leg_" + suffix), hip + Vector3(0.0, -0.45, -0.06),
+				Vector3(0.56, 1.0, 0.8), 0.6, false, leg_health)
 		var thigh: Node3D = _attach(model, "leg_" + suffix, leg, dark)
 		_move_part(leg, _hips, Vector3.ZERO)
 		if thigh != null:
-			_legs.append(LegRig.new(leg, thigh, "_" + suffix, side))
+			var rig := LegRig.new(leg, thigh, "_" + suffix, side)
+			rig.thigh_shape = _first_shape(leg)
+			rig.shin_shape = _add_shape(leg, Vector3(0.55, 1.35, 0.76))
+			_legs.append(rig)
+	_pelvis = _add_part(&"pelvis", _pelvis_rest, Vector3(1.0, 0.6, 0.62), 0.5, false, -1.0)
+	_attach(model, "pelvis", _pelvis, dark)
+	_move_part(_pelvis, _hips, Vector3.ZERO)
 
-	var hull: EnemyPart = _add_part(&"hull", Vector3(0, chest, 0.25), Vector3(1.6, 1.2, 1.0), 0.5, false, -1.0)
-	_attach(model, "hull", hull, dark)
-	_arm_l = hull.visual.find_child("arm_l", true, false) as Node3D
-	_pelvis = _attach(model, "pelvis", hull, dark)
-	if _pelvis != null:
-		_pelvis_rest = hull.position + _pelvis.position
-		_pelvis.reparent(_hips, false)
-		_pelvis.position = _pelvis_rest
-
-	var core: EnemyPart = _add_part(&"core", Vector3(0, chest - 0.05, -0.45), Vector3(0.6, 0.55, 0.4), 2.0, true,
+	var hull: EnemyPart = _add_part(&"hull", Vector3(0.0, 3.2, 0.25), Vector3(1.5, 1.5, 1.4), 0.5, false, -1.0)
+	var hull_node: Node3D = _attach(model, "hull", hull, dark)
+	for side: float in [-1.0, 1.0]:
+		_add_shape(hull, Vector3(0.62, 0.62, 0.9), Transform3D(Basis(), Vector3(side * 1.14, 3.72, 0.0) - hull.position))
+	_post = hull_node.find_child("pod_post", true, false) as Node3D if hull_node != null else null
+	var core: EnemyPart = _add_part(&"core", Vector3(0.0, 3.36, -0.33), Vector3(0.5, 0.5, 0.28), 2.0, true,
 			core_health)
 	_attach(model, "core", core, dark)
-	var front: EnemyPart = _add_part(&"plate_front", Vector3(0, chest, -0.72), Vector3(1.0, 0.9, 0.12), 0.3, false,
-			plate_health)
+	var front: EnemyPart = _add_part(&"plate_front", Vector3(0.0, 3.42, -0.56), Vector3(1.0, 0.92, 0.18), 0.3,
+			false, plate_health)
 	_attach(model, "plate_front", front, dark)
 	var plates: Array[EnemyPart] = [front]
 	for side: float in [-1.0, 1.0]:
 		var plate_name: StringName = &"plate_l" if side < 0.0 else &"plate_r"
-		var plate: EnemyPart = _add_part(plate_name, Vector3(side * 0.62, chest, -0.5), Vector3(0.36, 1.0, 0.5), 0.3,
+		var plate: EnemyPart = _add_part(plate_name, Vector3(side * 0.68, 3.58, -0.15), Vector3(0.42, 0.66, 0.8), 0.3,
 				false, side_plate_health)
 		_attach(model, String(plate_name), plate, dark)
 		plates.append(plate)
-	var vent: EnemyPart = _add_part(&"vent", Vector3(0, chest + 0.1, 0.82), Vector3(0.7, 0.5, 0.15), 2.0, true, -1.0)
+	var vent: EnemyPart = _add_part(&"vent", Vector3(0.0, 3.42, 1.0), Vector3(0.72, 0.72, 0.12), 2.0, true, -1.0)
 	_attach(model, "vent", vent, dark)
-	var sensor: EnemyPart = _add_part(&"sensor", Vector3(0, chest + 0.78, -0.2), Vector3(0.5, 0.35, 0.5), 1.2, false,
+	for part: EnemyPart in [hull, core, vent] + plates:
+		_move_part(part, _torso, _waist)
+	var sensor: EnemyPart = _add_part(&"sensor", Vector3(0.0, 4.3, -0.06), Vector3(0.66, 0.62, 0.7), 1.2, false,
 			sensor_health)
 	_attach(model, "sensor", sensor, dark)
-	for part: EnemyPart in [hull, core, vent, sensor] + plates:
-		_move_part(part, _torso, TORSO_PIVOT)
+	_move_part(sensor, _neck, _neck_rest)
 
-	var arm: EnemyPart = _add_part(&"arm_r", Vector3(1.05, chest - 0.1, -0.3), Vector3(0.35, 0.35, 1.3), 0.8, false,
-			arm_health)
-	var arm_node: Node3D = _attach(model, "arm_r", arm, dark)
-	_move_part(arm, _arm_pivot, SHOULDER_R)
+	var arm: EnemyPart = _add_part(&"arm_r", shoulder_r + Vector3(0.04, -1.35, -0.02), Vector3(0.55, 1.6, 0.68), 0.8,
+			false, arm_health)
+	_arm_r = _make_arm(model, "arm_r", "fore_r", arm, shoulder_r, dark, Vector3(0.0, -0.75, -0.02))
+	var arm_node: Node3D = _arm_r.upper
 	_muzzle = arm_node.find_child("muzzle", true, false) as Node3D if arm_node != null else null
 	_barrels = arm_node.find_child("barrels", true, false) as Node3D if arm_node != null else null
 	if _muzzle == null:
 		_muzzle = Node3D.new()
-		_muzzle.position = Vector3(0, 0, -0.75)
+		_muzzle.position = Vector3(0, -1.5, 0)
 		arm.visual.add_child(_muzzle)
+	var arm_l: EnemyPart = _add_part(&"arm_l", shoulder_l + Vector3(-0.04, -1.25, 0.0), Vector3(0.45, 1.2, 0.5), 0.5,
+			false, -1.0)
+	_arm_l = _make_arm(model, "arm_l", "fore_l", arm_l, shoulder_l, dark, Vector3(0.0, -0.55, -0.02))
+	if _arm_l.upper != null:
+		for i: int in 4:
+			var finger: Node3D = _arm_l.upper.find_child("finger_l_%d" % i, true, false) as Node3D
+			if finger != null:
+				_fingers.append(finger)
+		_thumb = _arm_l.upper.find_child("thumb_l", true, false) as Node3D
 
-	var pod: EnemyPart = _add_part(&"pod", Vector3(-0.95, chest + 0.95, 0.0), Vector3(0.6, 0.5, 0.8), 1.0, false,
+	var pod: EnemyPart = _add_part(&"pod", Vector3(-0.9, 4.62, 0.12), Vector3(0.8, 0.6, 1.06), 1.0, false,
 			pod_health)
 	var pod_node: Node3D = _attach(model, "pod", pod, dark)
-	_move_part(pod, _pod_pivot, POD_HINGE)
+	_move_part(pod, _pod_pivot, _pod_hinge)
 	if pod_node != null:
 		_pod_lid = pod_node.find_child("pod_lid", true, false) as Node3D
-		for i: int in 3:
+		_pod_tubes = pod_node.find_child("pod_tubes", true, false) as Node3D
+		if _pod_tubes != null:
+			_pod_tubes_rest = _pod_tubes.position
+		for i: int in 6:
 			var port: Node3D = pod_node.find_child("rocket_%d" % i, true, false) as Node3D
 			if port != null:
 				_rocket_ports.append(port)
 	if model != null:
 		model.free()
+	# Od razu poza spoczynkowa (ręce i nogi jak w biegu AI), także gdy fizyka jeszcze nie ruszyła.
+	_animate(1.0)
+
+
+## Ramię z modelu: pivot w barku (dziecko korpusu), część trafień przeniesiona pod niego; pierwsza bryła
+## kolizji jedzie z przedramieniem, druga (dodana) z ramieniem.
+func _make_arm(model: Node3D, node_name: String, fore_name: String, part: EnemyPart, shoulder: Vector3,
+		dark: Material, fore_center: Vector3) -> ArmRig:
+	var rig := ArmRig.new()
+	rig.part = part
+	rig.shoulder = shoulder - _waist
+	rig.pivot = Node3D.new()
+	rig.pivot.position = rig.shoulder
+	_torso.add_child(rig.pivot)
+	rig.upper = _attach(model, node_name, part, dark)
+	_move_part(part, rig.pivot, shoulder)
+	rig.fore = rig.upper.find_child(fore_name, true, false) as Node3D if rig.upper != null else null
+	rig.fore_shape = _first_shape(part)
+	rig.fore_center = fore_center
+	rig.upper_shape = _add_shape(part, Vector3(0.52, 0.95, 0.56))
+	return rig
+
+
+## Punkt węzła modelu w układzie mecha (zapasowy, gdy węzła brak).
+func _point(model: Node3D, node_name: String, fallback: Vector3) -> Vector3:
+	if model == null or model.find_child(node_name, true, false) == null:
+		return fallback
+	return _model_point(model, node_name)
+
+
+## Dodatkowa bryła strefy trafień części (Area3D może mieć kilka); wyłączana, gdy część odpadnie.
+func _add_shape(part: EnemyPart, size: Vector3, xform: Transform3D = Transform3D.IDENTITY) -> CollisionShape3D:
+	var box := BoxShape3D.new()
+	box.size = size
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.transform = xform
+	part.add_child(shape)
+	var shapes: Array = _extra_shapes.get(part.part_name, [])
+	shapes.append(shape)
+	_extra_shapes[part.part_name] = shapes
+	return shape
+
+
+## Bryła kolizji założona przez `EnemyPart.setup()`.
+func _first_shape(part: EnemyPart) -> CollisionShape3D:
+	for child: Node in part.get_children():
+		if child is CollisionShape3D:
+			return child as CollisionShape3D
+	return null
 
 
 ## Węzeł modelu do części + materiały sterowane z kodu (rdzeń, radiator, rury wyrzutni).
@@ -940,6 +1112,45 @@ func _glow_material(color: Color, energy: float) -> StandardMaterial3D:
 	return mat
 
 
+## Ramię z modelu: `pivot` w barku obraca całe ramię (pochylenie, odchylenie, odwiedzenie), `fore` zgina
+## łokieć; bryły strefy trafień jadą za ramieniem i przedramieniem.
+class ArmRig:
+	var part: EnemyPart
+	var pivot: Node3D
+	## Węzeł modelu ramienia (origin w barku) i przedramienia (origin w łokciu).
+	var upper: Node3D
+	var fore: Node3D
+	## Bark w układzie korpusu.
+	var shoulder: Vector3
+	var fore_shape: CollisionShape3D
+	var upper_shape: CollisionShape3D
+	## Środek bryły przedramienia względem łokcia.
+	var fore_center: Vector3
+	var pitch: float = 0.15
+	var elbow: float = 0.4
+	var yaw: float = 0.0
+	var roll: float = 0.0
+
+	## Płynne przejście do pozy: `t` = udział nowej pozy w tej klatce, `offset` = przesunięcie barku (odrzut).
+	func pose(shoulder_pitch: float, elbow_bend: float, arm_yaw: float, arm_roll: float, t: float,
+			offset: Vector3) -> void:
+		if part.destroyed:
+			return
+		pitch = lerpf(pitch, shoulder_pitch, t)
+		elbow = lerpf(elbow, elbow_bend, t)
+		yaw = lerpf(yaw, arm_yaw, t)
+		roll = lerpf(roll, arm_roll, t)
+		pivot.position = shoulder + offset
+		pivot.rotation = Vector3(pitch, yaw, roll)
+		if upper == null or fore == null:
+			return
+		fore.rotation.x = elbow
+		if fore_shape != null:
+			fore_shape.transform = upper.transform * fore.transform * Transform3D(Basis(), fore_center)
+		if upper_shape != null:
+			upper_shape.transform = upper.transform * Transform3D(Basis(), Vector3(0.04, -0.4, 0.0))
+
+
 ## Noga z modelu: udo (początek w biodrze) → goleń (kolano) → stopa (kostka); bazy w spoczynku = jednostkowe.
 class LegRig:
 	var part: EnemyPart
@@ -950,14 +1161,16 @@ class LegRig:
 	## Przesunięcie fazy kroku (nogi na przemian).
 	var phase: float
 	var hip_rest: Vector3
-	var knee_rest: Vector3
-	var ankle_rest: Vector3
+	var knee_off: Vector3
+	var ankle_off: Vector3
 	var len_a: float
 	var len_b: float
-	var rest_a: float
-	var rest_b: float
 	## Stopa w fazie podparcia (zmiana na true = krok).
 	var planted: bool = true
+	## Ostatnie przesunięcie stopy w przód/tył (+ = do tyłu): kołysanie ręki po tej stronie.
+	var swing: float = 0.0
+	var thigh_shape: CollisionShape3D
+	var shin_shape: CollisionShape3D
 
 	func _init(leg_part: EnemyPart, thigh_node: Node3D, suffix: String, leg_side: float) -> void:
 		part = leg_part
@@ -967,9 +1180,25 @@ class LegRig:
 		side = leg_side
 		phase = 0.0 if leg_side < 0.0 else 0.5
 		hip_rest = thigh.position
-		knee_rest = shin.position
-		ankle_rest = foot.position
-		len_a = Vector2(knee_rest.y, knee_rest.z).length()
-		len_b = Vector2(ankle_rest.y, ankle_rest.z).length()
-		rest_a = Vector2(knee_rest.y, knee_rest.z).angle()
-		rest_b = Vector2(ankle_rest.y, ankle_rest.z).angle()
+		knee_off = shin.position
+		ankle_off = foot.position
+		len_a = knee_off.length()
+		len_b = ankle_off.length()
+
+	## IK nogi (`EnemyLimbIK`): biodro opuszczone o `drop` i przesunięte w bok o `sway`, kostka przesunięta
+	## o `offset` względem spoczynku (y = w górę, z = do tyłu), kolano do przodu i lekko na zewnątrz,
+	## stopa leży płasko (+ `foot_pitch`, dodatni = palce w górę). Bryły trafień jadą za udem i goleni.
+	func solve(drop: float, sway: float, offset: Vector3, foot_pitch: float) -> void:
+		var hip: Vector3 = hip_rest + Vector3(sway, -drop, 0.0)
+		var ankle: Vector3 = hip_rest + knee_off + ankle_off + offset
+		var knee: Vector3 = EnemyLimbIK.two_bone(hip, ankle, len_a, len_b, Vector3(side * 0.15, 0.0, -1.0))
+		var thigh_basis: Basis = EnemyLimbIK.aim(knee_off, Vector3.RIGHT, knee - hip, Vector3.RIGHT)
+		var shin_basis: Basis = EnemyLimbIK.aim(ankle_off, Vector3.RIGHT, ankle - knee, Vector3.RIGHT)
+		thigh.transform = Transform3D(thigh_basis, hip)
+		shin.transform = Transform3D(thigh_basis.transposed() * shin_basis, knee_off)
+		foot.transform = Transform3D(shin_basis.transposed() * Basis(Vector3.RIGHT, foot_pitch), ankle_off)
+		if thigh_shape != null:
+			thigh_shape.transform = thigh.transform * Transform3D(Basis(), knee_off * 0.5 + Vector3(0.0, 0.0, -0.06))
+		if shin_shape != null:
+			shin_shape.transform = thigh.transform * shin.transform \
+					* Transform3D(Basis(), ankle_off * 0.5 + Vector3(0.0, -0.18, -0.02))
