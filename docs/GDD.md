@@ -204,17 +204,73 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - ✅ Kryjówki ruchu oporu: dodatkowe punkty zdania łupu i odrodzenia (otwierane za kredyty i przepustki).
 - 💡 Rosnące ryzyko: im więcej niesiesz, tym bardziej polują na ciebie maszyny.
 
-## 8. Rozwój postaci: 4 ścieżki (nie wykluczają się) ✅
+## 8. Rozwój postaci: 4 drzewka (nie wykluczają się) 🚧
 
-| Ścieżka | Przykłady 💡 |
+**Ustalone (ankieta):**
+- **Punkty z doświadczenia:** XP za zabicia (więcej za elity, wieżyczki i mechy), ukończone zlecenia i dostawy
+  łupu do bazy → poziomy → **1 punkt na poziom**. XP nie przepada przy śmierci.
+- **4 drzewka z progami:** głębsze węzły odblokowują się po wydaniu X punktów w danej ścieżce
+  (próg I: od razu, II: 5 pkt, III: 10 pkt, ultimate: 15 pkt). Perki mają poziomy 1–3.
+  **Reset punktów w bazie za kredyty** (cena rośnie z poziomem postaci).
+- **Aktywne zdolności:** fioletowy **pasek psi-energii** (odnawia się, szybciej za zabicia), **2 sloty** na
+  aktywne zdolności + **ultimate** ładowany walką (osobny przycisk). Mobilność korzysta z istniejących
+  przycisków (gaz, kucanie, linki), więc nie zajmuje slotów.
+- **Kolejność:** najpierw system (XP, poziomy, okno drzewka, zapis, reset) + po 2–3 perki z każdej ścieżki
+  (⭐ = etap 1), potem kolejne etapy po jednej ścieżce.
+
+### Broń palna
+| Próg | Perk |
 |---|---|
-| **Strzelanie** | szybsze przeładowanie, celowanie w locie, przebicie pancerza, rykoszety |
-| **Walka wręcz** | ostrze na linkę, szarża z wahadła, rozbijanie pancerza, kontry |
-| **Linki** | zasięg, siła napędu, trzeci tryb (pułapka), zaczepianie wrogów, linka-tyrolka |
-| **Psionika** | 💡 tłumaczona fabularnie neuroimplantem: spowolnienie czasu, telekineza części, hakowanie maszyn, fala uderzeniowa |
+| I | ⭐ **Oszczędny magazynek** — szansa, że strzał nie zużyje naboju (10/20/30%) |
+| I | ⭐ **Szybka ręka** — zabicie od razu przeładowuje magazynek; poz. 2: ostatni nabój w magazynku ×2 obrażeń |
+| I | ⭐ **Zmysł łowcy** — podświetlenie wrogów w pobliżu (przez ściany) podczas celowania |
+| II | **Przebijające pociski** — kula przechodzi przez część wroga i cienką osłonę (słabnie) |
+| II | **Rykoszet** — pocisk w ścianę odbija się raz w najbliższego wroga |
+| II | **Analiza słabych punktów** — odstrzelona część odsłania wnętrze, trafienia w nie liczą się jak krytyk |
+| III | **Martwe oko** — celowanie w locie zwalnia czas (kosztem gazu); poz. 2: krótko także na ziemi |
+
+### Walka wręcz
+| Próg | Perk |
+|---|---|
+| I | ⭐ **Dalszy doskok** — większy zasięg i prędkość doskoku do wroga |
+| I | ⭐ **Ściana stali** — trzymany blok zatrzymuje prawie wszystkie pociski z przodu |
+| I | ⭐ **Kontra** — po idealnej paradzie następne cięcie jest natychmiastowe i krytyczne ×2 |
+| II | **Ładowany cios** — przytrzymanie ognia: potężne cięcie, które przebija płyty pancerza |
+| II | **Egzekucja** — rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy |
+| II | **Łańcuch** — zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu |
+| III | **Rzut kataną** — ostrze leci jak bumerang, odcina części po drodze i wraca |
+
+### Psionika (neuroimplant)
+| Próg | Perk |
+|---|---|
+| I | ⭐ **Psi-pchnięcie** (aktywna) — fala odpycha wrogów przed tobą; z krawędzi dachu prosto w przepaść |
+| I | ⭐ **Skok antygrawitacyjny** (aktywna) — wybicie bardzo wysoko w górę |
+| I | ⭐ **Zakrzywienie światła** (pasywna) — wrogowie dostrzegają cię z dużo mniejszej odległości |
+| II | **Telekineza** (aktywna) — złap wroga, przenieś i rzuć w ścianę, przepaść albo w innego wroga |
+| II | **Wabik** (aktywna) — iluzja gracza ściąga ogień wrogów |
+| II | **Bariera kinetyczna** (aktywna) — zatrzymuje pociski w powietrzu, po puszczeniu lecą z powrotem |
+| III | **Czarna dziura** (aktywna) — pole grawitacyjne wsysa wrogów, rani i wytrąca z równowagi |
+| III | **Przejęcie maszyny** (aktywna) — wieżyczka albo dron walczy przez chwilę po twojej stronie |
+| III | **Zakrzywienie grawitacji** (aktywna) — ściany budynków stają się podłogą |
+| Ult | **Spowolnienie czasu** — świat zwalnia, ty nie |
+
+### Linki i mobilność
+| Próg | Perk |
+|---|---|
+| I | ⭐ **Dłuższe linki** — większy zasięg zaczepienia |
+| I | ⭐ **Dash gazem** — podwójne szybkie kliknięcie gazu: zryw do przodu albo w wciśniętym kierunku |
+| I | ⭐ **Wślizg** — kucanie w biegu albo przy lądowaniu = ślizg zachowujący pęd, można strzelać |
+| II | **Proca** — puszczenie linki w szczycie bujania daje mocne doładowanie pędu |
+| II | **Podwójne linki** — po puszczeniu linki od razu można wystrzelić drugą z tej samej strony |
+| II | **Parkour** — kawałek biegu w górę albo w bok po ścianie bez linki |
+| II | **Uderzenie z powietrza** — kucanie w locie bez linki: pikowanie i fala przy lądowaniu (siła z wysokości) |
+| III | **Hak w wroga: przyciąganie** — linka rani wroga; z bronią palną przyciągasz go do siebie |
+| III | **Hak w wroga: abordaż** — z bronią białą przyciągasz siebie do wroga |
+| III | **Jazda na maszynie** — linka zaczepia się o drona albo mecha jak ruchoma kotwica |
+| III | **Jetpack** — gaz bez linek unosi w górę, kierunek lotu sterowany klawiszami ruchu |
 
 💡 Synergie między ścieżkami są najfajniejszą częścią buildów, np. telekineza i linka ciągną wroga
-w powietrze, a strzał w locie go kończy.
+w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kontra + łańcuch.
 
 ## 9. Przeciwnicy ✅
 
