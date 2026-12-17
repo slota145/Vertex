@@ -91,7 +91,7 @@ var _shot_ricochet_done: bool = false
 func _process(delta: float) -> void:
 	if _model == null:
 		return
-	_update_viewmodel(delta)
+	_update_viewmodel(delta * get_time_mult())
 
 
 func setup(player: Player, camera: Camera3D) -> void:
@@ -298,6 +298,26 @@ func _fire() -> void:
 	_kick_tilt += Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 1.0)) * data.viewmodel_kick * 0.5 * kick_mult
 	fired.emit()
 	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+
+
+## Strzał ultimate Znakowanie celów: kula prosto w oznaczoną część (bez zużycia naboju i bez rozrzutu),
+## obrażenia całego strzału (wszystkie śruciny) × `damage_mult`.
+func mark_shot(part: EnemyPart, damage_mult: float, interval: float) -> HitResult:
+	var point: Vector3 = part.global_position
+	var from: Vector3 = _muzzle.global_position
+	var dir: Vector3 = (point - from).normalized()
+	var damage: float = data.damage * maxi(1, data.pellets) * damage_mult
+	var result: HitResult = part.apply_hit(damage, point, -dir, dir, data.impact_force)
+	Fx.tracer(from, point, COLOR_RICOCHET, 0.014, 0.1)
+	Fx.sparks(point, -dir, COLOR_METAL_SPARK, 16, 8.0)
+	Fx.play_sound(Fx.SHOTGUN_SHOT if kind == &"shotgun" else Fx.RIFLE_SHOT, -3.0, 0.1)
+	_show_muzzle_flash()
+	if _viewmodel != null:
+		_viewmodel.on_fired(interval, false)
+	_kick += data.viewmodel_kick * 0.5
+	_player.add_trauma(data.shake_per_shot)
+	_on_hit_confirmed(result)
+	return result
 
 
 ## Szybka ręka: zabicie od razu dopełnia magazynek z zapasu (bez animacji przeładowania).

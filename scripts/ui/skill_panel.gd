@@ -111,6 +111,8 @@ func _build_path(path: StringName) -> void:
 		list.add_child(_make_skill_button(skill, color))
 		if skill.active and Inventory.get_skill_level(skill.id) > 0:
 			list.add_child(_make_slot_row(skill, color))
+		if skill.is_ultimate() and Inventory.get_skill_level(skill.id) > 0:
+			list.add_child(_make_ultimate_button(skill, color))
 
 
 func _make_skill_button(skill: SkillData, color: Color) -> Button:
@@ -120,6 +122,8 @@ func _make_skill_button(skill: SkillData, color: Color) -> Button:
 	var head: String = skill.title.to_upper()
 	if skill.active:
 		head += " (aktywna)"
+	elif skill.is_ultimate():
+		head += " (ultimate)"
 	if skill.available:
 		head += "  %d/%d" % [level, skill.get_max_level()]
 	lines.append(head)
@@ -157,6 +161,20 @@ func _make_slot_row(skill: SkillData, color: Color) -> HBoxContainer:
 		button.pressed.connect(func() -> void: Inventory.set_ability(slot, skill.id))
 		row.add_child(button)
 	return row
+
+
+## Wybór ultimate (jeden naraz, wspólny pasek ładowany walką).
+func _make_ultimate_button(skill: SkillData, color: Color) -> Button:
+	var chosen: bool = Inventory.get_ultimate() == skill.id
+	var text: String = "WYBRANY ULTIMATE" if chosen else "WYBIERZ JAKO ULTIMATE"
+	if not Platform.is_mobile:
+		text += " [V]"
+	var button: Button = UiStyle.make_button(text, color if chosen else UiStyle.COLOR_DIM)
+	button.add_theme_font_size_override("font_size", SKILL_FONT_SIZE)
+	button.toggle_mode = true
+	button.button_pressed = chosen
+	button.pressed.connect(func() -> void: Inventory.set_ultimate(skill.id))
+	return button
 
 
 func _on_respec_pressed() -> void:

@@ -140,7 +140,7 @@ var _board_speed_mult: float = 1.0
 func _process(delta: float) -> void:
 	if _pivot == null:
 		return
-	_update_viewmodel(delta)
+	_update_viewmodel(delta * get_time_mult())
 
 
 func setup(player: Player, camera: Camera3D) -> void:
@@ -495,6 +495,29 @@ func _finish_board() -> void:
 	Fx.play_sound(Fx.KATANA_HEAVY, 0.0, 0.08)
 	_player.add_trauma(data.shake_on_hit * 2.0)
 	Fx.hitstop(data.hitstop * 1.5, 0.05)
+
+
+## Cięcie ultimate Tysiąc cięć: część wroga najbliższa kamerze, obrażenia cięcia × `damage_mult`,
+## płyty pancerza nie osłabiają. Zwraca wynik (null = nie było czego ciąć).
+func ult_cut(enemy: Enemy, damage_mult: float) -> HitResult:
+	combo_index = (combo_index + 1) % SLASHES.size()
+	_swing_t = data.hit_moment
+	_swing_hit_done = true
+	_show_trail(SLASHES[combo_index])
+	Fx.play_sound(Fx.KATANA_SWING, -2.0, 0.12)
+	if enemy == null or not is_instance_valid(enemy) or not enemy.is_alive():
+		return null
+	var origin: Vector3 = _camera.global_position
+	var part: EnemyPart = _closest_part(enemy, origin)
+	if part == null:
+		return null
+	var point: Vector3 = part.global_position
+	var dir: Vector3 = (point - origin).normalized()
+	var result: HitResult = _cut(part, data.damage * damage_mult, point, -dir, dir, data.impact_force,
+			data.part_damage_mult, false, 1.0)
+	Fx.sparks(point, -dir, COLOR_SPARK, 30, 11.0, 0.05, 0.4)
+	Fx.play_sound(Fx.KATANA_HEAVY, -2.0, 0.1)
+	return result
 
 
 func _start_air_slash() -> void:

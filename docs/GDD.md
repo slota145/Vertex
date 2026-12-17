@@ -219,7 +219,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   (⭐ = etap 1), potem kolejne etapy po jednej ścieżce.
 - **Stan:** ✅ etap 1: system (XP, poziomy, zakładka ROZWÓJ w bazie, zapis, reset), pasek psi-energii,
   2 sloty aktywnych zdolności (Z/X, na padzie prawa gałka i „share”, na telefonie PSI 1/2) i wszystkie perki ⭐.
-  Ultimate i jego przycisk dojdą razem ze Spowolnieniem czasu.
+  Ultimate ma osobny przycisk (V, na padzie View/Back — Y zajmuje interakcja, na telefonie ULT).
   ✅ etap 2a: próg II broni palnej (Przebijające pociski, Rykoszet, Analiza słabych punktów).
   ✅ etap 2b: próg II walki wręcz (Ładowany cios, Egzekucja, Łańcuch).
   ✅ etap 2c: próg II psioniki (Telekineza, Wabik, Bariera kinetyczna).
@@ -227,7 +227,8 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   ✅ etap 3a: próg III broni palnej i walki wręcz (Martwe oko, Rzut kataną).
   ✅ etap 3b: próg III psioniki (Czarna dziura, Przejęcie maszyny, Zakrzywienie grawitacji).
   ✅ etap 3c: próg III mobilności (Hak w wroga: przyciąganie i abordaż, Jazda na maszynie, Jetpack).
-  Dalej: ultimate (próg IV).
+  ✅ etap 4: ultimate wszystkich ścieżek (Znakowanie celów, Tysiąc cięć, Spowolnienie czasu, Meteor).
+  Dalej: strojenie liczb i synergie między ścieżkami.
 - **Trzymane zdolności:** Telekineza i Bariera działają, dopóki trzymasz przycisk slotu (koszt na start
   + zużycie na sekundę, limit czasu); puszczenie = rzut / odesłanie pocisków. Wabik i reszta: jedno wciśnięcie.
 - **Martwe oko (ankieta):** zwalnia **cały świat** razem z graczem (klasyczny bullet time), celowanie myszą
@@ -245,6 +246,18 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   z kataną **tylko obrywa**. Abordaż kończy się **automatycznym cięciem** po dolocie (doskok goni cel).
 - **Jazda na maszynie (ankieta):** maszyna **próbuje cię zrzucić** — dron szarpie i kręci się, mech obraca
   korpusem; wisząc na niej nie strzela do ciebie, a linka zrywa się po czasie z perku.
+- **Ultimate (ankieta):** **jeden wybrany** ultimate (zakładka ROZWÓJ, pierwszy wykupiony wybiera się sam),
+  **wspólny pasek** ładowany walką: obrażenia zadane maszynom i ich zniszczenie (wg XP, więc elity i mechy
+  dają więcej). Pasek nie przepada po śmierci ani przy resecie punktów, nie ładuje się w trakcie ultimate,
+  w bazie ultimate nie działa. Pełny pasek + przycisk = ultimate.
+  - **Znakowanie celów** (broń palna): czas niemal staje, celownik znakuje części wrogów, nad którymi przejdzie,
+    ogień dodaje kolejny znacznik na tę samą część; puszczenie przycisku (albo koniec czasu) = seria w każdy
+    znacznik naraz, bez zużycia naboi. Znaczniki na już zniszczonym wrogu idą w innego oznaczonego.
+  - **Tysiąc cięć** (katana): przeskoki do widocznych wrogów w zasięgu z cięciem w każdego (kolejne cięcie
+    tego samego celu słabsze), w trakcie nic nie rani, na koniec powrót na miejsce startu.
+  - **Spowolnienie czasu** (psionika): świat zwalnia, gracz porusza się, strzela i tnie w normalnym tempie.
+  - **Meteor** (mobilność): wybicie w górę, celowanie w zwolnionym czasie (pierścień fali na ziemi), ogień albo
+    ponownie przycisk = pikowanie w punkt i fala, która rani, odrzuca i zrzuca z dachów; w trakcie nic nie rani.
 - **Rzut kataną (ankieta):** pod **przeładowaniem (R)** — katana nie przeładowuje; ponowne R przywołuje ostrze.
 - **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną. Kombinacja cięć zawsze powstaje
   tylko z kolejnych kliknięć (kliknięcie = cięcie); z perkiem trzymanie po cięciu ładuje cios.
@@ -277,6 +290,12 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   oszołomienia; ciężki = odporność na odrzut > 0,6. Abordaż: lot 40 m/s (do 1,4 s), cięcie ×1,5/×2/×2,5
   z premią za prędkość lotu. Jazda: linka trzyma 4/6/8 s. Jetpack: ciąg 34 m/s² (netto ok. +12 m/s² w górę)
   do 10 m/s wznoszenia, sterowanie 22 m/s², × 1/1,25/1,5; gaz × 1/0,85/0,7.
+  Ultimate: pasek 100, 0,04 za punkt obrażeń, zniszczenie = 0,4 × XP za maszynę (strażnik ok. 13 razem
+  z obrażeniami, mech ok. 140 = pełny pasek). Znakowanie: 6/9/12 znaczników, 5 s, czas ×0,05, strzał ×4
+  obrażeń (śrut: cały strzał), zasięg 80 m. Tysiąc cięć: 6/8/10 cięć, cele do 22 m, cięcie ×4 obrażeń katany
+  (kolejne w ten sam cel ×2), przeskok co 0,16 s. Spowolnienie: świat ×0,3 przez 5/6,5/8 s. Meteor: wybicie
+  32 m/s przez 0,6 s, celowanie do 3 s (czas ×0,25, zasięg 90 m), pikowanie 65 m/s, fala 10 m:
+  90/120/150 obrażeń (na brzegu 40%), odrzut 18 m/s + 9 w górę, oszołomienie 1,6 s.
 
 ### Broń palna
 | Próg | Perk |
@@ -288,6 +307,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | II | ✅ **Rykoszet** — pocisk w ścianę odbija się raz w najbliższego wroga |
 | II | ✅ **Analiza słabych punktów** — odstrzelona część odsłania wnętrze, trafienia w nie liczą się jak krytyk |
 | III | ✅ **Martwe oko** — celowanie w locie zwalnia czas (kosztem gazu); poz. 2: krótko także na ziemi |
+| Ult | ✅ **Znakowanie celów** — czas staje, znakujesz części wrogów, puszczenie = seria w każdy znacznik |
 
 ### Walka wręcz
 | Próg | Perk |
@@ -299,6 +319,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | II | ✅ **Egzekucja** — rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy |
 | II | ✅ **Łańcuch** — zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu |
 | III | ✅ **Rzut kataną** — ostrze leci jak bumerang, odcina części po drodze i wraca |
+| Ult | ✅ **Tysiąc cięć** — przeskakujesz między wrogami w zasięgu, tnąc każdego, i wracasz na miejsce |
 
 ### Psionika (neuroimplant)
 | Próg | Perk |
@@ -312,7 +333,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | III | ✅ **Czarna dziura** (aktywna) — pole grawitacyjne wsysa wrogów, rani i wytrąca z równowagi |
 | III | ✅ **Przejęcie maszyny** (aktywna) — wieżyczka albo dron walczy przez chwilę po twojej stronie |
 | III | ✅ **Zakrzywienie grawitacji** (aktywna) — ściany budynków stają się podłogą |
-| Ult | **Spowolnienie czasu** — świat zwalnia, ty nie |
+| Ult | ✅ **Spowolnienie czasu** — świat zwalnia, ty nie |
 
 ### Linki i mobilność
 | Próg | Perk |
@@ -328,6 +349,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | III | ✅ **Hak w wroga: abordaż** — z bronią białą przyciągasz siebie do wroga |
 | III | ✅ **Jazda na maszynie** — linka zaczepia się o drona albo mecha jak ruchoma kotwica |
 | III | ✅ **Jetpack** — gaz bez linek unosi w górę, kierunek lotu sterowany klawiszami ruchu |
+| Ult | ✅ **Meteor** — wybicie w górę, celowanie w zwolnionym czasie, pikowanie i fala, która zrzuca z dachów |
 
 💡 Synergie między ścieżkami są najfajniejszą częścią buildów, np. telekineza i linka ciągną wroga
 w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kontra + łańcuch.

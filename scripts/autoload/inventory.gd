@@ -39,6 +39,8 @@ signal keycards_picked_up(amount: int)
 signal xp_gained(amount: int, level_up: bool)
 ## Wykupiono perk albo zresetowano drzewko.
 signal skills_changed
+## Ładunek paska ultimate się zmienił (`ready` = pasek właśnie się zapełnił).
+signal ultimate_charged(ready: bool)
 
 const CATALOG: LootCatalog = preload("res://resources/loot/loot_catalog.tres")
 const SHOP: ShopData = preload("res://resources/shop/shop.tres")
@@ -46,6 +48,7 @@ const CRAFTING: CraftingData = preload("res://resources/loot/crafting.tres")
 const RESISTANCE: ResistanceData = preload("res://resources/resistance/resistance.tres")
 const SKILLS: SkillTreeData = preload("res://resources/skills/skill_tree.tres")
 const PSI: PsiData = preload("res://resources/skills/psi.tres")
+const ULTIMATE: UltimateData = preload("res://resources/skills/ultimate.tres")
 ## Sloty aktywnych zdolności (akcje `ability_1`, `ability_2`).
 const ABILITY_SLOTS: int = 2
 const SAVE_VERSION: int = 1
@@ -93,6 +96,9 @@ var xp: int = 0
 var skills: Dictionary = {}
 ## id aktywnej zdolności w każdym slocie ("" = pusty).
 var ability_slots: Array[String] = ["", ""]
+## Wybrany ultimate ("" = brak) i ładunek jego paska (nie przepada po śmierci).
+var ultimate: String = ""
+var ultimate_charge: float = 0.0
 
 var _rng := RandomNumberGenerator.new()
 
@@ -692,6 +698,9 @@ func buy_skill(id: StringName) -> bool:
 		var empty: int = ability_slots.find("")
 		if empty >= 0:
 			ability_slots[empty] = String(id)
+	# Pierwszy wykupiony ultimate od razu jest wybrany.
+	if SKILLS.get_skill(id).is_ultimate() and ultimate == "":
+		ultimate = String(id)
 	skills_changed.emit()
 	_autosave()
 	return true
@@ -725,6 +734,52 @@ func set_ability(slot: int, id: StringName) -> bool:
 	return true
 
 
+func get_ultimate_data() -> UltimateData:
+	return ULTIMATE
+
+
+## Wybrany ultimate (&"" = brak).
+func get_ultimate() -> StringName:
+	return StringName(ultimate)
+
+
+## Wybiera wykupiony ultimate (jeden naraz; pasek jest wspólny).
+func set_ultimate(id: StringName) -> bool:
+	var skill: SkillData = SKILLS.get_skill(id)
+	if skill == null or not skill.is_ultimate() or get_skill_level(id) <= 0:
+		return false
+	ultimate = String(id)
+	skills_changed.emit()
+	_autosave()
+	return true
+
+
+func get_ultimate_ratio() -> float:
+	return clampf(ultimate_charge / ULTIMATE.charge_max, 0.0, 1.0)
+
+
+func is_ultimate_ready() -> bool:
+	return ultimate_charge >= ULTIMATE.charge_max
+
+
+## Ładunek paska ultimate z walki (obrażenia i zniszczone maszyny); bez wybranego ultimate nie rośnie.
+func add_ultimate_charge(amount: float) -> void:
+	if amount <= 0.0 or ultimate == "" or is_ultimate_ready():
+		return
+	ultimate_charge = minf(ULTIMATE.charge_max, ultimate_charge + amount)
+	ultimate_charged.emit(is_ultimate_ready())
+
+
+## Zużywa pełny pasek (użycie ultimate).
+func consume_ultimate() -> bool:
+	if not is_ultimate_ready():
+		return false
+	ultimate_charge = 0.0
+	ultimate_charged.emit(false)
+	_autosave()
+	return true
+
+
 func get_respec_price() -> int:
 	return SKILLS.respec_base + SKILLS.respec_per_level * get_level()
 
@@ -744,6 +799,7 @@ func respec() -> bool:
 	spend_credits(get_respec_price())
 	skills.clear()
 	ability_slots = ["", ""]
+	ultimate = ""
 	skills_changed.emit()
 	shop_changed.emit()
 	_autosave()
@@ -862,6 +918,8 @@ func reset() -> void:
 	xp = 0
 	skills.clear()
 	ability_slots = ["", ""]
+	ultimate = ""
+	ultimate_charge = 0.0
 	stash_mods.clear()
 	stash_scrap = 0
 	stash_credits = 0
@@ -904,7 +962,7 @@ func save_game() -> void:
 	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo, "shells": shells,
 			"stash_keycards": stash_keycards, "influence": influence, "projects": projects,
 			"safehouses": safehouses, "collector": job, "xp": xp, "skills": skills,
-			"ability_slots": ability_slots,
+			"ability_slots": ability_slots, "ultimate": ultimate, "ultimate_charge": ultimate_charge,
 			"medkits": medkits, "gas_cans": gas_cans, "upgrades": upgrades, "shop_offer": offer,
 			"stash_credits": stash_credits, "stash_mods": stash,
 			"equipped": slots_data}
@@ -945,6 +1003,12 @@ func load_game() -> void:
 		var active: SkillData = SKILLS.get_skill(slotted)
 		if active != null and active.active and get_skill_level(slotted) > 0:
 			ability_slots[i] = String(slotted)
+	ultimate = ""
+	var saved_ult := StringName(str(data.get("ultimate", "")))
+	var ult_skill: SkillData = SKILLS.get_skill(saved_ult)
+	if ult_skill != null and ult_skill.is_ultimate() and get_skill_level(saved_ult) > 0:
+		ultimate = String(saved_ult)
+	ultimate_charge = clampf(float(data.get("ultimate_charge", 0.0)), 0.0, ULTIMATE.charge_max)
 	safehouses.clear()
 	for index: Variant in data.get("safehouses", []) as Array:
 		safehouses.append(int(index))

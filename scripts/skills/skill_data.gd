@@ -21,6 +21,11 @@ extends Resource
 @export var available: bool = true
 
 
+## Ultimate (próg IV): jeden wybrany w `Inventory.ultimate`, odpalany pełnym paskiem.
+func is_ultimate() -> bool:
+	return tier >= 4
+
+
 func get_max_level() -> int:
 	return values.size()
 

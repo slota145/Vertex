@@ -22,6 +22,11 @@ func tick(_delta: float) -> void:
 	pass
 
 
+## Mnożnik delty animacji broni: przy Spowolnieniu czasu (ultimate) broń żyje w tempie gracza.
+func get_time_mult() -> float:
+	return _player.ultimate.get_player_time_mult() if _player != null and _player.ultimate != null else 1.0
+
+
 func equip() -> void:
 	visible = true
 	set_process(true)

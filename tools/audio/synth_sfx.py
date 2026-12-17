@@ -511,6 +511,29 @@ def black_hole() -> np.ndarray:
     swirl = lowpass(noise(d), 600) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * (2.0 + 4.0 * t / d) * t)))
     return (drone * 0.45 + swirl * 0.8) * grow * np.clip((d - t) / 0.1, 0, 1)
 
+def ult_ready() -> np.ndarray:
+    """Ultimate gotowy: jasne, rosnące arpeggio z pogłosem."""
+    d = 0.9
+    t = t_axis(d)
+    out = np.zeros_like(t)
+    for i, f in enumerate((523.25, 659.25, 783.99, 1046.5)):
+        start = i * 0.08
+        local = np.clip(t - start, 0, None)
+        env = (t >= start) * np.exp(-local * 4.5)
+        out += (np.sin(2 * np.pi * f * local) + 0.3 * np.sin(2 * np.pi * 2 * f * local)) * env
+    return out * 0.45
+
+
+def ult_activate() -> np.ndarray:
+    """Odpalenie ultimate: głęboki zjazd z basem i migoczącym blaskiem."""
+    d = 1.1
+    t = t_axis(d)
+    sweep = np.sin(2 * np.pi * (180 * t - 60 * t * t)) * np.exp(-t * 2.5)
+    sub = np.sin(2 * np.pi * 45 * t) * np.exp(-t * 3.0)
+    shimmer = highpass(noise(d), 4000) * np.exp(-t * 3.5) * (0.5 + 0.5 * np.sin(2 * np.pi * 18 * t))
+    return (sweep * 0.6 + sub * 0.7 + shimmer * 0.35) * np.clip(t / 0.01, 0, 1)
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -560,3 +583,5 @@ if __name__ == "__main__":
     save("dead_eye_out", dead_eye_out(), 0.6)
     save("katana_throw", katana_throw(), 0.7)
     save("black_hole", black_hole(), 0.8)
+    save("ult_ready", ult_ready(), 0.7)
+    save("ult_activate", ult_activate(), 0.9)

@@ -28,6 +28,7 @@ func _run() -> void:
 	await _tier3_shots(player, out_dir)
 	await _psi_tier3_shots(player, out_dir)
 	await _mobility_tier3_shots(player, out_dir)
+	await _ultimate_shots(level as GrayboxCity, player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -819,6 +820,83 @@ func _mobility_tier3_shots(player: Player, out_dir: String) -> void:
 	Inventory.skills.erase("mob_hook_pull")
 	Inventory.skills.erase("mob_ride")
 	drone.global_transform = drone_home
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+	await _physics_frames(30)
+
+
+## Ultimate: Znakowanie celów (znaczniki na dwóch strażnikach w hali) i Meteor (celowanie nad dachem bazy).
+func _ultimate_shots(level: GrayboxCity, player: Player, out_dir: String) -> void:
+	var ult: Ultimate = player.ultimate
+	var start: Transform3D = player.global_transform
+	var origin: Vector3 = player.global_position
+	var was_in_base: bool = Inventory.in_base
+	var forward: Vector3 = player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	var side: Vector3 = forward.cross(Vector3.UP)
+	var guard_scene: PackedScene = load("res://scenes/enemies/guard.tscn") as PackedScene
+	var guards: Array[GuardEnemy] = []
+	for offset: Vector3 in [forward * 8.0 + side * 1.8, forward * 10.0 - side * 1.0]:
+		var guard := guard_scene.instantiate() as GuardEnemy
+		guard.respawn_time = 0.0
+		guard.max_health = 100000.0
+		level.add_child(guard)
+		guard.global_position = origin + offset
+		guard.look_at(Vector3(origin.x, guard.global_position.y, origin.z))
+		guard.set_physics_process(false)
+		guards.append(guard)
+	player.set_view_angles(atan2(-forward.x, -forward.z), 0.0)
+	Inventory.skills[String(Ultimate.MARK)] = 2
+	Inventory.ultimate = String(Ultimate.MARK)
+	Inventory.ultimate_charge = Inventory.get_ultimate_data().charge_max
+	Inventory.in_base = false
+	await _physics_frames(5)
+	Input.action_press(&"ultimate")
+	await _physics_frames(8)
+	_aim_at(player, guards[0].get_part(&"head").global_position)
+	await _physics_frames(2)
+	_aim_at(player, guards[1].get_part(&"torso").global_position)
+	await _physics_frames(2)
+	Input.action_press(&"fire")
+	await _physics_frames(2)
+	Input.action_release(&"fire")
+	_aim_at(player, guards[1].get_part(&"arm_l").global_position)
+	await _physics_frames(2)
+	_aim_at(player, (guards[0].get_aim_point() + guards[1].get_aim_point()) * 0.5 + Vector3.UP * 0.3)
+	await _frames(3)
+	get_tree().paused = true
+	await _frames(1)
+	await _shot(out_dir + "/shot_ult_marking.png")
+	get_tree().paused = false
+	Input.action_release(&"ultimate")
+	await _physics_frames(30)
+	for guard: GuardEnemy in guards:
+		guard.queue_free()
+
+	# Meteor: wybicie nad dachem bazy, celowanie w dach.
+	Inventory.skills[String(Ultimate.METEOR)] = 1
+	Inventory.ultimate = String(Ultimate.METEOR)
+	Inventory.ultimate_charge = Inventory.get_ultimate_data().charge_max
+	var roof: Vector3 = level.get_base_roof_point()
+	player.global_position = roof + Vector3.UP * 0.2
+	player.velocity = Vector3.ZERO
+	await _physics_frames(5)
+	Inventory.in_base = false
+	ult.use()
+	await _physics_frames(50)
+	_aim_at(player, roof + forward * 7.0 + side * 3.0)
+	await _physics_frames(10)
+	await _frames(3)
+	get_tree().paused = true
+	await _frames(1)
+	await _shot(out_dir + "/shot_ult_meteor.png")
+	get_tree().paused = false
+	ult.reset()
+	Inventory.skills.erase(String(Ultimate.MARK))
+	Inventory.skills.erase(String(Ultimate.METEOR))
+	Inventory.ultimate = ""
+	Inventory.ultimate_charge = 0.0
+	Inventory.in_base = was_in_base
 	player.global_transform = start
 	player.velocity = Vector3.ZERO
 	await _physics_frames(30)
