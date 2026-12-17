@@ -55,8 +55,8 @@ const SUPPORT_L := [Vector3(-0.032, -0.074, 0.036), Vector3(0.3, -0.55, -0.78), 
 ## Lewa dłoń na magazynku (układ magazynka: początek = środek górnej krawędzi, dół = -Y, przód = -Z):
 ## dłoń trzyma dolną część od tyłu i z lewej, palce owijają przód, stopka w dłoni.
 const MAG_HAND_L := [Vector3(-0.012, -0.088, 0.03), Vector3(0.3, 0.2, -0.93), Vector3(-0.85, -0.2, 0.45)]
-## Chwyt nakładkowy zamka (układ zamka: początek = tył zamka na osi lufy, przód = -Z): dłoń na górze
-## tylnych szczelin, palce przez górę na prawy bok, kciuk wzdłuż lewego boku do gracza.
+## Chwyt zamka (układ zamka: początek = tył zamka na osi lufy, przód = -Z): dłoń z lewego boku na tylnych
+## szczelinach, palce przez górę na prawy bok; przedramię idzie z dołu po lewej, więc nie zasłania kadru.
 const SLIDE_L := [Vector3(-0.022, 0.006, -0.018), Vector3(0.35, 1.0, 0.05), Vector3(-1.0, 0.3, 0.0)]
 ## Ładownica na lewym boku (przestrzeń widoku, poza kadrem).
 const POUCH_L := [Vector3(-0.12, -0.5, -0.16), Vector3(0.1, -1.0, -0.25), Vector3(-1.0, 0.0, 0.1)]
