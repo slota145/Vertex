@@ -4,7 +4,9 @@ extends Enemy
 ## gracza alarmuje stado i biegnie do niego po sieci (kładki, schody), z bliska przysiada (ostrzeżenie okiem)
 ## i skacze z ugryzieniem. Na gracza poza zasięgiem sieci (w powietrzu, na innym dachu) czeka najbliżej, jak się da.
 ## Części: tułów (bez zniszczenia), głowa z sensorem (krytyk) i cztery nogi — każda odstrzelona spowalnia,
-## bez dwóch nóg nie skacze. Ciało budowane w kodzie (prototyp).
+## bez dwóch nóg nie skacze. Ciało = model `hound.glb` (`tools/blender/build_hound.py`): człony z originami
+## w stawach, a `_animate` liczy trucht, galop, przysiad, skok z otwartą paszczą, lądowanie, kulenie bez nóg
+## i lot po odrzucie (IK nóg do punktów na ziemi).
 
 enum State { PATROL, CHASE, WAIT, WINDUP, LEAP, RECOVER }
 
@@ -14,6 +16,18 @@ const LEG_OFFSETS: Array[Vector3] = [
 ]
 ## Mnożnik prędkości wg liczby odstrzelonych nóg.
 const LEG_SPEED: Array[float] = [1.0, 0.7, 0.45, 0.3, 0.2]
+const MODEL_PATH: String = "res://assets/models/enemies/hound.glb"
+## Jasny pancerz (koncept E2); elita zostaje złota.
+const COLOR_ARMOR := Color(0.8, 0.82, 0.85)
+## Łapy w spoczynku (układ wroga, na ziemi) i przesunięcie nadgarstka / stawu skokowego nad łapą.
+const PAW_REST: Array[Vector3] = [
+	Vector3(-0.2, 0.0, -0.4), Vector3(0.2, 0.0, -0.4), Vector3(-0.2, 0.0, 0.36), Vector3(0.2, 0.0, 0.36),
+]
+const WRIST_ABOVE_PAW := Vector3(0.0, 0.13, 0.05)
+const HOCK_ABOVE_PAW := Vector3(0.0, 0.2, 0.07)
+## Fazy nóg w cyklu: trucht (po przekątnej) i galop (obrotowy).
+const TROT_PHASE: Array[float] = [0.0, 0.5, 0.5, 0.0]
+const GALLOP_PHASE: Array[float] = [0.0, 0.12, 0.55, 0.67]
 
 @export_group("Parts")
 @export var head_health: float = 30.0
@@ -54,11 +68,27 @@ var _network_checked: bool = false
 var _gait: float = 0.0
 var _pack_alerted: bool = false
 
+## Człony modelu: nazwa -> węzeł, część, staw w spoczynku (układ wroga), transformacja lokalna w spoczynku.
+var _nodes: Dictionary = {}
+var _node_part: Dictionary = {}
+var _rest: Dictionary = {}
+var _rest_local: Dictionary = {}
+var _run_w: float = 0.0
+var _crouch_w: float = 0.0
+var _leap_w: float = 0.0
+var _knock_w: float = 0.0
+var _jaw: float = 0.0
+var _body_pitch: float = 0.0
+var _body_roll: float = 0.0
+var _body_drop: float = 0.0
+var _time: float = 0.0
+
 
 func _physics_process(delta: float) -> void:
 	if _dead or not _find_player():
 		return
 	if _update_knockback(delta):
+		_animate(delta)
 		return
 	if network == null and not _network_checked:
 		_try_join_network()
@@ -334,45 +364,230 @@ func _face_direction(dir: Vector3, delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-turn_speed * delta))
 
 
-## Chód: nogi machają w parach po przekątnej, przy przysiadzie przed skokiem tułów zjeżdża w dół.
+## Rig wroga (strefy trafień): przysiad przed skokiem i pochylenie w locie jak dotąd; model ma własną pozę.
 func _animate(delta: float) -> void:
 	if _rig == null:
 		return
-	var speed: float = Vector2(velocity.x, velocity.z).length()
-	_gait += delta * (3.0 + speed * 1.6)
-	var swing: float = clampf(speed / run_speed, 0.0, 1.0) * 0.7
-	for i: int in LEG_NAMES.size():
-		var leg: EnemyPart = get_part(LEG_NAMES[i])
-		if leg == null or leg.destroyed or leg.visual == null:
-			continue
-		var phase: float = 0.0 if i == 0 or i == 3 else PI
-		leg.visual.rotation.x = sin(_gait + phase) * swing
-	var crouch: float = 0.0
-	if state == State.WINDUP:
-		crouch = 0.18
-	elif state == State.LEAP:
-		crouch = -0.05
-	_rig.position.y = lerpf(_rig.position.y, -crouch, 1.0 - exp(-12.0 * delta))
-	_rig.rotation.x = lerpf(_rig.rotation.x, 0.25 if state == State.LEAP else 0.0, 1.0 - exp(-10.0 * delta))
+	var k: float = 1.0 if delta <= 0.0 else 1.0 - exp(-12.0 * delta)
+	var rig_crouch: float = 0.18 if state == State.WINDUP else (-0.05 if state == State.LEAP else 0.0)
+	_rig.position.y = lerpf(_rig.position.y, -rig_crouch, k)
+	_rig.rotation.x = lerpf(_rig.rotation.x, 0.25 if state == State.LEAP else 0.0, 1.0 if delta <= 0.0 else 1.0 - exp(-10.0 * delta))
+	_pose_model(delta)
 
 
 func _build_body() -> void:
 	var dark: StandardMaterial3D = _material(COLOR_DARK)
+	var model: Node3D = _load_model(MODEL_PATH)
+	_nodes.clear()
+	_node_part.clear()
 
 	var torso: EnemyPart = _add_part(&"torso", Vector3(0, 0.72, 0), Vector3(0.5, 0.42, 1.1), 1.0, false, -1.0)
-	_add_mesh(torso, Vector3(0.46, 0.38, 1.05), Vector3.ZERO, torso.flash_material)
-	_add_mesh(torso, Vector3(0.3, 0.08, 0.7), Vector3(0, 0.22, 0.05), dark)
-	_add_mesh(torso, Vector3(0.04, 0.02, 0.6), Vector3(0, 0.265, 0.05), _eye_material)
-	# Antena-ogon z tyłu.
-	var tail: MeshInstance3D = _add_mesh(torso, Vector3(0.04, 0.04, 0.45), Vector3(0, 0.2, 0.68), dark)
-	tail.rotation.x = 0.5
-
 	var head: EnemyPart = _add_part(&"head", Vector3(0, 0.92, -0.72), Vector3(0.3, 0.28, 0.4), 2.0, true, head_health)
-	_add_mesh(head, Vector3(0.28, 0.24, 0.38), Vector3.ZERO, head.flash_material)
-	_add_mesh(head, Vector3(0.22, 0.06, 0.02), Vector3(0, 0.03, -0.195), _eye_material)
-	_add_mesh(head, Vector3(0.22, 0.08, 0.26), Vector3(0, -0.14, -0.08), dark)
-
+	var parts: Array[EnemyPart] = [torso, head]
 	for i: int in LEG_NAMES.size():
-		var leg: EnemyPart = _add_part(LEG_NAMES[i], LEG_OFFSETS[i], Vector3(0.14, 0.6, 0.14), 0.7, false, leg_health)
-		_add_mesh(leg, Vector3(0.12, 0.58, 0.12), Vector3.ZERO, leg.flash_material)
-		_add_mesh(leg, Vector3(0.16, 0.06, 0.2), Vector3(0, -0.28, -0.03), dark)
+		parts.append(_add_part(LEG_NAMES[i], LEG_OFFSETS[i], Vector3(0.14, 0.6, 0.14), 0.7, false, leg_health))
+	for part: EnemyPart in parts:
+		if not is_elite:
+			part.flash_material.albedo_color = COLOR_ARMOR
+		var node: Node3D = _attach_model_node(model, String(part.part_name), part, dark)
+		if node != null:
+			_collect(node, part, part.position + node.transform.origin)
+	if model != null:
+		model.free()
+	_gait = 0.0
+	_run_w = 0.0
+	_crouch_w = 0.0
+	_leap_w = 0.0
+	_knock_w = 0.0
+	_jaw = 0.0
+	_body_pitch = 0.0
+	_body_roll = 0.0
+	_body_drop = 0.0
+	_pose_model(0.0)
+
+
+func _collect(node: Node3D, part: EnemyPart, pivot: Vector3) -> void:
+	var key := StringName(node.name)
+	_nodes[key] = node
+	_node_part[key] = part
+	_rest[key] = pivot
+	_rest_local[key] = node.transform
+	for child: Node in node.get_children():
+		var child_3d := child as Node3D
+		if child_3d != null:
+			_collect(child_3d, part, pivot + child_3d.transform.origin)
+
+
+# --- animacja modelu ----------------------------------------------------------
+# Pozy w układzie wroga (stopy = 0, przód = -Z): tułów -> szyja -> głowa (FK), nogi przez IK do łap.
+
+## `delta` = 0 ustawia pozę od razu.
+func _pose_model(delta: float) -> void:
+	if not _nodes.has(&"torso") or _dead:
+		return
+	var k: float = 1.0 if delta <= 0.0 else 1.0 - exp(-10.0 * delta)
+	_time += delta
+	var in_tree: bool = is_inside_tree()
+	var local_vel: Vector3 = global_basis.inverse() * velocity if in_tree else Vector3.ZERO
+	var flat := Vector3(local_vel.x, 0.0, local_vel.z)
+	var speed: float = flat.length()
+	var knocked: bool = is_stunned() or _held
+	var grounded: bool = not in_tree or is_on_floor()
+	var move_w: float = clampf(speed / 0.8, 0.0, 1.0) if grounded and not knocked else 0.0
+	_run_w = lerpf(_run_w, clampf((speed - 3.0) / 3.5, 0.0, 1.0), k)
+	_crouch_w = lerpf(_crouch_w, 1.0 if state == State.WINDUP and not knocked else 0.0, k)
+	_leap_w = lerpf(_leap_w, 1.0 if state == State.LEAP and not knocked else 0.0, 1.0 if delta <= 0.0 else 1.0 - exp(-14.0 * delta))
+	_knock_w = lerpf(_knock_w, 1.0 if knocked else 0.0, k)
+	var cycle: float = lerpf(0.75, 1.7, _run_w)
+	_gait = fmod(_gait + speed * delta / cycle, 1.0)
+	var landing: float = 0.0
+	var stumble: float = 0.0
+	if state == State.RECOVER and not knocked:
+		landing = clampf(1.0 - _state_time / 0.25, 0.0, 1.0)
+		stumble = clampf(1.0 - _state_time / maxf(recover_time, 0.1), 0.0, 1.0)
+
+	# odstrzelone nogi: tułów opada w stronę brakujących, chód kuleje
+	var tilt_pitch: float = 0.0
+	var tilt_roll: float = 0.0
+	for i: int in LEG_NAMES.size():
+		var leg: EnemyPart = get_part(LEG_NAMES[i])
+		if leg == null or leg.destroyed:
+			tilt_roll -= signf(PAW_REST[i].x) * 0.11
+			tilt_pitch += -0.09 if PAW_REST[i].z < 0.0 else 0.07
+	var limp: float = minf(legs_lost, 2) * 0.5 * move_w
+
+	# tułów
+	var bob: float = move_w * (0.015 + 0.035 * _run_w) * (0.5 - 0.5 * cos(TAU * 2.0 * _gait))
+	bob += limp * 0.05 * absf(sin(TAU * _gait))
+	var drop: float = bob + 0.13 * _crouch_w + 0.035 * minf(legs_lost, 3) + 0.08 * landing - 0.06 * _leap_w
+	var pitch: float = sin(TAU * _gait) * 0.07 * _run_w * move_w - 0.07 * _crouch_w - 0.16 * landing + tilt_pitch
+	if _leap_w > 0.01 and in_tree:
+		pitch += clampf(velocity.y / 7.0, -0.35, 0.35) * _leap_w
+	var roll: float = tilt_roll + sin(_time * 15.0) * 0.12 * stumble + sin(TAU * _gait) * 0.05 * limp
+	var knock_dir: Vector3 = Vector3(_knock_velocity.x, 0.0, _knock_velocity.z) if knocked else Vector3.ZERO
+	if knock_dir.length_squared() > 0.01 and in_tree:
+		knock_dir = global_basis.inverse() * knock_dir.normalized()
+	roll += (1.1 + 0.15 * sin(_time * 9.0)) * _knock_w * (signf(knock_dir.x) if absf(knock_dir.x) > 0.2 else 1.0)
+	pitch += 0.4 * _knock_w * (-signf(knock_dir.z) if absf(knock_dir.z) > 0.2 else 0.0)
+	_body_drop = lerpf(_body_drop, drop, k)
+	_body_pitch = lerpf(_body_pitch, pitch, k)
+	_body_roll = lerpf(_body_roll, roll, k)
+	var torso_rest: Vector3 = _rest[&"torso"]
+	var body_x := Transform3D(EnemyLimbIK.ypr(0.0, _body_pitch, _body_roll), torso_rest - Vector3(0, _body_drop, 0))
+	_place(&"torso", body_x)
+
+	# szyja, głowa, żuchwa
+	var neck_pitch: float = -0.12 * _run_w * move_w - 0.3 * _crouch_w + 0.25 * _leap_w - 0.2 * landing + 0.3 * _knock_w
+	neck_pitch -= _body_pitch * 0.5
+	neck_pitch += sin(TAU * 2.0 * _gait) * 0.04 * move_w
+	var neck_x: Transform3D = body_x * Transform3D(Basis(Vector3.RIGHT, neck_pitch), _rest[&"neck"] - torso_rest)
+	_set_local(&"neck", Basis(Vector3.RIGHT, neck_pitch))
+	var head_pitch: float = 0.2 * _crouch_w - 0.1 * _leap_w + 0.15 * landing - 0.2 * _knock_w
+	var head_x: Transform3D = neck_x * Transform3D(Basis(Vector3.RIGHT, head_pitch), _rest[&"head"] - _rest[&"neck"])
+	_place(&"head", head_x)
+	var jaw_open: float = 0.04 + 0.03 * sin(_time * 7.0) * move_w
+	if state == State.WINDUP:
+		jaw_open = 0.3
+	elif state == State.LEAP:
+		jaw_open = 0.15 if _bitten else 0.8
+	if knocked:
+		jaw_open = 0.55
+	_jaw = lerpf(_jaw, jaw_open, 1.0 if delta <= 0.0 else 1.0 - exp(-(25.0 if jaw_open < _jaw else 12.0) * delta))
+	_set_local(&"jaw", Basis(Vector3.RIGHT, -_jaw))
+
+	# ogon (ozdoba): merda w patrolu, w galopie leci za psem, w skoku i przysiadzie w górę
+	var wag: float = sin(_time * (6.0 + speed)) * (0.35 * (1.0 - _run_w) + 0.12)
+	var tail_lift: float = 0.2 - 0.25 * _run_w * move_w + 0.35 * _crouch_w + 0.4 * _leap_w - 0.3 * _knock_w
+	for i: int in 3:
+		var key := StringName("tail_%d" % (i + 1))
+		var phase: float = float(i) * 0.7
+		_set_local(key, Basis(Vector3.UP, sin(_time * (6.0 + speed) - phase) * absf(wag) * (0.5 + 0.3 * i) * signf(wag + 0.0001))
+				* Basis(Vector3.RIGHT, tail_lift * (1.0 - 0.3 * i) - 0.12 * i + sin(TAU * 2.0 * _gait + phase) * 0.15 * _run_w))
+
+	# nogi
+	var dir: Vector3 = flat / speed if speed > 0.05 else Vector3.ZERO
+	var stance: float = lerpf(0.6, 0.38, _run_w)
+	var half: float = minf(cycle * stance * 0.5, 0.28)
+	var lift: float = lerpf(0.08, 0.15, _run_w) * (1.0 + limp * 0.5)
+	for i: int in LEG_NAMES.size():
+		var leg_name: StringName = LEG_NAMES[i]
+		if not _nodes.has(leg_name) or (_node_part[leg_name] as EnemyPart).destroyed:
+			continue
+		var front: bool = i < 2
+		var t: float = fmod(_gait + lerpf(TROT_PHASE[i], GALLOP_PHASE[i], _run_w), 1.0)
+		var offset: float
+		var up: float = 0.0
+		var curl: float = 0.0
+		if t < stance:
+			offset = lerpf(half, -half, t / stance)
+		else:
+			var u: float = (t - stance) / (1.0 - stance)
+			offset = lerpf(-half, half, smoothstep(0.0, 1.0, u))
+			up = sin(u * PI) * lift
+			curl = sin(u * PI)
+		if not front:
+			offset *= 0.8
+		var paw: Vector3 = PAW_REST[i] + (dir * offset + Vector3.UP * up) * move_w
+		curl *= move_w
+		if _crouch_w > 0.01:
+			paw += Vector3(0.0, 0.0, (-0.05 if front else 0.07) * _crouch_w)
+		var joint: Vector3 = body_x * (_rest[leg_name] - torso_rest)
+		if _leap_w > 0.01:
+			var reach: Vector3 = Vector3(0.0, -0.3, -0.34) if front else Vector3(0.0, -0.34, 0.4)
+			paw = paw.lerp(joint + body_x.basis * reach, _leap_w)
+			curl = maxf(curl, 0.6 * _leap_w)
+		if landing > 0.0 and front:
+			paw += Vector3(0.0, 0.0, -0.08 * landing)
+		if _knock_w > 0.01:
+			var flail := Vector3(sin(_time * 13.0 + i * 1.7) * 0.12, -0.32, cos(_time * 11.0 + i * 2.3) * 0.15)
+			paw = paw.lerp(joint + body_x.basis * flail, _knock_w)
+			curl = maxf(curl, 0.5 * _knock_w)
+		if limp > 0.0 and legs_lost > 0:
+			# zdrowe nogi stawiają krótsze, szybsze kroki pod środkiem ciężkości
+			paw.x *= 1.0 - 0.15 * limp
+		_pose_leg(leg_name, front, joint, paw, body_x, curl)
+
+
+func _pose_leg(leg: StringName, front: bool, joint: Vector3, paw: Vector3, body_x: Transform3D, curl: float) -> void:
+	var lower := StringName(String(leg) + "_lower")
+	var foot := StringName(String(leg) + "_paw")
+	var paw_rest: Vector3 = PAW_REST[LEG_NAMES.find(leg)]
+	var above: Vector3 = WRIST_ABOVE_PAW if front else HOCK_ABOVE_PAW
+	var l1: float = (_rest[leg] - _rest[lower]).length()
+	var l2: float = (_rest[lower] - _rest[foot]).length()
+	var side: Vector3 = body_x.basis * Vector3.RIGHT
+	# skulenie łapy w powietrzu: nadgarstek / staw skokowy przesuwa się do tyłu
+	var target: Vector3 = paw + body_x.basis * (above + Vector3(0.0, 0.0, 0.0))
+	var foot_dir: Vector3 = (paw - target)
+	foot_dir = foot_dir.rotated(side, (0.9 if front else -0.6) * curl).normalized()
+	target = paw - foot_dir * (_rest[foot] - paw_rest).length()
+	var pole: Vector3 = body_x.basis * (Vector3.BACK if front else Vector3.FORWARD)
+	var knee: Vector3 = EnemyLimbIK.two_bone(joint, target, l1, l2, pole)
+	var reach: Vector3 = knee + (target - knee).normalized() * l2
+	var upper_x: Transform3D = EnemyLimbIK.bone(joint, knee, _rest[lower] - _rest[leg], Vector3.RIGHT, side)
+	var lower_x: Transform3D = EnemyLimbIK.bone(knee, reach, _rest[foot] - _rest[lower], Vector3.RIGHT, side)
+	var paw_x: Transform3D = EnemyLimbIK.bone(reach, reach + foot_dir, paw_rest - _rest[foot], Vector3.RIGHT, side)
+	_place(leg, upper_x)
+	_place(lower, lower_x, upper_x)
+	_place(foot, paw_x, lower_x)
+
+
+## Obrót członu-dziecka (szyja, żuchwa, ogon) wokół jego stawu.
+func _set_local(key: StringName, rot: Basis) -> void:
+	var node: Node3D = _nodes.get(key) as Node3D
+	var part: EnemyPart = _node_part.get(key) as EnemyPart
+	if node == null or part == null or part.destroyed:
+		return
+	node.transform = Transform3D(rot, (_rest_local[key] as Transform3D).origin)
+
+
+## Ustawia człon w pozie `xform` (układ wroga). Bez `parent_x` węzeł siedzi w `part.visual`.
+func _place(key: StringName, xform: Transform3D, parent_x: Variant = null) -> void:
+	var node: Node3D = _nodes.get(key) as Node3D
+	var part: EnemyPart = _node_part.get(key) as EnemyPart
+	if node == null or part == null or part.destroyed or part.visual == null:
+		return
+	if parent_x == null:
+		node.transform = (_rig.transform * part.transform).affine_inverse() * xform
+	else:
+		node.transform = (parent_x as Transform3D).affine_inverse() * xform
