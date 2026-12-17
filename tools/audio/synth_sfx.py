@@ -437,6 +437,42 @@ def bolt_release() -> np.ndarray:
     return slide + click(d, 0.035, 900) * 1.3 + clang * 0.5
 
 
+def mag_out() -> np.ndarray:
+    """Wyjęcie magazynka: klik zatrzasku i szurnięcie polimeru o gniazdo."""
+    d = 0.32
+    t = t_axis(d)
+    slide = lowpass(highpass(noise(d), 500), 3000) * env(np.maximum(t - 0.02, 0), 0.07) * (t > 0.02) * 0.45
+    return click(d, 0.0, 1800) * 1.1 + slide + np.sin(2 * np.pi * 260 * t) * env(t, 0.025) * 0.3
+
+
+def mag_in() -> np.ndarray:
+    """Wsunięcie magazynka: szurnięcie, twarde kłapnięcie zatrzasku i krótki metaliczny pogłos."""
+    d = 0.35
+    t = t_axis(d)
+    slide = lowpass(highpass(noise(d), 400), 2500) * env(t, 0.03, 0.01) * 0.35
+    snap = np.concatenate([np.zeros(int(SR * 0.045)), metal_clang(d, 780, 0.03)])[: len(t)]
+    thud = np.sin(2 * np.pi * 140 * t) * env(np.maximum(t - 0.045, 0), 0.04) * (t > 0.045) * 0.6
+    return slide + click(d, 0.045, 1300) * 1.4 + snap * 0.35 + thud
+
+
+def bolt_pull() -> np.ndarray:
+    """Dociągnięcie rączki zamka: zgrzyt sprężyny i suchy stuk w tylnym położeniu."""
+    d = 0.22
+    t = t_axis(d)
+    scrape = highpass(lowpass(noise(d), 5000), 1200) * env(t, 0.05, 0.015) * 0.4
+    return scrape + click(d, 0.06, 1600) * 0.9
+
+
+def mag_drop() -> np.ndarray:
+    """Pusty magazynek uderza o podłogę: głuchy stuk polimeru i podskok."""
+    d = 0.4
+    t = t_axis(d)
+    hit = lowpass(noise(d), 1800) * env(t, 0.02) * 0.9 + np.sin(2 * np.pi * 190 * t) * env(t, 0.03) * 0.6
+    bounce = np.maximum(t - 0.13, 0)
+    hit2 = (lowpass(noise(d), 2200) * env(bounce, 0.015) * 0.4 + np.sin(2 * np.pi * 230 * t) * env(bounce, 0.02) * 0.3) * (t > 0.13)
+    return hit + hit2 + metal_clang(d, 520, 0.025) * 0.15
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -478,3 +514,7 @@ if __name__ == "__main__":
     save("slingshot", slingshot(), 0.75)
     save("ground_pound", ground_pound(), 0.95)
     save("bolt_release", bolt_release(), 0.75)
+    save("mag_out", mag_out(), 0.7)
+    save("mag_in", mag_in(), 0.8)
+    save("bolt_pull", bolt_pull(), 0.65)
+    save("mag_drop", mag_drop(), 0.6)

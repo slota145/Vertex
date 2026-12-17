@@ -83,6 +83,7 @@ func _init() -> void:
 	# Węzły ramion są ustawiane w przestrzeni tego węzła: zdejmujemy pośredni korzeń sceny.
 	for side: StringName in [&"r", &"l"]:
 		for node: Node3D in [_upper[side] as Node3D, _fore[side] as Node3D, _hand[side] as Node3D]:
+			node.owner = null
 			node.reparent(self, false)
 	_apply_curls(0.0, true)
 
@@ -111,6 +112,10 @@ func get_elbow(side: StringName) -> Vector3:
 
 func get_wrist(side: StringName) -> Transform3D:
 	return (_hand[side] as Node3D).transform
+
+
+func get_wrist_global(side: StringName) -> Transform3D:
+	return (_hand[side] as Node3D).global_transform
 
 
 func _solve_arm(side: StringName, shoulder: Vector3, pole: Vector3, wrist: Transform3D) -> void:

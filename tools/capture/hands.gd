@@ -1,8 +1,11 @@
 extends Node3D
 ## Szybkie zrzuty rąk z karabinem w prostej scenie (bez miasta): biodro, celowanie i widok z boku
-## (łokcie). Użycie:
+## (łokcie). Z `--reload`: klatki przeładowania taktycznego i z pustego (widok gracza i z lewej). Użycie:
 ## xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
-##     res://tools/capture/hands.tscn -- --out=/katalog
+##     res://tools/capture/hands.tscn -- --out=/katalog [--reload]
+
+## Postęp przeładowania, przy którym robimy klatki.
+const RELOAD_FRAMES: Array[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
 
@@ -14,9 +17,12 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	var reload_only: bool = false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out_dir = arg.substr(6)
+		elif arg == "--reload":
+			reload_only = true
 	Inventory.autosave = false
 	Inventory.reset()
 	_build_stage()
@@ -26,6 +32,10 @@ func _run() -> void:
 	player.switch_weapon(0)
 	player.set_view_angles(0.0, 0.0)
 	await _frames(40)
+	if reload_only:
+		await _reload_shots(player)
+		get_tree().quit()
+		return
 	await _shot("hands_hip")
 	Input.action_press(&"aim")
 	await _frames(40)
@@ -54,6 +64,43 @@ func _run() -> void:
 		await _frames(2)
 		await _shot(view[0] as String)
 	get_tree().quit()
+
+
+func _reload_shots(player: Player) -> void:
+	var rifle: HitscanWeapon = player.get_firearm()
+	var vm: RifleViewmodel = rifle.get_viewmodel()
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	cam.near = 0.02
+	add_child(cam)
+	for kind: String in ["tac", "empty"]:
+		for view: String in ["fpp", "side"]:
+			player.camera.current = true
+			rifle.viewmodel_fov = 55.0 if view == "fpp" else player.camera.fov
+			if kind == "empty":
+				rifle.ammo_in_magazine = 1
+				Input.action_press(&"fire")
+				await _frames(3)
+				Input.action_release(&"fire")
+				await _frames(20)
+			else:
+				rifle.ammo_in_magazine = 12
+				await _frames(5)
+			rifle.start_reload()
+			for p: float in RELOAD_FRAMES:
+				while rifle.is_reloading and rifle.reload_progress < p:
+					await get_tree().physics_frame
+				if view == "side":
+					# Kamera z lewej-z przodu, w układzie gracza (broń się przechyla, kadr zostaje).
+					var space: Node3D = rifle.get_arms().get_parent_node_3d()
+					cam.global_position = space.global_transform * Vector3(-1.0, -0.05, -0.3)
+					cam.look_at(space.global_transform * Vector3(0.05, -0.22, -0.32), Vector3.UP)
+					cam.current = true
+				await _shot("%s_%s_%02d" % [kind, view, roundi(p * 100.0)])
+			while rifle.is_reloading:
+				await get_tree().physics_frame
+			await _frames(10)
+	print("bolt locked after: ", vm.bolt_locked, " dropped: ", get_tree().get_nodes_in_group(&"dropped_magazine").size())
 
 
 func _build_stage() -> void:

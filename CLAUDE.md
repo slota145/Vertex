@@ -32,7 +32,7 @@ xvfb-run -a blender -b -P tools/blender/build_ar7.py -- [--render katalog]   # -
 xvfb-run -a blender -b -P tools/blender/build_arms.py -- [--render katalog]  # -> assets/models/characters/fpp_arms.glb (ręce FPP)
 # Szybkie zrzuty rąk z karabinem (prosta scena, ~12 s; biodro, celowanie, zbliżenia chwytów):
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
-    res://tools/capture/hands.tscn -- --out=/katalog
+    res://tools/capture/hands.tscn -- --out=/katalog [--reload]   # --reload: klatki obu przeładowań (gracz + z boku)
 
 # Eksport (szablony 4.7.2 muszą być zainstalowane)
 godot --headless --export-debug "Windows" build/windows/Vertex.exe
@@ -54,7 +54,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), klucz debug Androida
@@ -141,7 +141,15 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `on_fired(odstęp strzałów, ostatni nabój)`, `_update_viewmodel` co klatkę `animate(delta, pasek, spust, postęp
   przeładowania)`: cykl zamka, zaczep zamka po ostatnim naboju (`bolt_locked`, zwalnia go przeładowanie albo naboje),
   pokrywa okna wyrzutowego otwiera się przy pierwszym strzale, spust, nagrzewanie rdzenia, pasek na magazynku
-  (czerwony ≤ 25%), proste wypadnięcie/wsunięcie magazynka. Kadr ustawia `player.tscn` (węzeł Rifle):
+  (czerwony ≤ 25%).
+  **Przeładowanie** = `RifleReload` (`scripts/weapons/rifle_reload.gd`, ścieżki kluczy w postępie 0..1):
+  TACTICAL (`reload_time`) i EMPTY (`reload_time × WeaponData.reload_empty_mult`, gdy magazynek pusty albo
+  zamek na zaczepie; `HitscanWeapon.is_empty_reload()`, `get_reload_duration()`). Klucze lewej dłoni
+  [czas, źródło &"handguard"/&"pouch"/&"mag"/&"knob", poza, przesunięcie, obrót°] (chwyty `MAG_HAND_L`,
+  `KNOB_L`, `POUCH_L` w `RifleViewmodel`), stan magazynka (gun/hand/hidden; w dłoni ustawia go `drive_arms()`
+  z rozwiązanego nadgarstka), przechył broni (`position`/`rotation` węzła modelu), narzucone położenie zamka
+  i zdarzenia z dźwiękami (`mag_out`, `drop` = kopia magazynka jako `RigidBody3D` w grupie `dropped_magazine`,
+  `mag_new` = pasek pokazuje nowy magazynek, `mag_in`, `bolt_pull`, `bolt_release`). Kadr ustawia `player.tscn` (węzeł Rifle):
   `hip_position`, `hip_rotation_deg`, `ads_position` (y = −`sight_eye.y`), `model_scale = 1`, `viewmodel_fov`
   (osobny FOV broni: węzeł `_view_space` ze skalą x/y = tan(fov kamery/2) / tan(vm/2)). Strzelba to jeszcze bryły.
 - **Ręce FPP** = `FppArms` (`scripts/weapons/fpp_arms.gd`, `HitscanWeapon.get_arms()`, dziecko `_view_space`):
