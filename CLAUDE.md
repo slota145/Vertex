@@ -31,11 +31,17 @@ python3 tools/blender/trace_ar7.py                    # profile części AR-7 z 
 xvfb-run -a blender -b -P tools/blender/build_ar7.py -- [--render katalog]   # -> assets/models/weapons/rifle_ar7.glb (+ podglądy EEVEE)
 xvfb-run -a blender -b -P tools/blender/build_arms.py -- [--render katalog]  # -> assets/models/characters/fpp_arms.glb (ręce FPP)
 python3 tools/blender/trace_sg12.py && xvfb-run -a blender -b -P tools/blender/build_sg12.py -- [--render katalog]  # strzelba SG-12 (E12/E12b)
+xvfb-run -a blender -b -P tools/blender/build_katana.py -- [--render katalog]  # -> assets/models/weapons/katana.glb
+python3 tools/blender/trace_p4.py && xvfb-run -a blender -b -P tools/blender/build_p4.py -- [--render katalog]  # pistolet P-4 (E13)
+python3 tools/blender/trace_long_guns.py   # profile DM-5/SR-9 (E14/E15), potem build_dm5.py / build_sr9.py (wspólne long_gun_kit.py)
 # Wrogowie (wspólne kończyny tools/blender/limb_kit.py) -> assets/models/enemies/<nazwa>.glb:
 xvfb-run -a blender -b -P tools/blender/build_{guard,hound,drone,turret,mech,transmitter}.py -- [--render katalog]
 # Szybkie zrzuty rąk z karabinem (prosta scena, ~12 s; biodro, celowanie, zbliżenia chwytów):
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
     res://tools/capture/hands.tscn -- --out=/katalog [--reload | --fire | --shotgun [--quick]]   # --reload: klatki obu przeładowań, --fire: seria (łuski), --shotgun: strzelba
+# Katana, pistolet, DM-5/SR-9 w dłoniach (podgląd bez rozgrywki):
+#   katana.tscn -- --out=/katalog [--quick] [--no-side];  pistol.tscn -- --out=/katalog [--quick|--ortho]
+#   long_guns.tscn -- --gun=dm5|sr9 --out=/katalog [--quick|--reload]
 # Jeden wróg na pustej scenie (przód, bok, tył, 3/4, z góry; --damage = zrzut po każdej odstrzelonej części):
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
     res://tools/capture/enemy.tscn -- --enemy=guard|hound|drone|turret|mech|transmitter --out=/katalog [--damage]
@@ -64,7 +70,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), klucz debug Androida
@@ -166,6 +172,11 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Wspólna baza modeli broni = `WeaponViewmodel` (`scripts/weapons/weapon_viewmodel.gd`). **Strzelba** =
   `ShotgunViewmodel` (`assets/models/weapons/shotgun_sg12.glb`, `HitscanWeapon.get_shotgun_viewmodel()`): cykl pompki,
   `action_open`, ładowanie po naboju `ShotgunReload` (pozy palców `&"shell"`, `&"thumb_push"` w `FppArms`), kadr w węźle Shotgun.
+  **Jeszcze bez rozgrywki** (tylko podgląd i testy): pistolet P-4 = `PistolViewmodel` (`pistol_p4.glb`, `slide_locked`,
+  chwyty `grip_r`/`support_l`) + `PistolReload` (TACTICAL/EMPTY) w `PistolPreview`; DM-5 = `DmrViewmodel`, SR-9 =
+  `SniperViewmodel` (zamek w 4 krokach, `is_busy()`, klapki lunety) na bazie `LongGunViewmodel` z kluczami `ReloadTrack`,
+  podgląd `ViewmodelPreview` (luneta: przy pełnym celowaniu model znika, maska + siatka, `is_scoped()`). Instrukcje
+  wpięcia w `HitscanWeapon` są w nagłówkach `pistol_preview.gd` i `viewmodel_preview.gd`.
 - **Ręce FPP** = `FppArms` (`scripts/weapons/fpp_arms.gd`, `HitscanWeapon.get_arms()`, dziecko `_view_space`):
   sztywne człony z `assets/models/characters/fpp_arms.glb` (skrypt `tools/blender/build_arms.py`: rękaw B1,
   rękawica E8; węzły `upper_s`, `fore_s`, `hand_s`, palce `{thumb,index,middle,ring,pinky}_{1..3}_s`, s = r/l,
@@ -187,6 +198,10 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `Player.take_damage(amount, from, source)` → `Weapon.filter_damage(amount, from, source)` — trafienie ze
   źródłem (`Enemy._shoot`, ugryzienie psa) w oknie = 0 obrażeń, sygnał `parried`, `Enemy.parry_reflects()`
   (strzał wraca: `_reflect_shot`) i `Enemy.on_parried(stagger)` (pies: odrzut + RECOVER). Bez źródła (wybuchy) nie da się.
+  Model w dłoni = `KatanaViewmodel` (`scripts/weapons/katana_viewmodel.gd`, `katana.glb`, ręce `FppArms` na rękojeści,
+  `_view_space` z `viewmodel_fov`): pozy [chwyt, ostrze, krawędź], klucze `SLASH_KEYS`/`AIR_KEYS`/`RIPOSTE_KEYS`, blok =
+  lewa dłoń na grzbiecie, `on_thrown`/`on_caught`; `MeleeWeapon` ustawia `vm.mode`, woła `animate()` i `drive_arms()`.
+  Ślad = wstęga `blade_base`→`blade_tip`; `SLASHES` trzyma już tylko kierunki cięć. `KatanaThrow` używa tego samego glb.
   **Cięcie w locie**: `can_air_slash()` (w powietrzu, linka albo `air_slash_min_speed`) → `_start_air_slash()`,
   co klatkę `_air_sweep()` (kula `air_slash_radius` wokół gracza, każdy wróg raz, `_air_hit`).
 - Wrogowie dziedziczą po `Enemy` (`scripts/enemies/enemy.gd`, CharacterBody3D w grupie `enemies`): części
@@ -226,7 +241,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
     (`scripts/enemies/mech_rocket.gd`: lot po łuku Béziera, wybuch obszarowy, usuwa swój krąg). Części: płyty
     `plate_front/l/r` (×0,3, zasłaniają rdzeń), `core` (krytyk, zabija), `vent` z tyłu (krytyk ×2, nie do
     zniszczenia), `sensor` (→ `blind`), `arm_r` (karabin), `pod` (→ bez rakiet; podczas ładowania wybucha i rani
-    mecha), `leg_l/r` (→ `crippled`, klęka). Spawn `_spawn_mechs()` po sieci (`mech_count`, `mech_min_roof`,
+    mecha), `leg_l/r` (→ `crippled`, klęka), `arm_l` i `pelvis` (×0,5, nie do zniszczenia); strefy rąk i nóg idą za animacją. Spawn `_spawn_mechs()` po sieci (`mech_count`, `mech_min_roof`,
     `mech_spacing`, ziarno `+ 1010`). HUD: pasek zdrowia walczącego mecha (`_draw_boss_bar`).
   - **Strażnicy we wnętrzach**: sieć ma też podłogi pięter `floors` (ROOM i TUNNEL; parapet okna = osłona LOW),
     łącza przez każde drzwi (poza balkonowymi) i po wszystkich kładkach (także „door”).
