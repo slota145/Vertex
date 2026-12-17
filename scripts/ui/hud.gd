@@ -133,6 +133,8 @@ func _draw() -> void:
 	_draw_hit_markers(center)
 	if _player.is_pendulum():
 		_text(center + Vector2(-100, 80), "WAHADŁO", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, COLOR_ACTIVE)
+	if _player.is_slingshot_ready():
+		_text(center + Vector2(-100, 104), "PROCA", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color(1.0, 0.6, 0.25))
 	for hook: GrappleHook in _player.get_hooks():
 		_draw_hook_reticle(hook)
 	_draw_gas_bar()

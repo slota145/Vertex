@@ -24,6 +24,7 @@ func _run() -> void:
 	await _weak_point_shot(player, out_dir)
 	await _melee_perk_shot(player, out_dir)
 	await _psi_perk_shots(player, out_dir)
+	await _ground_pound_shot(player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -523,6 +524,54 @@ func _psi_perk_shots(player: Player, out_dir: String) -> void:
 	Inventory.skills.erase("psi_barrier")
 	guard.global_transform = home
 	guard.set_physics_process(true)
+	await _physics_frames(10)
+
+
+## Uderzenie z powietrza: pierścień fali w połowie rozchodzenia się, strażnik odrzucony.
+func _ground_pound_shot(player: Player, out_dir: String) -> void:
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard == null:
+		return
+	var home: Transform3D = guard.global_transform
+	var start: Transform3D = player.global_transform
+	Inventory.skills["mob_ground_pound"] = 3
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	var ground: Vector3 = player.global_position
+	guard.global_position = ground + forward * 4.0
+	guard.look_at(Vector3(ground.x, guard.global_position.y, ground.z))
+	guard.max_health = 100000.0
+	await _physics_frames(3)
+	player.global_position = ground + Vector3.UP * 6.0 - forward * 1.5
+	player.velocity = Vector3.ZERO
+	_aim_at(player, ground + forward * 4.0)
+	var landed: Array[bool] = [false]
+	var on_pound := func(_height: float, _hits: int) -> void:
+		landed[0] = true
+		get_tree().paused = true
+	player.ground_pounded.connect(on_pound)
+	await _physics_frames(1)
+	Input.action_press(&"crouch")
+	for i: int in 120:
+		await get_tree().physics_frame
+		if landed[0]:
+			break
+	Input.action_release(&"crouch")
+	player.ground_pounded.disconnect(on_pound)
+	_aim_at(player, guard.global_position + Vector3.UP * 0.4)
+	for child: Node in player.get_parent().get_children():
+		var ring := child as MeshInstance3D
+		if ring != null and ring.mesh is TorusMesh:
+			ring.scale = Vector3(5.0, 1.0, 5.0)
+			((ring.mesh as TorusMesh).material as StandardMaterial3D).albedo_color.a = 0.7
+	await _frames(2)
+	await _shot(out_dir + "/shot_ground_pound.png")
+	get_tree().paused = false
+	Inventory.skills.erase("mob_ground_pound")
+	await _physics_frames(60)
+	guard.global_transform = home
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
 	await _physics_frames(10)
 
 

@@ -3,6 +3,8 @@ extends Node3D
 ## Jedna linka z hakiem zamontowana na biodrze gracza.
 ## Gracz woła `tick()`, `apply_forces()` i `get_correction()` ze swojej pętli fizyki,
 ## żeby kolejność obliczeń była pod jego kontrolą.
+## Nowy strzał czeka, aż hak wróci do biodra (wciśnięcie jest zapamiętane); z perkiem Podwójne linki
+## (`instant_refire`) nowy hak wylatuje od razu z biodra, a `flight_mult` przyspiesza jego lot.
 
 enum State { IDLE, FLYING, ATTACHED, RETRACTING }
 
@@ -33,12 +35,17 @@ var target_point: Vector3 = Vector3.ZERO
 var target_distance: float = 0.0
 ## Tryb wahadła: linka trzyma długość (bez zwijania i przyciągania), tylko nie daje się oddalić.
 var held: bool = false
+## Podwójne linki: nowy hak od razu z biodra (bez czekania na powrót starego) i mnożnik prędkości lotu.
+var instant_refire: bool = false
+var flight_mult: float = 1.0
 
 var _body: CharacterBody3D
 var _camera: Camera3D
 var _hook_pos: Vector3 = Vector3.ZERO
 var _goal: Vector3 = Vector3.ZERO
 var _will_attach: bool = false
+## Strzał wciśnięty, gdy hak jeszcze wracał: wystrzeli po powrocie.
+var _fire_queued: bool = false
 var _rope: MeshInstance3D
 var _head: MeshInstance3D
 
@@ -77,8 +84,11 @@ func get_display_distance() -> float:
 func fire() -> void:
 	if state == State.FLYING or state == State.ATTACHED:
 		return
-	if state == State.IDLE:
-		_hook_pos = get_hip_position()
+	if state == State.RETRACTING and not instant_refire:
+		_fire_queued = true
+		return
+	_fire_queued = false
+	_hook_pos = get_hip_position()
 	if has_target:
 		_goal = target_point
 		_will_attach = true
@@ -89,15 +99,21 @@ func fire() -> void:
 
 
 func release() -> void:
+	_fire_queued = false
 	if state == State.FLYING or state == State.ATTACHED:
 		state = State.RETRACTING
+
+
+## Czy strzał czeka na powrót haka.
+func is_fire_queued() -> bool:
+	return _fire_queued
 
 
 func tick(delta: float) -> void:
 	_update_targeting()
 	match state:
 		State.FLYING:
-			_hook_pos = _hook_pos.move_toward(_goal, hook_speed * delta)
+			_hook_pos = _hook_pos.move_toward(_goal, hook_speed * flight_mult * delta)
 			if _hook_pos.distance_to(_goal) < 0.01:
 				if _will_attach:
 					state = State.ATTACHED
@@ -114,6 +130,8 @@ func tick(delta: float) -> void:
 			_hook_pos = _hook_pos.move_toward(hip, retract_speed * delta)
 			if _hook_pos.distance_to(hip) < 0.3:
 				state = State.IDLE
+				if _fire_queued:
+					fire()
 
 
 ## Zwija linkę, przyciąga gracza i usuwa prędkość „od haka”, gdy linka jest napięta.

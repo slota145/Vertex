@@ -7,7 +7,8 @@ extends Weapon
 ## wszystko wokół gracza, z premią za prędkość.
 ## Perki drzewka: Dalszy doskok (`melee_long_lunge`), Ściana stali (`melee_steel_wall`),
 ## Kontra (`melee_riposte`: po paradzie następne cięcie jest natychmiastowe i krytyczne),
-## Ładowany cios (`melee_charged`: kliknięcie tnie, trzymanie po cięciu ładuje potężny cios),
+## Kombinacja powstaje tylko z kolejnych kliknięć (trzymanie ognia nie powtarza cięć).
+## Ładowany cios (`melee_charged`: trzymanie po cięciu ładuje potężny cios),
 ## Egzekucja (`melee_execute`: rozbrojony albo ledwo żywy wróg ginie od jednego cięcia)
 ## i Łańcuch (`melee_chain`: po zabiciu następne cięcie doskakuje daleko i obraca kamerę do celu).
 ## Cięcie trafia w część wroga najbliższą celownikowi, więc da się celować w głowę
@@ -183,15 +184,7 @@ func tick(delta: float) -> void:
 	if _charge_t >= 0.0:
 		_update_charge(delta)
 		return
-	if Inventory.get_skill_level(&"melee_charged") > 0:
-		_update_fire_charged()
-		return
-	# Trzymanie przycisku łączy cięcia w kombinację (wygodne na telefonie).
-	if Input.is_action_pressed("fire") and not is_aiming and _cooldown <= 0.0 and _swing_t < 0.0:
-		if can_air_slash():
-			_start_air_slash()
-		else:
-			_start_swing()
+	_update_fire()
 
 
 func equip() -> void:
@@ -586,8 +579,9 @@ func _on_executed(enemy: Enemy, point: Vector3) -> void:
 	executed.emit(enemy)
 
 
-## Perk ładowanego ciosu: kliknięcie = cięcie (kombinacja tylko z kliknięć), trzymanie po cięciu ładuje cios.
-func _update_fire_charged() -> void:
+## Kliknięcie = cięcie (kombinacja tylko z kolejnych kliknięć, trzymanie nie powtarza cięć);
+## z perkiem Ładowany cios trzymanie po cięciu ładuje cios.
+func _update_fire() -> void:
 	if is_aiming or _swing_t >= 0.0 or _cooldown > 0.0:
 		return
 	if _fire_queue > 0.0:
@@ -596,7 +590,7 @@ func _update_fire_charged() -> void:
 			_start_air_slash()
 		else:
 			_start_swing()
-	elif Input.is_action_pressed("fire") and not can_air_slash():
+	elif Input.is_action_pressed("fire") and not can_air_slash() and Inventory.get_skill_level(&"melee_charged") > 0:
 		_charge_t = 0.0
 		_charge_sound.play()
 

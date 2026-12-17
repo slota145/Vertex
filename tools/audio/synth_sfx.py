@@ -408,6 +408,26 @@ def katana_execute() -> np.ndarray:
     return slice_ + ring + low
 
 
+def slingshot() -> np.ndarray:
+    """Proca: napięta linka puszcza — trzask i rosnący świst."""
+    d = 0.6
+    t = t_axis(d)
+    snap = highpass(noise(d), 2000) * env(t, 0.015) * 0.9
+    rise = sweep(t, 300, 1100, 0.15) * np.clip(t / 0.02, 0, 1) * np.exp(-t / 0.2) * 0.45
+    air = lowpass(noise(d), 3000) * np.clip(t / 0.04, 0, 1) * np.exp(-t / 0.18) * 0.8
+    return snap + rise + air
+
+
+def ground_pound() -> np.ndarray:
+    """Uderzenie z powietrza: głuchy, ciężki huk i kruszący się beton."""
+    d = 1.0
+    t = t_axis(d)
+    boom = sweep(t, 110, 32, 0.18) * env(t, 0.35, 0.002) * 1.2
+    crack = lowpass(noise(d), 4000) * env(t, 0.06, 0.001) * 0.9
+    rubble = lowpass(highpass(noise(d), 300), 2000) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.3) * 0.4
+    return boom + crack + rubble
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -446,3 +466,5 @@ if __name__ == "__main__":
     save("katana_charge", katana_charge(), 0.55)
     save("katana_heavy", katana_heavy(), 0.9)
     save("katana_execute", katana_execute(), 0.85)
+    save("slingshot", slingshot(), 0.75)
+    save("ground_pound", ground_pound(), 0.95)
