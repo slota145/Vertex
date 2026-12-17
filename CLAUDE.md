@@ -50,7 +50,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), klucz debug Androida
@@ -62,7 +62,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III broni palnej i walki wręcz)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III broni palnej, walki wręcz i psioniki)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -343,6 +343,20 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `THROW_RANGE[poziom]` albo ściany, wraca do `get_catch_point()` (bezpiecznik `MAX_BACK_TIME`), kula `HIT_RADIUS`
   tnie każdą część raz na odcinek → `throw_hit()` → `_cut()` (× wartość, części × `THROW_PART_MULT`). W locie
   katana nie tnie i nie blokuje; ponowne R = `recall()`. HUD: „[R] PRZYWOŁAJ OSTRZE”.
+  Próg III psioniki: `psi_black_hole` = `PsiBlackHole` (`scripts/player/psi_black_hole.gd`, w `Fx.container()`,
+  stawia `_place_black_hole`: promień pod celownikiem, `BLACK_HOLE_HEIGHT` nad podłogą): co klatkę
+  `Enemy.apply_pull(pull, stun, damage)` (lot bez AI jak odrzut, ale wysokość upadku od miejsca złapania;
+  pole znosi grawitację), co `bh_tick` obrażenia, po `bh_duration` `_collapse()` = `apply_push` na zewnątrz,
+  sygnał `collapsed(hits)`. `psi_hijack`: `Enemy.can_be_hijacked()` (wieżyczka z lufą, dron w PATROL/COMBAT),
+  `hijack(duration)` → `_update_sight` woła `_update_hijack` (cel `_ally_target` = najbliższy widoczny wróg co
+  `HIJACK_RETARGET`; `_target_pos/_eye/_velocity` celują w niego), `_shoot` → `_shoot_ally()` (maska 1|8,
+  części innych wrogów × `hijack_damage_mult`, gracza nigdy), koniec czasu → `_overload()` (wybuch, `_die`
+  = łup i XP). `PsiAbilities.get_hijacked()`; HUD `_draw_psi_effects` (znacznik z czasem, krzyżyk na celu).
+  `psi_gravity_walk`: buff `PsiAbilities.is_gravity_walk()` (`_gravity_left`) → `Player._update_wall_walk`
+  (przed biegiem po ścianie; `is_wall_walking()`, `get_wall_walk_normal()`): „do przodu” przy ścianie przykleja,
+  ruch = widok rzutowany na ścianę (`_wall_walk_forward`), narożniki (wewnętrzny promieniem w kierunku ruchu,
+  zewnętrzny `_wall_walk_around_corner`), koniec ściany u góry wybija na dach, skok odbija, `_wall_running`
+  = bez grawitacji, przechył kamery `wall_walk_tilt_deg`.
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
   `get_reserve(ammo_type)`/`set_reserve`; `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka.

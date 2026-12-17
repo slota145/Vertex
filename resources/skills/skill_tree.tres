@@ -214,10 +214,10 @@ id = &"psi_black_hole"
 title = "Czarna dziura"
 path = &"psi"
 tier = 3
-description = "Pole grawitacyjne wsysa wrogów, rani i wytrąca z równowagi."
-values = PackedFloat32Array(1.0)
+description = "Pole grawitacyjne tam, gdzie patrzysz (do 30 m): przez 3 s wsysa wrogów i unosi ich w powietrzu, raniąc, a na koniec zapada się z wybuchem, który ich rozrzuca (z dachu — w przepaść). Wieżyczki tylko rani. Koszt 45 psi."
+level_descriptions = PackedStringArray("Promień 7 m", "Promień 9 m", "Promień 11 m")
+values = PackedFloat32Array(7.0, 9.0, 11.0)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_hijack"]
 script = ExtResource("2_skill")
@@ -225,10 +225,10 @@ id = &"psi_hijack"
 title = "Przejęcie maszyny"
 path = &"psi"
 tier = 3
-description = "Wieżyczka albo dron walczy przez chwilę po twojej stronie."
-values = PackedFloat32Array(1.0)
+description = "Wieżyczka albo dron pod celownikiem (do 35 m) strzela przez chwilę do innych wrogów (×3 obrażeń), a potem przeciąża się i wybucha, raniąc wrogów obok. Łup i XP jak za zabicie. Koszt 50 psi."
+level_descriptions = PackedStringArray("Przejęcie na 6 s", "Przejęcie na 9 s", "Przejęcie na 12 s")
+values = PackedFloat32Array(6.0, 9.0, 12.0)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_gravity_walk"]
 script = ExtResource("2_skill")
@@ -236,10 +236,10 @@ id = &"psi_gravity_walk"
 title = "Zakrzywienie grawitacji"
 path = &"psi"
 tier = 3
-description = "Ściany budynków stają się podłogą."
-values = PackedFloat32Array(1.0)
+description = "Przez kilka sekund ściany budynków stają się podłogą: „do przodu” przy ścianie przykleja cię do niej i chodzisz po niej w każdą stronę (względem wzroku), możesz strzelać. Skok odrywa od ściany. Koszt 40 psi."
+level_descriptions = PackedStringArray("Działa 6 s", "Działa 9 s", "Działa 12 s")
+values = PackedFloat32Array(6.0, 9.0, 12.0)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_time_slow"]
 script = ExtResource("2_skill")
