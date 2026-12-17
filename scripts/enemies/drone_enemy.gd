@@ -75,6 +75,9 @@ func _physics_process(delta: float) -> void:
 	_spin_blades(delta)
 	if not _find_player():
 		return
+	if _update_knockback(delta):
+		_update_pose(delta)
+		return
 	match mode:
 		Mode.PATROL:
 			_update_sight(delta)

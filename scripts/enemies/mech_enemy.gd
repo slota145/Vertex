@@ -89,6 +89,8 @@ var _base_track: float = 0.0
 
 
 func _ready() -> void:
+	# Ciężki: psi-pchnięcie ledwo go przesuwa.
+	knockback_resist = 0.75
 	_base_spread = base_spread_deg
 	_base_sight = sight_range
 	_base_track = track_range
@@ -97,6 +99,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _dead or not _find_player():
+		return
+	if _update_knockback(delta):
 		return
 	if network == null and not _network_checked:
 		_try_join_network()

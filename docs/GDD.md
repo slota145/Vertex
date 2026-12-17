@@ -217,11 +217,14 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   przycisków (gaz, kucanie, linki), więc nie zajmuje slotów.
 - **Kolejność:** najpierw system (XP, poziomy, okno drzewka, zapis, reset) + po 2–3 perki z każdej ścieżki
   (⭐ = etap 1), potem kolejne etapy po jednej ścieżce.
-- **Stan:** ✅ system (XP, poziomy, zakładka ROZWÓJ w bazie, zapis, reset) i perki ⭐ broni palnej i walki
-  wręcz. 🚧 Część 2 etapu 1: pasek psi, sloty zdolności i perki ⭐ psioniki i mobilności.
+- **Stan:** ✅ etap 1: system (XP, poziomy, zakładka ROZWÓJ w bazie, zapis, reset), pasek psi-energii,
+  2 sloty aktywnych zdolności (Z/X, na padzie prawa gałka i „share”, na telefonie PSI 1/2) i wszystkie perki ⭐.
+  Ultimate i jego przycisk dojdą razem ze Spowolnieniem czasu.
 - **Liczby (start, do strojenia):** poziom L→L+1 = 100·L^1,25 XP; strażnik 20 XP, pies 15, dron 25, wieżyczka 30,
   mech 250, elita ×3, zlecenie 250, dostawa: moduł 5–40 wg rzadkości + 1 XP za 5 złomu.
   Reset: 100 kr + 30 kr × poziom postaci.
+  Psi: 100 energii, odnowa 7/s po 1 s, +15 za zabicie; pchnięcie 35 (odnowienie 1,5 s), skok 30 (2 s).
+  Dash gazem: 30 gazu, okno podwójnego kliknięcia 0,3 s. Wślizg: od 7,5 m/s.
 
 ### Broń palna
 | Próg | Perk |

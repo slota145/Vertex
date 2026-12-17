@@ -71,6 +71,12 @@ func _ready() -> void:
 	var gas_can: TouchButton = _add_button(&"use_gas_can", "GAZ+", Vector2(0, 1), Vector2(170, -610), 50.0, false)
 	gas_can.enabled_check = func() -> bool: return Inventory.gas_cans > 0
 	Inventory.shop_changed.connect(queue_redraw)
+	# Aktywne zdolności psioniki: widoczne, gdy w slocie coś jest.
+	var ability_1: TouchButton = _add_button(&"ability_1", "PSI 1", Vector2(1, 1), Vector2(-170, -620), 55.0, false)
+	ability_1.enabled_check = func() -> bool: return Inventory.get_ability(0) != &""
+	var ability_2: TouchButton = _add_button(&"ability_2", "PSI 2", Vector2(1, 1), Vector2(-400, -510), 55.0, false)
+	ability_2.enabled_check = func() -> bool: return Inventory.get_ability(1) != &""
+	Inventory.skills_changed.connect(queue_redraw)
 
 
 func _process(_delta: float) -> void:

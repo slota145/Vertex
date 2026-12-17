@@ -45,6 +45,9 @@ const SHOP: ShopData = preload("res://resources/shop/shop.tres")
 const CRAFTING: CraftingData = preload("res://resources/loot/crafting.tres")
 const RESISTANCE: ResistanceData = preload("res://resources/resistance/resistance.tres")
 const SKILLS: SkillTreeData = preload("res://resources/skills/skill_tree.tres")
+const PSI: PsiData = preload("res://resources/skills/psi.tres")
+## Sloty aktywnych zdolności (akcje `ability_1`, `ability_2`).
+const ABILITY_SLOTS: int = 2
 const SAVE_VERSION: int = 1
 
 ## Ścieżkę i zapisywanie można zmienić w testach.
@@ -88,6 +91,8 @@ var collector_job: Dictionary = {}
 var xp: int = 0
 ## id perku (String) -> poziom
 var skills: Dictionary = {}
+## id aktywnej zdolności w każdym slocie ("" = pusty).
+var ability_slots: Array[String] = ["", ""]
 
 var _rng := RandomNumberGenerator.new()
 
@@ -682,6 +687,39 @@ func buy_skill(id: StringName) -> bool:
 	if skill_block_reason(id) != "":
 		return false
 	skills[String(id)] = get_skill_level(id) + 1
+	# Nowa aktywna zdolność trafia do pierwszego wolnego slotu.
+	if SKILLS.get_skill(id).active and get_ability_slot(id) < 0:
+		var empty: int = ability_slots.find("")
+		if empty >= 0:
+			ability_slots[empty] = String(id)
+	skills_changed.emit()
+	_autosave()
+	return true
+
+
+func get_psi_data() -> PsiData:
+	return PSI
+
+
+## Zdolność w slocie (&"" = pusty).
+func get_ability(slot: int) -> StringName:
+	return StringName(ability_slots[slot]) if slot >= 0 and slot < ABILITY_SLOTS else &""
+
+
+## Slot, w którym jest zdolność (-1 = nie ma jej w slotach).
+func get_ability_slot(id: StringName) -> int:
+	return ability_slots.find(String(id))
+
+
+## Wkłada wykupioną aktywną zdolność do slotu (zamienia się miejscami, jeśli była w drugim).
+func set_ability(slot: int, id: StringName) -> bool:
+	var skill: SkillData = SKILLS.get_skill(id)
+	if slot < 0 or slot >= ABILITY_SLOTS or skill == null or not skill.active or get_skill_level(id) <= 0:
+		return false
+	var previous: int = get_ability_slot(id)
+	if previous >= 0:
+		ability_slots[previous] = ability_slots[slot]
+	ability_slots[slot] = String(id)
 	skills_changed.emit()
 	_autosave()
 	return true
@@ -705,6 +743,7 @@ func respec() -> bool:
 		return false
 	spend_credits(get_respec_price())
 	skills.clear()
+	ability_slots = ["", ""]
 	skills_changed.emit()
 	shop_changed.emit()
 	_autosave()
@@ -822,6 +861,7 @@ func reset() -> void:
 	collector_job = {}
 	xp = 0
 	skills.clear()
+	ability_slots = ["", ""]
 	stash_mods.clear()
 	stash_scrap = 0
 	stash_credits = 0
@@ -864,6 +904,7 @@ func save_game() -> void:
 	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo, "shells": shells,
 			"stash_keycards": stash_keycards, "influence": influence, "projects": projects,
 			"safehouses": safehouses, "collector": job, "xp": xp, "skills": skills,
+			"ability_slots": ability_slots,
 			"medkits": medkits, "gas_cans": gas_cans, "upgrades": upgrades, "shop_offer": offer,
 			"stash_credits": stash_credits, "stash_mods": stash,
 			"equipped": slots_data}
@@ -897,6 +938,13 @@ func load_game() -> void:
 		var skill: SkillData = SKILLS.get_skill(StringName(str(id)))
 		if skill != null:
 			skills[str(id)] = clampi(int(saved_skills[id]), 0, skill.get_max_level())
+	ability_slots = ["", ""]
+	var saved_slots: Array = data.get("ability_slots", []) as Array
+	for i: int in mini(saved_slots.size(), ABILITY_SLOTS):
+		var slotted := StringName(str(saved_slots[i]))
+		var active: SkillData = SKILLS.get_skill(slotted)
+		if active != null and active.active and get_skill_level(slotted) > 0:
+			ability_slots[i] = String(slotted)
 	safehouses.clear()
 	for index: Variant in data.get("safehouses", []) as Array:
 		safehouses.append(int(index))

@@ -34,6 +34,10 @@ const SHOTGUN_PUMP: AudioStream = preload("res://assets/audio/sfx/shotgun_pump.w
 const SHELL_INSERT: AudioStream = preload("res://assets/audio/sfx/shell_insert.wav")
 const KATANA_PARRY: AudioStream = preload("res://assets/audio/sfx/katana_parry.wav")
 const KATANA_AIR_SLASH: AudioStream = preload("res://assets/audio/sfx/katana_air_slash.wav")
+const PSI_PUSH: AudioStream = preload("res://assets/audio/sfx/psi_push.wav")
+const PSI_JUMP: AudioStream = preload("res://assets/audio/sfx/psi_jump.wav")
+const GAS_DASH: AudioStream = preload("res://assets/audio/sfx/gas_dash.wav")
+const SLIDE: AudioStream = preload("res://assets/audio/sfx/slide.wav")
 
 const MAX_DECALS: int = 80
 

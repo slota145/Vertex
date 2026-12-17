@@ -12,12 +12,17 @@ const COLOR_CYAN := Color(0.2, 0.9, 1.0)
 const COLOR_ELITE := Color(1.0, 0.78, 0.2)
 const COLOR_ELITE_BODY := Color(0.72, 0.6, 0.32)
 const COLOR_FIRE := Color(1.0, 0.6, 0.2)
+const KNOCKBACK_GRAVITY: float = 22.0
+## Odrzucony wróg, który spadnie tyle metrów poniżej miejsca odrzutu, rozbija się.
+const KNOCKBACK_FALL_DEATH: float = 8.0
 
 @export_group("Stats")
 @export var max_health: float = 120.0
 @export var respawn_time: float = 15.0
 ## Własna tabela łupu (puste = domyślna tabela `LootDropper`).
 @export var loot_table: LootTable
+## Odporność na odrzut (psi-pchnięcie): 0 = pełny odrzut, 1 = nieruchomy.
+@export_range(0.0, 1.0) var knockback_resist: float = 0.0
 
 @export_group("AI")
 ## Zasięg wykrycia spokojnego wroga.
@@ -63,6 +68,10 @@ var _sight_timer: float = 0.0
 var _unseen_time: float = 0.0
 var _part_health_mult: float = 1.0
 var _eye_color: Color = COLOR_CYAN
+## Odrzut: pozostały czas oszołomienia, prędkość i wysokość, z której poleciał.
+var _stun_left: float = 0.0
+var _knock_velocity: Vector3 = Vector3.ZERO
+var _knock_start_y: float = 0.0
 
 
 func _ready() -> void:
@@ -172,6 +181,31 @@ func on_parried(stagger: float) -> void:
 	_set_eye_glow(1.0, Color(1.0, 0.5, 0.12))
 
 
+## Odrzut i oszołomienie (psi-pchnięcie): wróg leci bez kontroli; z krawędzi dachu spada i się rozbija.
+func apply_push(impulse: Vector3, stun: float, damage: float) -> void:
+	if not is_alive():
+		return
+	_alert()
+	if damage > 0.0:
+		var point: Vector3 = get_aim_point()
+		Fx.damage_number(point, damage, false)
+		_health.take_damage(damage, point)
+		if not _health.is_alive():
+			_die(impulse)
+			return
+	if knockback_resist >= 1.0:
+		return
+	_stop_firing()
+	_knock_velocity = impulse * (1.0 - knockback_resist)
+	_stun_left = maxf(_stun_left, stun * (1.0 - knockback_resist * 0.5))
+	_knock_start_y = global_position.y
+	_set_eye_glow(1.0, Color(0.78, 0.5, 1.0))
+
+
+func is_stunned() -> bool:
+	return _stun_left > 0.0
+
+
 ## Alarm z zewnątrz (np. od towarzysza ze stada).
 func alert() -> void:
 	if is_alive():
@@ -212,6 +246,41 @@ func _on_calm() -> void:
 	pass
 
 
+## Lot po odrzucie: podklasy wołają na początku `_physics_process` i kończą klatkę, gdy zwraca true.
+func _update_knockback(delta: float) -> bool:
+	if _stun_left <= 0.0:
+		return false
+	_stun_left -= delta
+	var floating: bool = motion_mode == MOTION_MODE_FLOATING
+	if floating:
+		_knock_velocity *= exp(-2.5 * delta)
+	elif is_on_floor() and _knock_velocity.y <= 0.0:
+		_knock_velocity.y = 0.0
+		var horizontal := Vector3(_knock_velocity.x, 0.0, _knock_velocity.z).move_toward(Vector3.ZERO, 16.0 * delta)
+		_knock_velocity.x = horizontal.x
+		_knock_velocity.z = horizontal.z
+	else:
+		_knock_velocity.y -= KNOCKBACK_GRAVITY * delta
+	velocity = _knock_velocity
+	move_and_slide()
+	if not floating:
+		_knock_velocity.x = velocity.x
+		_knock_velocity.z = velocity.z
+	if global_position.y < _knock_start_y - KNOCKBACK_FALL_DEATH:
+		_stun_left = 0.0
+		_die(Vector3.DOWN * 5.0)
+		return true
+	if _stun_left <= 0.0:
+		velocity = Vector3.ZERO
+		_set_eye_glow(0.0)
+	return true
+
+
+## Zasięg wykrycia spokojnego wroga (Zakrzywienie światła gracza go skraca).
+func get_sight_range() -> float:
+	return sight_range * (1.0 - Inventory.get_skill_value(&"psi_light_bend"))
+
+
 func _update_sight(delta: float) -> void:
 	_sight_timer -= delta
 	if _sight_timer > 0.0:
@@ -225,7 +294,7 @@ func _update_sight(delta: float) -> void:
 	var eye: Vector3 = _get_eye_position()
 	var target: Vector3 = _player.camera.global_position
 	_sees_player = false
-	if eye.distance_to(target) <= (track_range if is_alert else sight_range):
+	if eye.distance_to(target) <= (track_range if is_alert else get_sight_range()):
 		var query := PhysicsRayQueryParameters3D.create(eye, target, 1, [get_rid()])
 		_sees_player = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 	if _sees_player:
@@ -333,6 +402,7 @@ func _respawn() -> void:
 	velocity = Vector3.ZERO
 	_health.reset()
 	_dead = false
+	_stun_left = 0.0
 	is_armed = true
 	is_alert = false
 	_fire_cooldown = 1.0

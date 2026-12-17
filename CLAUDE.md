@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki etapu 1)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (perki broni i walki wręcz)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -257,7 +257,19 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   (`HitscanWeapon.get_hunter_sense_range()`, HUD `_draw_hunter_sense`), `melee_long_lunge` (`_try_lunge`),
   `melee_steel_wall` (`filter_damage`: niższy mnożnik bloku, od poz. 2 szerszy łuk), `melee_riposte` (po paradzie
   `has_riposte()` przez `RIPOSTE_WINDOW`; cięcie bez zamachu, gdy nie ma doskoku, × wartość, `apply_hit(..., force_crit)`,
-  sygnał `riposte_landed`). Psionika i mobilność — część 2 etapu (dane już są, `available = false`).
+  sygnał `riposte_landed`).
+  **Psionika**: `PsiAbilities` (`scripts/player/psi_abilities.gd`, tworzona w `Player._ready`, `Player.psi`):
+  psi-energia (`energy`, odnowa po `regen_delay`, premia za `enemy_killed`), odnowienia, akcje `ability_1`/`ability_2`
+  → `use_slot()` → `use(id)` (`get_block_reason`, sygnały `ability_used`/`ability_failed`). Liczby w `PsiData`
+  (`resources/skills/psi.tres`), poziom perku = mnożnik/wartość. Sloty: `Inventory.ability_slots` (`get_ability`,
+  `set_ability` z zamianą, nowa aktywna zdolność trafia do wolnego slotu; zapis „ability_slots”, reset je czyści).
+  `psi_push` = fala w stożku → `Enemy.apply_push(impulse, stun, damage)`: wróg leci bez AI (`_update_knockback()`,
+  wołane na początku `_physics_process` podklas), spadek > `KNOCKBACK_FALL_DEATH` = śmierć; `knockback_resist`
+  (wieżyczka i nadajnik 1, mech 0,75). `psi_antigrav_jump` = prędkość w górę. `psi_light_bend` = `Enemy.get_sight_range()`.
+  HUD: pasek psi i sloty (`_draw_psi`), dotyk: przyciski PSI 1/2, okno ROZWÓJ: przyciski slotów przy zdolności.
+  **Mobilność** (w `Player`, grupa eksportów „Skill moves”): `mob_long_rope` (`_apply_skills()`: `max_range` linek
+  na `skills_changed`), `mob_gas_dash` (`_update_dash`: drugie wciśnięcie gazu w `dash_window` w powietrzu),
+  `mob_slide` (`_update_slide`, `is_sliding()`: kucanie przy `slide_min_speed` albo lądowanie z kucaniem).
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
   `get_reserve(ammo_type)`/`set_reserve`; `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka.
@@ -320,7 +332,8 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
 `fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3` (3 = strzelba), `inventory`, `pause`,
-`use_medkit` (H / krzyżak góra), `use_gas_can` (G / krzyżak dół).
+`use_medkit` (H / krzyżak góra), `use_gas_can` (G / krzyżak dół), `ability_1` (Z / prawa gałka),
+`ability_2` (X / przycisk „share”/misc).
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).
 `jump` w powietrzu = doładowanie gazem (w kierunku patrzenia, przyspiesza zwijanie linek).
 Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.

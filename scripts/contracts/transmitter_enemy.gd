@@ -9,6 +9,7 @@ var _dish: Node3D
 
 func _ready() -> void:
 	is_armed = false
+	knockback_resist = 1.0
 	respawn_time = 0.0
 	super._ready()
 

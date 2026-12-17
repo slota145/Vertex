@@ -149,10 +149,10 @@ id = &"psi_push"
 title = "Psi-pchnięcie"
 path = &"psi"
 tier = 1
-description = "Fala odpycha wrogów przed tobą; z krawędzi dachu prosto w przepaść."
-values = PackedFloat32Array(1.0)
+description = "Fala odpycha i oszałamia wrogów przed tobą; z krawędzi dachu prosto w przepaść. Koszt 35 psi."
+level_descriptions = PackedStringArray("Fala na 8 m: odrzut i oszołomienie", "Zasięg i siła fali +30%", "Zasięg i siła fali +60%")
+values = PackedFloat32Array(1.0, 1.3, 1.6)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_antigrav_jump"]
 script = ExtResource("2_skill")
@@ -160,10 +160,10 @@ id = &"psi_antigrav_jump"
 title = "Skok antygrawitacyjny"
 path = &"psi"
 tier = 1
-description = "Wybicie bardzo wysoko w górę."
-values = PackedFloat32Array(1.0)
+description = "Wybicie bardzo wysoko w górę, także w locie i na lince. Koszt 30 psi."
+level_descriptions = PackedStringArray("Wybicie na ok. 6 m", "Wybicie na ok. 8 m", "Wybicie na ok. 11 m")
+values = PackedFloat32Array(16.0, 19.0, 22.0)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_light_bend"]
 script = ExtResource("2_skill")
@@ -171,9 +171,9 @@ id = &"psi_light_bend"
 title = "Zakrzywienie światła"
 path = &"psi"
 tier = 1
-description = "Wrogowie dostrzegają cię z dużo mniejszej odległości."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Wrogowie dostrzegają cię z dużo mniejszej odległości (zaalarmowani śledzą normalnie)."
+level_descriptions = PackedStringArray("Zasięg wykrycia wrogów −25%", "Zasięg wykrycia wrogów −40%", "Zasięg wykrycia wrogów −55%")
+values = PackedFloat32Array(0.25, 0.4, 0.55)
 
 [sub_resource type="Resource" id="psi_telekinesis"]
 script = ExtResource("2_skill")
@@ -259,8 +259,8 @@ title = "Dłuższe linki"
 path = &"mobility"
 tier = 1
 description = "Większy zasięg zaczepienia linek."
-values = PackedFloat32Array(1.0)
-available = false
+level_descriptions = PackedStringArray("Zasięg linek +15%", "Zasięg linek +30%", "Zasięg linek +45%")
+values = PackedFloat32Array(0.15, 0.3, 0.45)
 
 [sub_resource type="Resource" id="mob_gas_dash"]
 script = ExtResource("2_skill")
@@ -268,9 +268,9 @@ id = &"mob_gas_dash"
 title = "Dash gazem"
 path = &"mobility"
 tier = 1
-description = "Podwójne szybkie kliknięcie gazu: zryw do przodu albo w wciśniętym kierunku."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Podwójne szybkie kliknięcie gazu: zryw w wciśniętym kierunku albo tam, gdzie patrzysz. Koszt 30 gazu."
+level_descriptions = PackedStringArray("Zryw 18 m/s", "Zryw 22 m/s", "Zryw 26 m/s")
+values = PackedFloat32Array(18.0, 22.0, 26.0)
 
 [sub_resource type="Resource" id="mob_slide"]
 script = ExtResource("2_skill")
@@ -279,8 +279,8 @@ title = "Wślizg"
 path = &"mobility"
 tier = 1
 description = "Kucanie w biegu albo przy lądowaniu = ślizg zachowujący pęd, można strzelać."
-values = PackedFloat32Array(1.0)
-available = false
+level_descriptions = PackedStringArray("Ślizg do 0,7 s", "Ślizg do 1 s", "Ślizg do 1,4 s")
+values = PackedFloat32Array(0.7, 1.0, 1.4)
 
 [sub_resource type="Resource" id="mob_slingshot"]
 script = ExtResource("2_skill")

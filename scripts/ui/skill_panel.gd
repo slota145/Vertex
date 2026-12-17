@@ -6,6 +6,7 @@ extends VBoxContainer
 
 const SKILL_FONT_SIZE: int = 19
 const COLOR_XP := Color(0.55, 0.85, 1.0)
+const SLOT_KEYS: Array[String] = ["Z", "X"]
 const TIER_NAMES: Array[String] = ["PRÓG I", "PRÓG II", "PRÓG III", "ULTIMATE"]
 
 var _header: HBoxContainer
@@ -108,6 +109,8 @@ func _build_path(path: StringName) -> void:
 				title += " · od %d pkt" % needed
 			list.add_child(UiStyle.make_label(title, color if spent >= needed else UiStyle.COLOR_DIM, 20))
 		list.add_child(_make_skill_button(skill, color))
+		if skill.active and Inventory.get_skill_level(skill.id) > 0:
+			list.add_child(_make_slot_row(skill, color))
 
 
 func _make_skill_button(skill: SkillData, color: Color) -> Button:
@@ -135,6 +138,25 @@ func _make_skill_button(skill: SkillData, color: Color) -> Button:
 	button.tooltip_text = skill.description
 	button.pressed.connect(func() -> void: Inventory.buy_skill(skill.id))
 	return button
+
+
+## Przyciski slotów aktywnej zdolności (zaznaczony = zdolność jest w tym slocie).
+func _make_slot_row(skill: SkillData, color: Color) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var current: int = Inventory.get_ability_slot(skill.id)
+	for slot: int in Inventory.ABILITY_SLOTS:
+		var text: String = "SLOT %d" % (slot + 1)
+		if not Platform.is_mobile:
+			text += " [%s]" % SLOT_KEYS[slot]
+		var button: Button = UiStyle.make_button(text, color if slot == current else UiStyle.COLOR_DIM)
+		button.add_theme_font_size_override("font_size", SKILL_FONT_SIZE)
+		button.toggle_mode = true
+		button.button_pressed = slot == current
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(func() -> void: Inventory.set_ability(slot, skill.id))
+		row.add_child(button)
+	return row
 
 
 func _on_respec_pressed() -> void:

@@ -89,6 +89,18 @@ signal weapon_switched(weapon: Weapon)
 ## Upadek poniżej tej wysokości (pod miasto) zabija; łup zostaje w `get_safe_position()`.
 @export var fall_death_y: float = -30.0
 
+@export_group("Skill moves")
+## Dash gazem (perk `mob_gas_dash`): drugie wciśnięcie gazu w tym czasie = zryw; koszt gazu i odnowienie.
+@export var dash_window: float = 0.3
+@export var dash_gas_cost: float = 30.0
+@export var dash_cooldown: float = 0.8
+## Wślizg (perk `mob_slide`): kucanie przy tej prędkości poziomej (w biegu albo przy lądowaniu).
+@export var slide_min_speed: float = 7.5
+## Hamowanie ślizgu (m/s²), premia prędkości na starcie i skręcanie toru (rad/s).
+@export var slide_friction: float = 3.0
+@export var slide_boost: float = 1.5
+@export var slide_steer: float = 1.2
+
 var gas: float = 0.0
 var is_boosting: bool = false
 
@@ -118,6 +130,12 @@ var _step_timer: float = 0.0
 var _base_gas_max: float = 0.0
 var _base_max_health: float = 0.0
 var _pendulum: bool = false
+var _clock: float = 0.0
+var _last_gas_tap: float = -10.0
+var _dash_cooldown: float = 0.0
+var _slide_left: float = 0.0
+var _was_on_floor: bool = true
+var _base_hook_range: float = 0.0
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -129,6 +147,8 @@ var _pendulum: bool = false
 @onready var shotgun: HitscanWeapon = %Shotgun
 ## Tarcza energetyczna (tworzona w `_ready`), pochłania część obrażeń przed zdrowiem.
 var shield: EnergyShield
+## Psi-energia i aktywne zdolności psioniki (tworzone w `_ready`).
+var psi: PsiAbilities
 @onready var health: HealthComponent = %Health
 @onready var _capsule: CapsuleShape3D = collision.shape as CapsuleShape3D
 
@@ -141,6 +161,11 @@ func _ready() -> void:
 	shield = EnergyShield.new()
 	shield.name = "Shield"
 	add_child(shield)
+	psi = PsiAbilities.new()
+	psi.name = "Psi"
+	add_child(psi)
+	psi.setup(self)
+	_base_hook_range = hook_left.max_range
 	_apply_upgrades()
 	gas = gas_max
 	camera.fov = base_fov
@@ -155,6 +180,8 @@ func _ready() -> void:
 	Inventory.equipped_changed.connect(_on_equipped_changed)
 	health.died.connect(_on_died)
 	Inventory.shop_changed.connect(_apply_upgrades)
+	Inventory.skills_changed.connect(_apply_skills)
+	_apply_skills()
 	set_spawn(global_transform)
 	if not Platform.is_mobile:
 		_set_mouse_captured(true)
@@ -183,6 +210,8 @@ func _physics_process(delta: float) -> void:
 		use_medkit()
 	if Input.is_action_just_pressed("use_gas_can"):
 		use_gas_can()
+	_clock += delta
+	psi.tick(delta)
 	current_weapon.tick(delta)
 	_update_recoil(delta)
 	if _mantling:
@@ -215,7 +244,8 @@ func _physics_process(delta: float) -> void:
 	elif wall_handled:
 		pass
 	elif on_floor and not attached:
-		_move_ground(wish, delta)
+		if not _update_slide(wish, delta):
+			_move_ground(wish, delta)
 	else:
 		_move_air(wish, attached, delta)
 
@@ -224,6 +254,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 	if on_floor and Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
+	_update_dash(on_floor, wish, delta)
 
 	_update_boost(on_floor, delta, zipping)
 	zipping = zipping and is_boosting
@@ -246,6 +277,7 @@ func _physics_process(delta: float) -> void:
 		if correction != Vector3.ZERO:
 			move_and_collide(correction)
 
+	_was_on_floor = is_on_floor()
 	if not is_on_floor():
 		_try_mantle(input_dir)
 	elif not _mantling:
@@ -271,6 +303,11 @@ func is_pendulum() -> bool:
 ## Czy kapsuła jest obniżona (kucanie albo brak miejsca, żeby wstać).
 func is_crouching() -> bool:
 	return _capsule.height < stand_height - 0.05
+
+
+## Wślizg (perk `mob_slide`).
+func is_sliding() -> bool:
+	return _slide_left > 0.0
 
 
 func is_mantling() -> bool:
@@ -415,8 +452,10 @@ func respawn() -> void:
 	_mantling = false
 	_wall_running = false
 	_lunge_time = 0.0
+	_slide_left = 0.0
 	health.reset()
 	shield.reset()
+	psi.reset()
 	_trauma = 0.0
 	_recoil_pending = Vector2.ZERO
 
@@ -537,6 +576,13 @@ func _apply_upgrades() -> void:
 	var new_gas_max: float = _base_gas_max + Inventory.get_stat_bonus(&"gas_max")
 	gas = clampf(gas + maxf(new_gas_max - gas_max, 0.0), 0.0, new_gas_max)
 	gas_max = new_gas_max
+
+
+## Perki mobilności, które zmieniają parametry (Dłuższe linki).
+func _apply_skills() -> void:
+	var rope_mult: float = 1.0 + Inventory.get_skill_value(&"mob_long_rope")
+	for hook: GrappleHook in get_hooks():
+		hook.max_range = _base_hook_range * rope_mult
 
 
 func _sensitivity_mult() -> float:
@@ -691,6 +737,60 @@ func _update_wall_run(input_dir: Vector2, delta: float) -> bool:
 		_step_timer = wall_step_interval * wall_run_speed / speed
 		Fx.play_sound(Fx.WALL_STEP, -6.0, 0.15)
 		add_trauma(0.04)
+	return true
+
+
+## Dash gazem: dwa szybkie wciśnięcia gazu (skok + gaz albo gaz + gaz w locie) = zryw w kierunku ruchu
+## (bez kierunku — tam, gdzie patrzysz). Kosztuje gaz, ma odnowienie.
+func _update_dash(on_floor: bool, wish: Vector3, delta: float) -> void:
+	_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
+	if not Input.is_action_just_pressed("jump"):
+		return
+	var double_tap: bool = _clock - _last_gas_tap <= dash_window
+	_last_gas_tap = _clock
+	var speed: float = Inventory.get_skill_value(&"mob_gas_dash")
+	if speed <= 0.0 or on_floor or not double_tap or _dash_cooldown > 0.0 or gas < dash_gas_cost \
+			or _wall_running or _lunge_time > 0.0:
+		return
+	var dir: Vector3 = wish.normalized() if wish.length() > 0.1 else -camera.global_basis.z
+	var along: float = velocity.dot(dir)
+	velocity += dir * (maxf(speed, along) - along)
+	if wish.length() > 0.1:
+		velocity.y = maxf(velocity.y, 1.0)
+	gas -= dash_gas_cost
+	_dash_cooldown = dash_cooldown
+	_last_gas_tap = -10.0
+	Fx.play_sound(Fx.GAS_DASH, -2.0, 0.06)
+	Fx.sparks(global_position + Vector3.UP * 0.9 - dir * 0.6, -dir, Color(1.0, 0.6, 0.25), 18, 8.0, 0.04, 0.25)
+	add_trauma(0.15)
+
+
+## Wślizg: kucanie w biegu (albo przy lądowaniu) zamienia pęd w ślizg z lekkim hamowaniem.
+## Zwraca true, gdy ta klatka ruchu po ziemi jest ślizgiem.
+func _update_slide(wish: Vector3, delta: float) -> bool:
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	var speed: float = horizontal.length()
+	if not Input.is_action_pressed("crouch") or speed < crouch_speed:
+		_slide_left = 0.0
+		return false
+	if _slide_left <= 0.0:
+		var duration: float = Inventory.get_skill_value(&"mob_slide")
+		var starting: bool = Input.is_action_just_pressed("crouch") or not _was_on_floor
+		if duration <= 0.0 or not starting or speed < slide_min_speed:
+			return false
+		_slide_left = duration
+		horizontal += horizontal / speed * slide_boost
+		Fx.play_sound(Fx.SLIDE, -4.0, 0.08)
+		add_trauma(0.06)
+	else:
+		_slide_left -= delta
+		horizontal = horizontal.move_toward(Vector3.ZERO, slide_friction * delta)
+		if wish.length() > 0.1 and horizontal.length() > 0.1:
+			var angle: float = horizontal.signed_angle_to(wish, Vector3.UP)
+			var step: float = slide_steer * delta
+			horizontal = horizontal.rotated(Vector3.UP, clampf(angle, -step, step))
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
 	return true
 
 

@@ -33,6 +33,8 @@ const SPEED_LINES_MAX: float = 45.0
 const SPEED_LINE_COUNT: int = 36
 const COLOR_XP := Color(0.55, 0.85, 1.0)
 const COLOR_HUNTER := Color(1.0, 0.35, 0.25)
+const COLOR_PSI := PsiAbilities.COLOR_PSI
+const SLOT_KEYS: Array[String] = ["Z", "X"]
 ## Ile sekund po zdobyciu XP pasek pokazuje przyrost.
 const XP_FLASH_TIME: float = 2.5
 
@@ -88,6 +90,7 @@ func _process(delta: float) -> void:
 			_player.shield.hit.connect(_on_shield_hit)
 			_player.shield.broken.connect(_on_shield_broken)
 			_player.katana.parried.connect(_on_parried)
+			_player.psi.ability_failed.connect(_on_ability_failed)
 	if _contracts == null or not is_instance_valid(_contracts):
 		_contracts = get_tree().get_first_node_in_group("contracts") as ContractManager
 	if _base == null or not is_instance_valid(_base):
@@ -129,6 +132,7 @@ func _draw() -> void:
 	for hook: GrappleHook in _player.get_hooks():
 		_draw_hook_reticle(hook)
 	_draw_gas_bar()
+	_draw_psi()
 	_draw_xp_bar()
 	_draw_health_bar()
 	_draw_speed()
@@ -596,6 +600,45 @@ func _draw_hook_reticle(hook: GrappleHook) -> void:
 		draw_circle(pos, 2.0, color)
 	var text: String = "%dm" % roundi(hook.get_display_distance()) if (hook.has_target or attached) else "--"
 	_text(pos + Vector2(-40, s + 24), text, HORIZONTAL_ALIGNMENT_CENTER, 80, 20, color)
+
+
+func _on_ability_failed(id: StringName, reason: String) -> void:
+	var title: String = PsiAbilities.SHORT_NAMES.get(id, "ZDOLNOŚĆ") as String
+	_toast("%s: %s" % [title, reason], COLOR_PSI)
+
+
+## Pasek psi-energii i sloty aktywnych zdolności (z odnowieniem); tylko gdy jakaś zdolność jest w slocie.
+func _draw_psi() -> void:
+	var psi: PsiAbilities = _player.psi
+	if not psi.has_abilities():
+		return
+	var rect := Rect2(Vector2(40, 110.0) if Platform.is_mobile else Vector2(40, size.y - 30.0), Vector2(320, 7))
+	draw_rect(rect, COLOR_BAR_BG)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * psi.get_ratio(), rect.size.y)), COLOR_PSI)
+	draw_rect(rect, COLOR_IDLE, false, 1.0)
+	_text(rect.position + Vector2(rect.size.x + 12, 8), "PSI %d" % floori(psi.energy), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			16, COLOR_PSI)
+	if Platform.is_mobile:
+		return
+	# Sloty: nazwa, klawisz, zaciemnienie odnowienia; przygaszone, gdy brakuje energii.
+	for slot: int in Inventory.ABILITY_SLOTS:
+		var id: StringName = Inventory.get_ability(slot)
+		var box := Rect2(Vector2(440 + slot * 190, size.y - 78.0), Vector2(180, 40))
+		draw_rect(box, COLOR_BAR_BG)
+		if id == &"":
+			draw_rect(box, COLOR_IDLE, false, 1.0)
+			_text(box.position + Vector2(10, 26), "[%s] —" % SLOT_KEYS[slot], HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+					COLOR_IDLE)
+			continue
+		var cooldown: float = psi.get_cooldown_left(id)
+		if cooldown > 0.0:
+			var t: float = cooldown / psi.get_cooldown(id)
+			draw_rect(Rect2(box.position, Vector2(box.size.x * t, box.size.y)), Color(COLOR_PSI, 0.25))
+		var ready: bool = psi.get_block_reason(id) == ""
+		draw_rect(box, COLOR_PSI if ready else COLOR_IDLE, false, 2.0 if ready else 1.0)
+		var label: String = "[%s] %s" % [SLOT_KEYS[slot], PsiAbilities.SHORT_NAMES.get(id, String(id)) as String]
+		_text(box.position + Vector2(10, 26), label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14, 16,
+				COLOR_TEXT if ready else COLOR_IDLE)
 
 
 func _draw_gas_bar() -> void:

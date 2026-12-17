@@ -64,6 +64,8 @@ var _cover_retry: float = 0.0
 func _physics_process(delta: float) -> void:
 	if _dead or not _find_player():
 		return
+	if _update_knockback(delta):
+		return
 	if network == null and not _network_checked:
 		_try_join_network()
 	_update_sight(delta)

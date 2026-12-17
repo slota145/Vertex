@@ -35,6 +35,8 @@ var _scan_time: float = 0.0
 
 
 func _ready() -> void:
+	# Przykręcona do dachu: psi-pchnięcie tylko rani.
+	knockback_resist = 1.0
 	# Obrót z miasta to kierunek głowicy; korpus stoi prosto (podstawa jest symetryczna).
 	_yaw = rotation.y
 	rotation.y = 0.0

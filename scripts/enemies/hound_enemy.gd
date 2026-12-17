@@ -58,6 +58,8 @@ var _pack_alerted: bool = false
 func _physics_process(delta: float) -> void:
 	if _dead or not _find_player():
 		return
+	if _update_knockback(delta):
+		return
 	if network == null and not _network_checked:
 		_try_join_network()
 	_update_sight(delta)

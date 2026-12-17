@@ -341,6 +341,43 @@ def katana_air_slash() -> np.ndarray:
     return whoosh + tone
 
 
+def psi_push() -> np.ndarray:
+    """Psi-pchnięcie: głębokie uderzenie fali i opadający, drżący szum."""
+    d = 0.9
+    t = t_axis(d)
+    thump = sweep(t, 160, 45, 0.12) * env(t, 0.25, 0.004) * 1.1
+    wave_noise = lowpass(noise(d), 1800) * np.clip(t / 0.02, 0, 1) * np.exp(-t / 0.22) * 0.9
+    shimmer = np.sin(2 * np.pi * (620 + 40 * np.sin(2 * np.pi * 9 * t)) * t) * env(t, 0.3, 0.02) * 0.25
+    return thump + wave_noise + shimmer
+
+
+def psi_jump() -> np.ndarray:
+    """Skok antygrawitacyjny: rosnący, szklisty ton i podmuch."""
+    d = 0.8
+    t = t_axis(d)
+    rise = sweep(t, 220, 980, 0.2) * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.35) * 0.6
+    air = lowpass(noise(d), 2500) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.18) * 0.7
+    return rise + air
+
+
+def gas_dash() -> np.ndarray:
+    """Dash gazem: krótki, ostry wyrzut gazu."""
+    d = 0.4
+    t = t_axis(d)
+    burst = highpass(noise(d), 600) * np.clip(t / 0.005, 0, 1) * np.exp(-t / 0.09) * 1.2
+    body = sweep(t, 300, 90, 0.06) * env(t, 0.08, 0.002) * 0.5
+    return burst + body
+
+
+def slide() -> np.ndarray:
+    """Wślizg: szorowanie po betonie, cichnące."""
+    d = 0.7
+    t = t_axis(d)
+    grit = lowpass(highpass(noise(d), 400), 3000)
+    rough = 0.7 + 0.3 * np.sin(2 * np.pi * 23 * t)
+    return grit * rough * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.35) * 0.9
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -372,3 +409,7 @@ if __name__ == "__main__":
     save("shell_insert", shell_insert(), 0.6)
     save("katana_parry", katana_parry(), 0.85)
     save("katana_air_slash", katana_air_slash(), 0.7)
+    save("psi_push", psi_push(), 0.9)
+    save("psi_jump", psi_jump(), 0.75)
+    save("gas_dash", gas_dash(), 0.75)
+    save("slide", slide(), 0.6)

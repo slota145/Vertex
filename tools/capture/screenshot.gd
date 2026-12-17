@@ -331,6 +331,17 @@ func _run() -> void:
 	await _frames(4)
 	await _shot(out_dir + "/shot_skills.png")
 	workshop.call("close")
+	# Psionika: pasek psi, sloty zdolności i fala psi-pchnięcia.
+	Inventory.buy_skill(&"psi_push")
+	Inventory.buy_skill(&"psi_antigrav_jump")
+	await _frames(2)
+	player.psi.reset()
+	# Programowe renderowanie jest wolne: spowolniony czas, żeby fala była jeszcze widoczna.
+	Engine.time_scale = 0.02
+	player.psi.use(&"psi_push")
+	await _frames(3)
+	await _shot(out_dir + "/shot_psi_push.png")
+	Engine.time_scale = 1.0
 	Inventory.set_in_base(false)
 	await _frames(2)
 
