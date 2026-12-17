@@ -30,12 +30,19 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --resol
 python3 tools/blender/trace_ar7.py                    # profile części AR-7 z konceptu E5b -> tools/blender/ar7_profiles.json
 xvfb-run -a blender -b -P tools/blender/build_ar7.py -- [--render katalog]   # -> assets/models/weapons/rifle_ar7.glb (+ podglądy EEVEE)
 xvfb-run -a blender -b -P tools/blender/build_arms.py -- [--render katalog]  # -> assets/models/characters/fpp_arms.glb (ręce FPP)
+python3 tools/blender/trace_sg12.py && xvfb-run -a blender -b -P tools/blender/build_sg12.py -- [--render katalog]  # strzelba SG-12 (E12/E12b)
+# Wrogowie (wspólne kończyny tools/blender/limb_kit.py) -> assets/models/enemies/<nazwa>.glb:
+xvfb-run -a blender -b -P tools/blender/build_{guard,hound,drone,turret,mech,transmitter}.py -- [--render katalog]
 # Szybkie zrzuty rąk z karabinem (prosta scena, ~12 s; biodro, celowanie, zbliżenia chwytów):
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
-    res://tools/capture/hands.tscn -- --out=/katalog [--reload | --fire]   # --reload: klatki obu przeładowań, --fire: seria (łuski)
+    res://tools/capture/hands.tscn -- --out=/katalog [--reload | --fire | --shotgun [--quick]]   # --reload: klatki obu przeładowań, --fire: seria (łuski), --shotgun: strzelba
 # Jeden wróg na pustej scenie (przód, bok, tył, 3/4, z góry; --damage = zrzut po każdej odstrzelonej części):
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
     res://tools/capture/enemy.tscn -- --enemy=guard|hound|drone|turret|mech|transmitter --out=/katalog [--damage]
+# Pozy i stany w ruchu (z graczem, działa AI): strażnik/pies, osobno mech/nadajnik/rdzeń danych (katalog musi istnieć):
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
+    res://tools/capture/enemy_poses.tscn -- --enemy=guard|hound --out=/katalog [--frames]   # enemy_poses_mech.tscn [--enemy=mech|transmitter]
+#   drone_turret_states.tscn -- --enemy=drone|turret --out=/katalog   (dron: kamikaze, upadek z dymem; wieżyczka: pochylenie, laser, odrzut)
 
 # Eksport (szablony 4.7.2 muszą być zainstalowane)
 godot --headless --export-debug "Windows" build/windows/Vertex.exe
@@ -57,7 +64,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), klucz debug Androida
@@ -155,7 +162,10 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   i zdarzenia z dźwiękami (`mag_out`, `drop` = kopia magazynka jako `RigidBody3D` w grupie `dropped_magazine`,
   `mag_new` = pasek pokazuje nowy magazynek, `mag_in`, `bolt_pull`, `bolt_release`). Kadr ustawia `player.tscn` (węzeł Rifle):
   `hip_position`, `hip_rotation_deg`, `ads_position` (y = −`sight_eye.y`), `model_scale = 1`, `viewmodel_fov`
-  (osobny FOV broni: węzeł `_view_space` ze skalą x/y = tan(fov kamery/2) / tan(vm/2)). Strzelba to jeszcze bryły.
+  (osobny FOV broni: węzeł `_view_space` ze skalą x/y = tan(fov kamery/2) / tan(vm/2)).
+  Wspólna baza modeli broni = `WeaponViewmodel` (`scripts/weapons/weapon_viewmodel.gd`). **Strzelba** =
+  `ShotgunViewmodel` (`assets/models/weapons/shotgun_sg12.glb`, `HitscanWeapon.get_shotgun_viewmodel()`): cykl pompki,
+  `action_open`, ładowanie po naboju `ShotgunReload` (pozy palców `&"shell"`, `&"thumb_push"` w `FppArms`), kadr w węźle Shotgun.
 - **Ręce FPP** = `FppArms` (`scripts/weapons/fpp_arms.gd`, `HitscanWeapon.get_arms()`, dziecko `_view_space`):
   sztywne człony z `assets/models/characters/fpp_arms.glb` (skrypt `tools/blender/build_arms.py`: rękaw B1,
   rękawica E8; węzły `upper_s`, `fore_s`, `hand_s`, palce `{thumb,index,middle,ring,pinky}_{1..3}_s`, s = r/l,
@@ -186,7 +196,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `get_aim_point`, `_on_calm`. **Modele z Blendera**: `_load_model(ścieżka .glb)` + `_attach_model_node(model, nazwa,
   część, ciemny)` (węzeł modelu nazwany jak część trafia do `part.visual`; siatki w układzie wroga: metry, stopy = 0,
   w Blenderze przód = +Y, co w Godocie daje -Z; materiały `body*`/`dark*`/`glow*` → materiał części / ciemny / oko),
-  `_model_point` = pusty obiekt jako punkt (np. lufa); instancję modelu po przeniesieniu węzłów zwolnić (`free()`). Wzrok: `sight_range` (wykrycie), `track_range` (zaalarmowany), `forget_time`;
+  `_model_point` = pusty obiekt jako punkt (np. lufa); instancję modelu po przeniesieniu węzłów zwolnić (`free()`). Modele wszystkich wrogów, rakiety mecha i rdzenia danych
+  są z Blendera (`tools/blender/build_*.py`); kończyny animuje analityczne IK `EnemyLimbIK` (`scripts/enemies/enemy_limb_ik.gd`). Wzrok: `sight_range` (wykrycie), `track_range` (zaalarmowany), `forget_time`;
   `_player_safe()` (gracz w bazie albo martwy) → `_calm()`, więc baza jest bezpieczną strefą. Broń woła `EnemyPart.apply_hit()` → `HitResult`; odpadające części → `Fx.debris()`.
   - `GuardEnemy` (`scenes/enemies/guard.tscn`): głowa = krytyk (odstrzelenie zabija), prawe ramię = broń.
     Stany `State`: PATROL (chodzi po sieci do losowych punktów w `patrol_radius`, także kładkami i schodami) →

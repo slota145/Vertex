@@ -6,10 +6,12 @@ GODOT="${1:-${GODOT:-godot}}"
 cd "$(dirname "$0")/.."
 
 failed=0
+log="$(mktemp)"
+trap 'rm -f "$log"' EXIT
 for scene in tests/test_*.tscn; do
 	echo "== $scene"
-	if ! timeout 120 "$GODOT" --headless "res://$scene" 2>&1 | tee /tmp/vertex_test.log | grep -vE "^Godot Engine|^\[Platform\]|^$"; then :; fi
-	if ! grep -q "TESTS PASSED" /tmp/vertex_test.log || grep -qE "SCRIPT ERROR|Parse Error" /tmp/vertex_test.log; then
+	if ! timeout 120 "$GODOT" --headless "res://$scene" 2>&1 | tee "$log" | grep -vE "^Godot Engine|^\[Platform\]|^$"; then :; fi
+	if ! grep -q "TESTS PASSED" "$log" || grep -qE "SCRIPT ERROR|Parse Error" "$log"; then
 		failed=1
 	fi
 done

@@ -79,6 +79,8 @@ func _spawn(kind: String) -> Enemy:
 		return null
 	enemy.respawn_time = 0.0
 	add_child(enemy)
+	if enemy is DroneEnemy:
+		enemy.global_position = Vector3(0, 0.8, 0)
 	return enemy
 
 
