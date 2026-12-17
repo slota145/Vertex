@@ -8,6 +8,21 @@ extends Enemy
 enum Mode { PATROL, COMBAT, KAMIKAZE, CRASHING }
 
 const COLOR_RED := Color(1.0, 0.25, 0.15)
+const COLOR_GRAPHITE := Color(0.2, 0.21, 0.23)
+const COLOR_SMOKE := Color(0.3, 0.3, 0.31, 0.5)
+const MODEL_PATH: String = "res://assets/models/enemies/drone.glb"
+## Prędkość łopat (rad/s) w trybach lotu; zmienia się płynnie (`BLADE_SPIN_UP`).
+const BLADE_SPEED_PATROL: float = 42.0
+const BLADE_SPEED_COMBAT: float = 58.0
+const BLADE_SPEED_KAMIKAZE: float = 80.0
+const BLADE_SPEED_CRASHING: float = 24.0
+const BLADE_SPIN_UP: float = 3.0
+## Spadanie: przechył w stronę urwanego wirnika (rad na metr przesunięcia wirnika) i chybotanie.
+const CRASH_TILT: float = 0.9
+const CRASH_WOBBLE: float = 0.22
+## Lekkie kołysanie w zawisie (m, rad/s).
+const HOVER_BOB: float = 0.035
+const HOVER_BOB_SPEED: float = 2.3
 const HUM_START_DISTANCE: float = 45.0
 ## Jazda na maszynie: jak daleko i szybko dron szarpie (m, m/s) i jak szybko się kręci (rad/s).
 const THRASH_DISTANCE: float = 6.0
@@ -45,6 +60,8 @@ const ROTOR_OFFSETS: Array[Vector3] = [
 @export var crash_damage: float = 15.0
 @export var crash_gravity: float = 16.0
 
+static var _smoke_tex: Texture2D
+
 var mode: Mode = Mode.PATROL
 
 var _orbit_angle: float = 0.0
@@ -58,6 +75,10 @@ var _thrash_target: Vector3 = Vector3.ZERO
 var _smoke_timer: float = 0.0
 var _time: float = 0.0
 var _blades: Array[Node3D] = []
+var _blade_angle_speed: float = 0.0
+## Dym z urwanego wirnika (cząstki w układzie świata, żeby ciągnęły się za spadającym dronem).
+var _smoke: CPUParticles3D
+var _crash_tilt: Vector2 = Vector2.ZERO
 var _hum: AudioStreamPlayer3D
 
 
@@ -176,6 +197,8 @@ func _on_part_broken(part: EnemyPart) -> void:
 	elif String(part.part_name).begins_with("rotor"):
 		is_armed = false
 		_stop_firing()
+		if mode != Mode.CRASHING:
+			_start_crash(part)
 		_set_mode(Mode.CRASHING)
 
 
@@ -190,9 +213,12 @@ func _update_hum() -> void:
 
 func _on_died() -> void:
 	_hum.stop()
+	if is_instance_valid(_smoke):
+		_smoke.emitting = false
 
 
 func _on_respawn() -> void:
+	_crash_tilt = Vector2.ZERO
 	mode = Mode.PATROL
 	_mode_time = 0.0
 	_lost_time = 0.0
@@ -318,19 +344,99 @@ func _face(point: Vector3, delta: float, rate: float) -> void:
 	rotation.y = lerp_angle(rotation.y, target_yaw, 1.0 - exp(-rate * delta))
 
 
-## Przechył w stronę lotu, jak u prawdziwego wielowirnikowca.
+## Przechył w stronę lotu, jak u prawdziwego wielowirnikowca; przy spadaniu — w stronę urwanego wirnika
+## z chybotaniem, w zawisie lekkie kołysanie.
 func _update_pose(delta: float) -> void:
 	if _rig == null:
 		return
 	var local: Vector3 = global_basis.inverse() * velocity
 	var pitch: float = clampf(local.z * 0.035, -0.4, 0.4)
 	var roll: float = clampf(-local.x * 0.035, -0.4, 0.4)
+	var bob: float = sin(_time * HOVER_BOB_SPEED) * HOVER_BOB
+	if mode == Mode.CRASHING:
+		var wobble: float = CRASH_WOBBLE * minf(1.0, _mode_time * 2.0)
+		pitch = _crash_tilt.y + sin(_time * 11.0) * wobble
+		roll = _crash_tilt.x + cos(_time * 9.0) * wobble
+		bob = 0.0
+	elif mode == Mode.KAMIKAZE and _mode_time < dive_windup:
+		pitch += sin(_time * 47.0) * 0.06
+		roll += cos(_time * 53.0) * 0.06
 	var blend: float = 1.0 - exp(-6.0 * delta)
 	_rig.rotation.x = lerpf(_rig.rotation.x, pitch, blend)
 	_rig.rotation.z = lerpf(_rig.rotation.z, roll, blend)
+	_rig.position.y = lerpf(_rig.position.y, bob, blend)
+
+
+## Spadanie: przechył w stronę urwanego wirnika i dym z jego ramienia.
+func _start_crash(rotor: EnemyPart) -> void:
+	var offset: Vector3 = rotor.position
+	_crash_tilt = Vector2(-offset.x, offset.z) * CRASH_TILT
+	if _smoke != null:
+		return
+	_smoke = CPUParticles3D.new()
+	_smoke.amount = 28
+	_smoke.lifetime = 1.6
+	_smoke.local_coords = false
+	_smoke.direction = Vector3.UP
+	_smoke.spread = 35.0
+	_smoke.gravity = Vector3(0, 1.5, 0)
+	_smoke.initial_velocity_min = 0.6
+	_smoke.initial_velocity_max = 1.6
+	_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_smoke.emission_sphere_radius = 0.08
+	_smoke.scale_amount_min = 0.6
+	_smoke.scale_amount_max = 1.1
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.4))
+	grow.add_point(Vector2(1.0, 2.2))
+	_smoke.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, COLOR_SMOKE)
+	fade.set_color(1, Color(COLOR_SMOKE, 0.0))
+	_smoke.color_ramp = fade
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.35, 0.35)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.vertex_color_use_as_albedo = true
+	material.albedo_texture = _smoke_texture()
+	quad.material = material
+	_smoke.mesh = quad
+	_smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_smoke.position = offset * 0.6
+	_rig.add_child(_smoke)
+
+
+## Miękka okrągła plama (raz na grę).
+static func _smoke_texture() -> Texture2D:
+	if _smoke_tex != null:
+		return _smoke_tex
+	var n: int = 32
+	var image := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y: int in n:
+		for x: int in n:
+			var d: float = Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
+			image.set_pixel(x, y, Color(1, 1, 1, clampf(1.0 - d, 0.0, 1.0) ** 1.5))
+	_smoke_tex = ImageTexture.create_from_image(image)
+	return _smoke_tex
 
 
 func _spin_blades(delta: float) -> void:
+	var target: float = BLADE_SPEED_PATROL
+	match mode:
+		Mode.COMBAT:
+			target = BLADE_SPEED_COMBAT
+		Mode.KAMIKAZE:
+			target = BLADE_SPEED_KAMIKAZE
+		Mode.CRASHING:
+			target = BLADE_SPEED_CRASHING * (1.0 + 0.5 * sin(_time * 13.0))
+	if is_ridden():
+		target = BLADE_SPEED_KAMIKAZE
+	if _dead:
+		target = 0.0
+	_blade_angle_speed = lerpf(_blade_angle_speed, target, 1.0 - exp(-BLADE_SPIN_UP * delta))
 	for i: int in _blades.size():
 		var blade: Node3D = _blades[i]
 		if not is_instance_valid(blade):
@@ -338,7 +444,9 @@ func _spin_blades(delta: float) -> void:
 		var rotor: EnemyPart = get_part(StringName("rotor_%d" % i))
 		if rotor == null or rotor.destroyed:
 			continue
-		blade.rotate_y((40.0 if i % 2 == 0 else -40.0) * delta)
+		# Sąsiednie wirniki kręcą się w przeciwne strony (po przekątnej w tę samą).
+		var dir: float = 1.0 if i == 0 or i == 3 else -1.0
+		blade.rotate_y(dir * _blade_angle_speed * delta)
 
 
 func _explode(radius: float, damage: float) -> void:
@@ -356,65 +464,37 @@ func _explode(radius: float, damage: float) -> void:
 
 # --- ciało ------------------------------------------------------------------
 
+## Model z Blendera (`tools/blender/build_drone.py`): węzeł na część, łopaty jako dzieci wirników.
 func _build_body() -> void:
 	_blades.clear()
-	var dark: StandardMaterial3D = _material(COLOR_DARK)
+	_blade_angle_speed = 0.0
+	_smoke = null
+	var dark: StandardMaterial3D = _material(COLOR_GRAPHITE)
+	var model: Node3D = _load_model(MODEL_PATH)
 
 	var core: EnemyPart = _add_part(&"core", Vector3.ZERO, Vector3(0.7, 0.3, 0.7), 1.0, false, -1.0)
-	_add_mesh(core, Vector3(0.62, 0.24, 0.62), Vector3.ZERO, core.flash_material)
-	_add_mesh(core, Vector3(0.4, 0.1, 0.4), Vector3(0, 0.16, 0), dark)
-	_add_mesh(core, Vector3(0.3, 0.02, 0.02), Vector3(0, 0.0, 0.32), _eye_material)
-	# Świecący pas od spodu: dron widać z ulicy na tle nieba.
-	_add_mesh(core, Vector3(0.5, 0.02, 0.08), Vector3(0, -0.125, 0.12), _eye_material)
-	for offset: Vector3 in ROTOR_OFFSETS:
-		# Ramię od kadłuba do silnika.
-		var arm: MeshInstance3D = _add_mesh(core, Vector3(0.08, 0.05, 0.62), offset * 0.5, dark)
-		arm.rotation.y = atan2(offset.x, offset.z)
+	_attach_model_node(model, "core", core, dark)
 
 	var sensor: EnemyPart = _add_part(&"sensor", Vector3(0, -0.02, -0.37), Vector3(0.26, 0.2, 0.16), 2.0, true,
 			sensor_health)
-	_add_mesh(sensor, Vector3(0.24, 0.18, 0.12), Vector3.ZERO, sensor.flash_material)
-	_add_mesh(sensor, Vector3(0.16, 0.08, 0.02), Vector3(0, 0.0, -0.065), _eye_material)
+	_attach_model_node(model, "sensor", sensor, dark)
 
 	var gun: EnemyPart = _add_part(&"gun", Vector3(0, -0.24, -0.08), Vector3(0.18, 0.18, 0.56), 0.8, false,
 			gun_health)
-	_add_mesh(gun, Vector3(0.16, 0.12, 0.2), Vector3(0, 0.02, 0.1), gun.flash_material)
-	_add_mesh(gun, Vector3(0.07, 0.07, 0.4), Vector3(0, -0.02, -0.12), dark)
-	_add_mesh(gun, Vector3(0.08, 0.02, 0.12), Vector3(0, 0.05, -0.1), _eye_material)
+	# Wylot jest dzieckiem węzła działka: odczytać go, zanim węzeł opuści model.
+	var muzzle_point: Vector3 = _model_point(model, "muzzle")
+	_attach_model_node(model, "gun", gun, dark)
 	_muzzle = Node3D.new()
-	_muzzle.position = Vector3(0, -0.02, -0.34)
+	_muzzle.position = muzzle_point - gun.position
 	gun.visual.add_child(_muzzle)
 
-	var disc_material := StandardMaterial3D.new()
-	disc_material.albedo_color = Color(0.7, 0.75, 0.8, 0.22)
-	disc_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	disc_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	disc_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i: int in ROTOR_OFFSETS.size():
 		var rotor: EnemyPart = _add_part(StringName("rotor_%d" % i), ROTOR_OFFSETS[i], Vector3(0.52, 0.14, 0.52),
 				0.7, false, rotor_health)
-		_add_mesh(rotor, Vector3(0.12, 0.1, 0.12), Vector3.ZERO, rotor.flash_material)
-		var blade := Node3D.new()
-		blade.position.y = 0.06
-		rotor.visual.add_child(blade)
-		for k: int in 2:
-			var bar := MeshInstance3D.new()
-			var bar_mesh := BoxMesh.new()
-			bar_mesh.size = Vector3(0.5, 0.012, 0.05)
-			bar.mesh = bar_mesh
-			bar.material_override = dark
-			bar.rotation.y = k * PI * 0.5
-			blade.add_child(bar)
-		var disc := MeshInstance3D.new()
-		var disc_mesh := CylinderMesh.new()
-		disc_mesh.top_radius = 0.26
-		disc_mesh.bottom_radius = 0.26
-		disc_mesh.height = 0.005
-		disc_mesh.radial_segments = 20
-		disc_mesh.rings = 1
-		disc.mesh = disc_mesh
-		disc.material_override = disc_material
-		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.position.y = 0.06
-		rotor.visual.add_child(disc)
+		var node: Node3D = _attach_model_node(model, "rotor_%d" % i, rotor, dark)
+		var blade: Node3D = node.find_child("rotor_%d_blades" % i, true, false) as Node3D if node != null else null
+		if blade == null:
+			blade = Node3D.new()
+			rotor.visual.add_child(blade)
 		_blades.append(blade)
+	model.free()

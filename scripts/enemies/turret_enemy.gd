@@ -4,10 +4,18 @@ extends Enemy
 ## ruch (linki, bieg po ścianie) ją wyprzedza. Przed serią celuje laserem (ostrzeżenie), strzela wzdłuż lufy.
 ## Części: podstawa i obudowa (bez zniszczenia), tarcza z przodu (gruba, chroni sensor od frontu),
 ## lufa (odstrzelenie = rozbrojenie), sensor na grzbiecie (krytyk — zniszczenie zabija; łatwo od tyłu
-## i z góry). Ciało budowane w kodzie (prototyp).
+## i z góry). Model z Blendera (`tools/blender/build_turret.py`): jarzmo obraca się z głowicą, obudowa,
+## tarcza, sensor i lufy także pochylają; dwie lufy strzelają na zmianę z odrzutem, laser wychodzi z emitera.
 
 const COLOR_LASER := Color(1.0, 0.3, 0.2)
+const COLOR_GRAPHITE := Color(0.2, 0.21, 0.23)
 const HEAD_HEIGHT: float = 1.15
+const MODEL_PATH: String = "res://assets/models/enemies/turret.glb"
+## Odrzut lufy po strzale: przesunięcie do tyłu (m) i czas powrotu (s).
+const RECOIL_DISTANCE: float = 0.07
+const RECOIL_RETURN: float = 0.11
+const GUN_NODES: Array[String] = ["gun_top", "gun_bottom"]
+const MUZZLE_NODES: Array[String] = ["muzzle", "muzzle_2"]
 
 @export_group("Parts")
 @export var sensor_health: float = 35.0
@@ -28,6 +36,16 @@ const HEAD_HEIGHT: float = 1.15
 var _head: Node3D
 var _barrel_pivot: Node3D
 var _laser: MeshInstance3D
+## Wylot emitera lasera (pod lufami).
+var _laser_origin: Node3D
+## Jarzmo (obraca się z głowicą, nie jest częścią do odstrzelenia).
+var _yoke: Node3D
+var _guns: Array[Node3D] = []
+var _gun_rest: Array[Vector3] = []
+## Wyloty luf w układzie `barrel.visual`; `_muzzle` skacze między nimi (strzały na zmianę).
+var _muzzle_points: Array[Vector3] = []
+var _recoil: Array[float] = [0.0, 0.0]
+var _next_gun: int = 0
 var _laser_material: StandardMaterial3D
 var _yaw: float = 0.0
 var _pitch: float = 0.0
@@ -47,6 +65,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead or not _find_player():
 		return
+	_update_recoil(delta)
 	_update_sight(delta)
 	if is_alert and _sees_player:
 		_track(_target_pos() + Vector3(0, 1.1, 0), delta)
@@ -113,6 +132,41 @@ func _on_part_broken(part: EnemyPart) -> void:
 func _on_died() -> void:
 	if is_instance_valid(_laser):
 		_laser.visible = false
+	# Jarzmo nie jest częścią: odpada razem z resztą wraku.
+	if is_instance_valid(_yoke):
+		Fx.debris(_yoke, Vector3(0.6, 0.6, 0.4), Vector3(randf_range(-1, 1), 4.0, randf_range(-1, 1)))
+		_yoke = null
+
+
+## Strzały na zmianę z obu luf: wylot przeskakuje na następną lufę, która cofa się z odrzutem.
+func _shoot() -> void:
+	_kick_barrel()
+	super._shoot()
+
+
+func _kick_barrel() -> void:
+	if _guns.is_empty():
+		return
+	var i: int = _next_gun
+	_next_gun = (_next_gun + 1) % _guns.size()
+	_recoil[i] = 1.0
+	if i < _muzzle_points.size() and is_instance_valid(_muzzle):
+		_muzzle.position = _muzzle_points[i]
+	_apply_recoil()
+
+
+func _update_recoil(delta: float) -> void:
+	for i: int in _recoil.size():
+		_recoil[i] = move_toward(_recoil[i], 0.0, delta / RECOIL_RETURN)
+	_apply_recoil()
+
+
+func _apply_recoil() -> void:
+	for i: int in _guns.size():
+		if is_instance_valid(_guns[i]):
+			# Szybki skok do tyłu, płynny powrót (krzywa łagodna przy zerze).
+			var k: float = _recoil[i] * _recoil[i] * (3.0 - 2.0 * _recoil[i])
+			_guns[i].position = _gun_rest[i] + Vector3(0, 0, RECOIL_DISTANCE * k)
 
 
 ## Obrót głowicy w stronę punktu, z ograniczoną prędkością.
@@ -136,13 +190,13 @@ func _turn_to(yaw: float, pitch: float, delta: float) -> void:
 
 ## Laser celownika: widoczny podczas ostrzeżenia przed serią, sięga do pierwszej przeszkody.
 func _update_laser() -> void:
-	if not is_instance_valid(_laser):
+	if not is_instance_valid(_laser) or not is_instance_valid(_laser_origin):
 		return
 	var aiming: bool = _telegraph_left > 0.0 and is_armed
 	_laser.visible = aiming
 	if not aiming:
 		return
-	var from: Vector3 = _muzzle.global_position
+	var from: Vector3 = _laser_origin.global_position
 	var to: Vector3 = from + get_barrel_direction() * 80.0
 	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | 2, [get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
@@ -154,16 +208,21 @@ func _update_laser() -> void:
 
 
 func _build_body() -> void:
-	var dark: StandardMaterial3D = _material(COLOR_DARK)
+	_guns.clear()
+	_gun_rest.clear()
+	_muzzle_points.clear()
+	_recoil = [0.0, 0.0]
+	_next_gun = 0
+	var dark: StandardMaterial3D = _material(COLOR_GRAPHITE)
+	var model: Node3D = _load_model(MODEL_PATH)
+	var head_offset := Vector3(0, HEAD_HEIGHT, 0)
 
 	var base: EnemyPart = _add_part(&"base", Vector3(0, 0.4, 0), Vector3(0.9, 0.8, 0.9), 0.5, false, -1.0)
-	_add_mesh(base, Vector3(0.9, 0.2, 0.9), Vector3(0, -0.3, 0), dark)
-	_add_mesh(base, Vector3(0.36, 0.7, 0.36), Vector3(0, 0.1, 0), base.flash_material)
-	_add_mesh(base, Vector3(0.6, 0.04, 0.6), Vector3(0, -0.19, 0), _eye_material)
+	_attach_model_node(model, "base", base, dark)
 
 	# Głowica obraca się w poziomie, lufa z tarczą i sensorem — także w pionie.
 	_head = Node3D.new()
-	_head.position = Vector3(0, HEAD_HEIGHT, 0)
+	_head.position = head_offset
 	_head.rotation.y = _yaw
 	_rig.add_child(_head)
 	_barrel_pivot = Node3D.new()
@@ -171,41 +230,63 @@ func _build_body() -> void:
 	_head.add_child(_barrel_pivot)
 
 	var housing: EnemyPart = _attach(_add_part(&"housing", Vector3.ZERO, Vector3(0.7, 0.45, 0.6), 0.7, false, -1.0))
-	_add_mesh(housing, Vector3(0.66, 0.42, 0.58), Vector3.ZERO, housing.flash_material)
-	_add_mesh(housing, Vector3(0.7, 0.06, 0.3), Vector3(0, -0.2, 0.15), dark)
+	_attach_head_node(model, "housing", housing, dark)
+	# Jarzmo: błyska razem z obudową, ale wisi na głowicy (bez pochylania).
+	_yoke = _attach_model_node(model, "yoke", housing, dark)
+	if _yoke != null:
+		var rest: Transform3D = Transform3D(Basis.IDENTITY, housing.position) * _yoke.transform
+		_yoke.reparent(_head, false)
+		_yoke.transform = Transform3D(Basis.IDENTITY, -head_offset) * rest
 
 	var sensor: EnemyPart = _attach(_add_part(&"sensor", Vector3(0, 0.3, 0.08), Vector3(0.26, 0.18, 0.26), 2.2,
 			true, sensor_health))
-	_add_mesh(sensor, Vector3(0.24, 0.16, 0.24), Vector3.ZERO, sensor.flash_material)
-	_add_mesh(sensor, Vector3(0.18, 0.05, 0.02), Vector3(0, 0.01, -0.125), _eye_material)
-	_add_mesh(sensor, Vector3(0.03, 0.25, 0.03), Vector3(0.08, 0.18, 0.06), dark)
+	_attach_head_node(model, "sensor", sensor, dark)
 
 	var shield: EnemyPart = _attach(_add_part(&"shield", Vector3(0, 0.05, -0.38), Vector3(0.95, 0.75, 0.1), 0.35,
 			false, shield_health))
-	_add_mesh(shield, Vector3(0.95, 0.72, 0.08), Vector3.ZERO, shield.flash_material)
-	_add_mesh(shield, Vector3(0.7, 0.05, 0.02), Vector3(0, 0.22, -0.045), _eye_material)
+	_attach_head_node(model, "shield", shield, dark)
 
 	var barrel: EnemyPart = _attach(_add_part(&"barrel", Vector3(0, -0.05, -0.7), Vector3(0.2, 0.2, 0.7), 0.8,
 			false, barrel_health))
-	_add_mesh(barrel, Vector3(0.12, 0.12, 0.7), Vector3.ZERO, dark)
-	_add_mesh(barrel, Vector3(0.18, 0.18, 0.2), Vector3(0, 0, 0.2), barrel.flash_material)
-	_add_mesh(barrel, Vector3(0.14, 0.03, 0.25), Vector3(0, 0.075, -0.1), _eye_material)
+	# Znaczniki są dziećmi węzła lufy: odczytać je, zanim węzeł opuści model.
+	var to_visual: Vector3 = -head_offset - barrel.position
+	for marker: String in MUZZLE_NODES:
+		_muzzle_points.append(_model_point(model, marker) + to_visual)
+	var laser_point: Vector3 = _model_point(model, "laser") + to_visual
+	var barrel_node: Node3D = _attach_head_node(model, "barrel", barrel, dark)
+	for i: int in GUN_NODES.size():
+		var gun: Node3D = barrel_node.find_child(GUN_NODES[i], true, false) as Node3D if barrel_node != null else null
+		if gun != null:
+			_guns.append(gun)
+			_gun_rest.append(gun.position)
 	_muzzle = Node3D.new()
-	_muzzle.position = Vector3(0, 0, -0.38)
+	_muzzle.position = _muzzle_points[0]
 	barrel.visual.add_child(_muzzle)
+	_laser_origin = Node3D.new()
+	_laser_origin.position = laser_point
+	barrel.visual.add_child(_laser_origin)
+	model.free()
 
 	_laser_material = StandardMaterial3D.new()
 	_laser_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_laser_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_laser_material.albedo_color = Color(COLOR_LASER, 0.5)
 	var beam := BoxMesh.new()
-	beam.size = Vector3(0.025, 0.025, 1.0)
+	beam.size = Vector3(0.02, 0.02, 1.0)
 	_laser = MeshInstance3D.new()
 	_laser.mesh = beam
 	_laser.material_override = _laser_material
 	_laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_laser.visible = false
-	_muzzle.add_child(_laser)
+	_laser_origin.add_child(_laser)
+
+
+## Węzeł modelu dla części na głowicy: siatki są w układzie wieżyczki, a część wisi na osi obrotu.
+func _attach_head_node(model: Node3D, node_name: String, part: EnemyPart, dark: Material) -> Node3D:
+	var node: Node3D = _attach_model_node(model, node_name, part, dark)
+	if node != null:
+		node.position -= Vector3(0, HEAD_HEIGHT, 0)
+	return node
 
 
 ## Przenosi część z korpusu na obracaną lufę (pozycja względem osi obrotu głowicy).
