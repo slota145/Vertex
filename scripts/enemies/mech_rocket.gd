@@ -5,6 +5,8 @@ extends Node3D
 ## Znacznik celu (`marker`) na ziemi ostrzega gracza; rakieta usuwa go po wybuchu.
 
 const COLOR_ROCKET := Color(1.0, 0.45, 0.2)
+## Model z `tools/blender/build_mech.py` (przód = -Z, zgodnie z `look_at`).
+const MODEL_PATH: String = "res://assets/models/enemies/mech_rocket.glb"
 
 var damage: float = 30.0
 var radius: float = 3.5
@@ -78,22 +80,34 @@ func _explode(at: Vector3) -> void:
 
 
 func _build_visual() -> void:
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.2, 0.2, 0.22)
-	var body := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.14, 0.14, 0.6)
-	mesh.material = body_mat
-	body.mesh = mesh
-	add_child(body)
+	var scene: PackedScene = load(MODEL_PATH) as PackedScene
+	if scene != null:
+		add_child(scene.instantiate())
+	else:
+		var body_mat := StandardMaterial3D.new()
+		body_mat.albedo_color = Color(0.2, 0.2, 0.22)
+		var body := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.14, 0.14, 0.6)
+		mesh.material = body_mat
+		body.mesh = mesh
+		add_child(body)
+	# Płomień silnika za dyszą.
 	var glow_mat := StandardMaterial3D.new()
 	glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow_mat.albedo_color = COLOR_ROCKET
+	glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glow_mat.albedo_color = Color(COLOR_ROCKET, 0.9)
 	var glow := MeshInstance3D.new()
-	var glow_mesh := BoxMesh.new()
-	glow_mesh.size = Vector3(0.12, 0.12, 0.25)
+	var glow_mesh := CylinderMesh.new()
+	glow_mesh.top_radius = 0.05
+	glow_mesh.bottom_radius = 0.0
+	glow_mesh.height = 0.4
+	glow_mesh.radial_segments = 6
+	glow_mesh.rings = 1
 	glow_mesh.material = glow_mat
 	glow.mesh = glow_mesh
-	glow.position.z = 0.4
+	glow.rotation.x = -PI * 0.5
+	glow.position.z = 0.45
 	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(glow)
