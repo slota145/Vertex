@@ -10,6 +10,7 @@ fire_rate_rpm = 620.0
 automatic = true
 magazine_size = 30
 reload_time = 1.5
+reload_empty_mult = 1.4
 max_range = 220.0
 impact_force = 4.0
 base_spread_deg = 0.3

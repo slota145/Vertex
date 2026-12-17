@@ -1,7 +1,8 @@
 extends Node
 ## Test modelu karabinu w dłoni (`RifleViewmodel`): znaczniki z modelu, cykl zamka przy strzale,
 ## zaczep zamka po ostatnim naboju i jego zwolnienie, pokrywa okna wyrzutowego, pasek amunicji,
-## połączenie z `HitscanWeapon` gracza.
+## połączenie z `HitscanWeapon` gracza, ręce (IK) na chwytach, przeładowanie taktyczne i z pustego
+## (magazynek w dłoni, zrzucony magazynek, dociągnięcie zamka), łuski.
 ## Uruchamianie: tools/run_tests.sh
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
@@ -21,6 +22,7 @@ func _run() -> void:
 	_test_bolt_cycle()
 	_test_hold_open()
 	_test_indicator()
+	_test_reload_tracks()
 	await _test_player_rifle()
 
 	if _failures == 0:
@@ -62,10 +64,14 @@ func _test_hold_open() -> void:
 	vm.on_fired(0.1, true)
 	_step(vm, 30, 0.0)
 	_check(vm.bolt_locked and vm.get_bolt_offset() > 0.99, "po ostatnim naboju zamek zostaje z tyłu")
-	_step(vm, 5, 0.0, 0.5)
+	_step(vm, 5, 0.0, 0.5, RifleReload.Kind.EMPTY)
 	_check(vm.bolt_locked, "w połowie przeładowania zamek dalej na zaczepie")
-	_step(vm, 1, 0.0, 0.9)
-	_check(not vm.bolt_locked, "koniec przeładowania zwalnia zamek")
+	_step(vm, 1, 0.0, 0.7, RifleReload.Kind.EMPTY)
+	_check(vm.bolt_locked and vm.get_bolt_offset() > 0.99, "dłoń trzyma zamek z tyłu (%.2f)" % vm.get_bolt_offset())
+	_step(vm, 1, 0.0, 0.72, RifleReload.Kind.EMPTY)
+	_check(vm.get_bolt_offset() > 1.03, "zamek dociągnięty za zaczep (%.2f)" % vm.get_bolt_offset())
+	_step(vm, 1, 0.0, 0.8, RifleReload.Kind.EMPTY)
+	_check(not vm.bolt_locked, "puszczona rączka zwalnia zamek")
 	_step(vm, 8, 1.0)
 	_check(vm.get_bolt_offset() < 0.01, "zwolniony zamek wraca do przodu (%.3f)" % vm.get_bolt_offset())
 	# Magazynek dopełniony bez przeładowania (szybka ręka) też zwalnia zaczep.
@@ -83,6 +89,32 @@ func _test_indicator() -> void:
 	_check(is_equal_approx(vm.get_indicator_fill(), 0.5), "pasek amunicji w połowie (%.2f)" % vm.get_indicator_fill())
 	_step(vm, 1, 0.0)
 	_check(vm.get_indicator_fill() == 0.0, "pusty magazynek gasi pasek")
+	vm.queue_free()
+
+
+func _test_reload_tracks() -> void:
+	var vm := RifleViewmodel.new()
+	add_child(vm)
+	var dropped: int = get_tree().get_nodes_in_group(&"dropped_magazine").size()
+	var states: Array[StringName] = []
+	for t: float in [0.1, 0.35, 0.5, 0.7, 0.95]:
+		_step(vm, 1, 0.5, t, RifleReload.Kind.TACTICAL)
+		states.append(vm.get_magazine_state())
+	var expected: Array[StringName] = [&"gun", &"hand", &"hidden", &"hand", &"gun"]
+	_check(states == expected,
+			"taktyczne: magazynek w broni, w dłoni, odrzucony, nowy w dłoni, w broni (%s)" % [states])
+	_check(get_tree().get_nodes_in_group(&"dropped_magazine").size() == dropped + 1, "taktyczne odrzuca stary magazynek")
+	_check(not vm.get_magazine().visible or vm.get_magazine_state() == &"gun", "magazynek widoczny tylko w broni lub dłoni")
+	_step(vm, 1, 0.5)
+	_check(vm.get_magazine_state() == &"gun" and vm.get_magazine().visible, "po przeładowaniu magazynek w broni")
+	_step(vm, 1, 0.0, 0.1, RifleReload.Kind.EMPTY)
+	_check(vm.get_magazine_state() == &"hidden" and not vm.get_magazine().visible, "z pustego: stary magazynek od razu wypada")
+	_check(get_tree().get_nodes_in_group(&"dropped_magazine").size() == dropped + 2, "pusty magazynek spada jako ciało")
+	_check(vm.position.length() > 0.05, "broń przechyla się do wymiany magazynka")
+	_step(vm, 30, 1.0)
+	_check(vm.position.length() < 0.005, "po przeładowaniu broń wraca do chwytu")
+	_check(RifleReload.event_time(RifleReload.Kind.EMPTY, &"bolt_release") > RifleReload.event_time(RifleReload.Kind.EMPTY, &"mag_in"),
+			"zamek zwalniany po wsunięciu magazynka")
 	vm.queue_free()
 
 
@@ -105,21 +137,52 @@ func _test_player_rifle() -> void:
 	_check((player.get_weapons()[2] as HitscanWeapon).get_viewmodel() == null, "strzelba bez modelu karabinu")
 	if vm == null:
 		return
+	await _physics_frames(10)
+	var arms: FppArms = rifle.get_arms()
+	_check(arms != null, "karabin ma ręce")
+	if arms != null:
+		for pair: Array in [[&"r", &"grip_r"], [&"l", &"handguard_l"]]:
+			var side: StringName = pair[0]
+			var anchor: Transform3D = arms.get_parent_node_3d().global_transform.affine_inverse() \
+					* vm.get_hand_anchor(pair[1] as StringName).global_transform
+			var wrist: Transform3D = arms.get_wrist(side)
+			_check(wrist.origin.distance_to(anchor.origin) < 0.002,
+					"nadgarstek %s na chwycie (%.4f m)" % [side, wrist.origin.distance_to(anchor.origin)])
+			var arm: float = arms.get_elbow(side).distance_to(wrist.origin)
+			_check(is_equal_approx(snappedf(arm, 0.001), FppArms.FORE_LEN), "przedramię %s ma stałą długość (%.3f)" % [side, arm])
 	rifle.ammo_in_magazine = 1
 	Input.action_press(&"fire")
 	await _physics_frames(2)
 	Input.action_release(&"fire")
-	await _physics_frames(30)
+	_check(vm.get_casing_count() == 1, "strzał wyrzuca łuskę w przestrzeni broni (%d)" % vm.get_casing_count())
+	await _physics_frames(45)
+	_check(vm.get_casing_count() == 0, "łuska znika po wylocie z kadru")
 	_check(rifle.ammo_in_magazine == 0 and vm.bolt_locked, "ostatni nabój gracza blokuje zamek z tyłu")
 	rifle.start_reload()
-	await get_tree().create_timer(rifle.data.reload_time + 0.3).timeout
+	_check(rifle.is_empty_reload() and is_equal_approx(rifle.get_reload_duration(),
+			rifle.data.reload_time * rifle.data.reload_empty_mult) and rifle.get_reload_duration() > rifle.data.reload_time,
+			"przeładowanie z pustego trwa dłużej (%.2f s)" % rifle.get_reload_duration())
+	while rifle.is_reloading and rifle.reload_progress < 0.38:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	if arms != null:
+		var mag_dist: float = vm.get_magazine().global_position.distance_to(arms.get_wrist_global(&"l").origin)
+		_check(vm.get_magazine_state() == &"hand" and mag_dist < 0.2,
+				"nowy magazynek jedzie w lewej dłoni (%.3f m od nadgarstka)" % mag_dist)
+	_check(not get_tree().get_nodes_in_group(&"dropped_magazine").is_empty(), "pusty magazynek leży w świecie")
+	await get_tree().create_timer(rifle.get_reload_duration() + 0.3).timeout
 	_check(rifle.ammo_in_magazine == rifle.data.magazine_size and not vm.bolt_locked,
 			"przeładowanie gracza zwalnia zamek (%d naboi)" % rifle.ammo_in_magazine)
+	rifle.ammo_in_magazine = 10
+	rifle.start_reload()
+	_check(not rifle.is_empty_reload() and is_equal_approx(rifle.get_reload_duration(), rifle.data.reload_time),
+			"taktyczne przeładowanie w zwykłym czasie")
 
 
-func _step(vm: RifleViewmodel, frames: int, ammo_ratio: float, reload: float = -1.0) -> void:
+func _step(vm: RifleViewmodel, frames: int, ammo_ratio: float, reload: float = -1.0,
+		kind: RifleReload.Kind = RifleReload.Kind.TACTICAL) -> void:
 	for i: int in frames:
-		vm.animate(STEP, ammo_ratio, false, reload)
+		vm.animate(STEP, ammo_ratio, false, reload, kind)
 
 
 func _physics_frames(count: int) -> void:

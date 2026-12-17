@@ -8,6 +8,8 @@ extends Resource
 @export var automatic: bool = true
 @export var magazine_size: int = 30
 @export var reload_time: float = 1.5
+## Przeładowanie z pustego magazynka (z dociągnięciem zamka) trwa `reload_time` × to.
+@export var reload_empty_mult: float = 1.0
 @export var max_range: float = 220.0
 ## Siła wybicia odstrzelonych części.
 @export var impact_force: float = 4.0

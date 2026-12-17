@@ -217,6 +217,128 @@ Interior of a hidden resistance base inside a large gutted brutalist office buil
 Isometric cutaway illustration of a large brutalist building in the middle level of a vertical megacity, with the front wall and part of the roof removed to show a hidden resistance base inside, designed as a video game level layout. Outside: the building looks abandoned, with one flat steel skybridge from a neighboring rooftop leading to a camouflaged gate in the facade, and a second narrow emergency exit onto a balcony on the other side. Inside, clearly separated areas on two levels: an entrance corridor with a checkpoint and sandbags, a large double-height main hall with a merchant counter made of shipping containers, a workbench and weapon upgrade station, a mission board with a city map, a loot drop-off cage, and a mezzanine with sleeping area reached by metal stairs. A hidden lookout post on the roof with a disguised antenna. Readable paths, clear scale with small human figures. Style: stylized near-future neo-brutalist aesthetic, clean readable hard-surface shapes, flat color blocking with minimal surface texture, mid-poly video game art look, bold silhouettes, muted concrete palette of cool grays and warm ochre with two accent colors: cyan for the corporate authority and orange for the resistance, soft even lighting, high quality digital concept art, 16:9.
 ```
 
+## H. Referencje do modeli wrogów i broni (pod równoległe agenty)
+
+Zasady, które sprawdziły się przy AR-7:
+- **Jeden duży widok z boku na całą szerokość** = z niego agent odrysowuje profile części (`trace_*.py`).
+- Osobny arkusz **części ruchomych / odpadających**: nazwy części w nawiasach to części trafień z kodu
+  (`_add_part`), więc model musi mieć je jako osobne obiekty.
+- Każda paczka = osobna rozmowa w Gemini; pierwszy obraz to ortho, kolejne arkusze w tej samej rozmowie
+  (spójność projektu). Do każdego promptu dołącz wskazane obrazy z `docs/concepts/` (wycinki z zestawień
+  C2/B3/B4 = przytnij jeden obiekt).
+- Zapis: `docs/concepts/<kategoria>/<kod>_<nazwa>.jpg` i wiersz w `docs/concepts/README.md`.
+
+### H1. Strażnik (dołącz: `enemies/E1_humanoid_ortho.jpg` + wycinek strażnika z `enemies/C2_lineup.jpg`)
+
+E1b: części i uszkodzenia
+```
+Hard-surface parts breakdown sheet of the humanoid security robot from the attached images. Keep its exact design, proportions and colors: white and graphite armor panels with visible seams, a cyan glowing sensor visor and cyan glowing joints, about 1.9 m tall. Top row: exploded front view with the five separable body sections pulled slightly apart, each joint ending in a simple round socket: the head with the visor, the torso with shoulders, the left arm, the right arm holding a compact corporate rifle, and the legs with the pelvis. Bottom row, the same robot in three damage states in three-quarter front view: head shot off with a sparking neck socket and exposed cables; right arm with the rifle shot off at the shoulder; left arm missing. Every part is built from simple readable hard-surface shapes (boxes, bevelled plates, cylinders) suitable for low-poly modeling. Neutral flat even lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+E1c: pozy kluczowe
+```
+Key pose sheet for game animation of the humanoid security robot from the attached images, six poses in exact side view at the same scale, in one row: 1) patrol walk with the rifle held low; 2) running to cover; 3) crouched behind a low wall drawn as a plain gray block 0.9 m high, rifle tucked in; 4) rising and aiming over the wall; 5) firing a burst with the rifle recoiling; 6) staggering backward after a hit. Same design: white and graphite armor, cyan visor and joints. Clean readable silhouettes, neutral flat even lighting, plain light gray background, flat colors, game animation reference, no text, no numbers.
+```
+
+### H2. Pies (dołącz: `enemies/E2_dog_ortho.jpg` + wycinek psa z `enemies/C2_lineup.jpg`)
+
+E2b: części i uszkodzenia
+```
+Hard-surface parts breakdown sheet of the four-legged robotic hunter dog from the attached images. Keep its exact design, proportions and colors: white and graphite armor panels with visible seams, cyan glowing sensor eyes and joints, digitigrade legs, about 0.9 m tall at the shoulder. Top row: exploded side view with the separable parts pulled slightly apart, each joint ending in a simple round socket: the head with jaw and sensor eyes, the torso, and the four legs (front left, front right, rear left, rear right). Bottom row, the same robot in three damage states in three-quarter view: one front leg shot off, limping; both rear legs shot off, dragging itself on the front legs; head shot off with a sparking neck socket. Simple readable hard-surface shapes suitable for low-poly modeling. Neutral flat even lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+E2c: pozy kluczowe
+```
+Key pose sheet for game animation of the robotic hunter dog from the attached images, seven poses in exact side view at the same scale, in one row: 1) patrol trot; 2) full sprint gallop; 3) wind-up crouch before a leap, body low and rear legs coiled; 4) mid-leap with jaws wide open and front legs reaching forward; 5) bite landing; 6) recovery stumble after landing; 7) knocked back through the air by an explosion. Same design: white and graphite armor, cyan eyes and joints. Clean readable silhouettes, neutral flat even lighting, plain light gray background, flat colors, game animation reference, no text, no numbers.
+```
+
+### H3. Dron (dołącz: wycinek drona z `enemies/C2_lineup.jpg` + `enemies/C1_parts_kit.jpg`)
+
+E3 (wersja 2): ortho
+```
+Orthographic turnaround reference sheet of a security quadcopter drone in the design language of the attached images: a rounded armored central body about 0.7 m wide, four ducted rotors on short arms at the front-left, front-right, rear-left and rear-right corners (about 1.3 m across in total), a cyan glowing camera sensor at the front, and a compact gun pod hanging under the body. White and graphite armor panels with visible seams, cyan glowing details. Exactly four views at the same scale: front view, side view, top view and bottom view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, clean silhouette, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E3b: części i stany
+```
+Hard-surface parts breakdown sheet of the quadcopter security drone from the attached image. Top row: exploded three-quarter view with the separable parts pulled slightly apart: the central body, the front camera sensor, the gun pod under the body, and the four ducted rotors with their arms. Bottom row, three states of the same drone in three-quarter view: one rotor torn off, the drone tilting and trailing smoke as it falls; gun pod shot off, the sensor glowing hot orange-red as the drone switches to a suicide dive; the sensor destroyed with exposed sparking wires. Same design, white and graphite armor with cyan glowing details, simple readable hard-surface shapes suitable for low-poly modeling. Neutral flat even lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+### H4. Wieżyczka (dołącz: wycinek wieżyczki z `enemies/C2_lineup.jpg` + `enemies/C1_parts_kit.jpg`)
+
+E9: ortho
+```
+Orthographic turnaround reference sheet of the stationary rooftop security turret from the attached image, about 1.4 m tall. A four-legged base clamped to the roof, a rotating gun housing on a yaw ring, a thick armored shield plate across the front of the housing with a slot for the barrels, twin barrels, a compact sensor block with a cyan glowing lens on the top rear of the housing hidden behind the shield when seen from the front, and a small laser emitter under the barrels. White and graphite armor panels with visible seams, cyan glowing details. Exactly four views at the same scale: front view, side view, back view and top view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, clean silhouette, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E9b: części, uszkodzenia i zakres ruchu
+```
+Hard-surface parts breakdown sheet of the rooftop security turret from the attached image. Top row: exploded side view with the separable parts pulled apart: the four-legged base, the rotating housing, the front shield plate, the twin barrels with their pivot, and the sensor block. Middle row, two side views showing the barrels' pitch range: aimed 40 degrees up and 20 degrees down, with the pivot point clearly visible. Bottom row, three damage states in three-quarter front view: barrels shot off; shield plate shot off revealing the sensor; sensor destroyed with sparks. Same design, white and graphite armor with cyan glowing details, simple readable hard-surface shapes suitable for low-poly modeling. Neutral flat even lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+### H5. Ciężki mech (dołącz: wycinek mecha z `enemies/C2_lineup.jpg` + `enemies/C1_parts_kit.jpg`)
+
+E10: ortho
+```
+Orthographic turnaround reference sheet of the heavy two-legged security mech from the attached image, about 3.3 m tall, with these changes to the design: the right arm ends in a heavy rotary cannon; the left shoulder carries a boxy rocket pod with six launch tubes; there is no second shoulder cannon; the chest has a glowing cyan reactor core behind three removable armor plates (one front plate and two side plates); a large heat vent on the back glows orange; a small armored sensor head with a cyan visor sits on top. White and graphite armor panels with visible seams, cyan glowing joints. Exactly three views at the same scale: front view, side view and back view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, clean silhouette, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E10b: części i uszkodzenia
+```
+Hard-surface parts breakdown sheet of the heavy security mech from the attached image. Top row: exploded three-quarter front view with the separable parts pulled apart: the front chest plate, the left and right chest side plates, the cyan reactor core behind them, the sensor head, the right cannon arm, the left shoulder rocket pod, the back heat vent, the hull, and the two legs. Bottom row, four damage states in three-quarter front view: front plate shot off exposing the glowing core; rocket pod destroyed and smoking; cannon arm shot off at the shoulder; one leg crippled so the mech kneels on one knee. Same design, white and graphite armor with cyan glowing joints, simple readable hard-surface shapes suitable for low-poly modeling. Neutral flat even lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+E10c: pozy kluczowe
+```
+Key pose sheet for game animation of the heavy security mech from the attached image, six poses in exact side view at the same scale, in one row: 1) heavy patrol walk; 2) torso twisted, cannon arm aiming; 3) crouch before a stomp; 4) stomp impact with a ground shockwave ring; 5) rocket pod open and firing a salvo; 6) crippled, kneeling on one knee. Same design: white and graphite armor, cyan core and joints, orange glowing back vent. Clean readable silhouettes, neutral flat even lighting, plain light gray background, flat colors, game animation reference, no text, no numbers.
+```
+
+### H6. Cele zleceń: nadajnik i rdzeń danych (dołącz: `enemies/C1_parts_kit.jpg` + `city/A4_corporate_top_v2.jpg`)
+
+E11: ortho
+```
+Orthographic reference sheet of a corporate rooftop signal transmitter machine for a video game, about 4 m tall: a wide armored base about 1.5 m square with cyan glowing light strips on its sides, a tall mast with two armored collars, and a satellite dish about 1.4 m wide on top with a cyan glowing antenna tip. White and graphite panels with visible seams, cyan glowing details, the same design language as the attached robot parts. Exactly three views at the same scale: front view, side view, top view. To the right, a small separate object at the same scale: a glowing cyan data core, a cube about 0.5 m wide held in a thin graphite frame. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, clean silhouette, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E11b: uszkodzenia
+```
+Damage state sheet of the corporate rooftop signal transmitter from the attached image, three-quarter view, three versions side by side: intact and transmitting with a cyan beam; dish shot off with a sparking mount; mast snapped in half and smoking. Same design, white and graphite panels with cyan glowing details, simple readable hard-surface shapes suitable for low-poly modeling. Neutral flat even lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+### H7. Strzelba SG-12 (dołącz: wycinek SG-12 z `weapons/B3_firearms.jpg`; do E12c i E12d także `character/B1_hero_v2_hip.jpg` i `character/E8_gloves.jpg`)
+
+E12: ortho
+```
+Orthographic modeling reference sheet of the SG-12 breacher pump-action shotgun from the attached image. Keep its exact design, proportions and colors: dark graphite metal and polymer, orange accent panels on the pump forend and stock, a glowing orange energy core module on the side of the receiver, a small red-dot sight, a tube magazine under the barrel. Top half: one large left side view filling the full width of the image. Bottom half, smaller and aligned on a common horizontal axis: right side view with the ejection port, top view, front view and rear view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E12b: mechanizm
+```
+Technical exploded-view sheet of the SG-12 pump-action shotgun from the attached image, showing its moving parts separated from the receiver: the pump forend with its action bars, the bolt visible through the ejection port, the loading gate under the receiver, the tube magazine with its spring and cap, the trigger, the safety button, and two 12-gauge shells with an orange hull and a graphite metal base. Below it, two small right side views of the same shotgun: pump forward with the action closed, and pump pulled back with the ejection port open and a spent shell flying out. Same design language: dark graphite with orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+E12c: kadr FPP
+```
+First-person view of a video game, the player standing on a brutalist concrete rooftop in fog at dusk. Both gloved hands of the hero from the attached character images hold the SG-12 shotgun from the attached weapon image at the bottom right of the frame, the barrel pointing straight forward: the right hand on the pistol grip with the index finger along the trigger guard, the left hand on the orange accented pump forend. The top of the receiver, the sight and the glowing energy core on the left side are clearly visible. A small minimal crosshair in the center, no other HUD. Style: stylized near-future neo-brutalist aesthetic, clean readable hard-surface shapes, flat color blocking with minimal surface texture, mid-poly video game art look, heavy atmospheric fog, glowing orange emissive accents, cinematic lighting, 16:9.
+```
+
+E12d: storyboard strzału i ładowania
+```
+Eight-panel storyboard of a first-person video game shotgun animation, 2 rows of 4 panels, the same camera in every panel. Gloved hands of the hero from the attached character images use the SG-12 pump shotgun from the attached weapon image: 1) shotgun at rest; 2) firing with a strong upward recoil; 3) left hand pulls the pump back and a spent orange shell flies out of the ejection port; 4) left hand pushes the pump forward; 5) shotgun rolled to show the loading gate on its underside; 6) left hand brings a single orange shell up from the belt; 7) thumb pushes the shell into the loading gate; 8) shotgun returns to the ready position. Clear readable poses, motion lines, flat color blocking, near-future hard-surface style, dark graphite with orange accents, plain light gray background, no text, no numbers.
+```
+
+### H8. Katana (dołącz: wycinek katany z `weapons/B4_melee.jpg`; do E6c także `character/B1_hero_v2_hip.jpg` i `character/E8_gloves.jpg`)
+
+E6 (wersja 2): ortho
+```
+Orthographic modeling reference sheet of the high-tech katana from the attached image. Keep its exact design, proportions and colors: dark graphite wrapped handle, a subtle mechanical guard, a thin orange glowing line along the blade edge. Top half: one large side view of the drawn katana filling the full width of the image, edge pointing down. Bottom half, smaller and at the same scale as each other: top view of the blade spine, front view of the guard, a cross-section of the blade and of the handle, and the katana in its sheath in side view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E6c: pozy FPP
+```
+Eight-panel storyboard of first-person video game katana animations, 2 rows of 4 panels, the same camera in every panel. The gloved right hand of the hero from the attached character images holds the katana from the attached weapon image: 1) idle ready, blade angled up and to the left at the right side of the frame; 2) first slash, horizontal from right to left; 3) second slash, diagonal from upper left to lower right; 4) third slash, rising from lower right to upper left; 5) block, blade held horizontally across the view with the left hand bracing the spine; 6) charged heavy attack, blade raised behind the right shoulder with the orange edge glowing bright; 7) throw, the katana spinning away from the open hand; 8) catch, the hand snapping shut around the returning handle. Clear readable poses, motion lines, flat color blocking, near-future hard-surface style, dark graphite with orange accents, plain light gray background, no text, no numbers.
+```
+
 ## Wskazówki
 - Jeśli widoki ortograficzne wyjdą niespójne, wygeneruj sam widok z przodu, a potem w tej samej
   rozmowie napisz: `Now show exactly the same design from the side view, same scale, same style.`

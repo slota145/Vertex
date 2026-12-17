@@ -59,6 +59,9 @@ var reload_progress: float = 0.0
 var _base_data: WeaponData
 var _cooldown: float = 0.0
 var _reload_left: float = 0.0
+## Czas bieżącego przeładowania i jego rodzaj (z pustego = dłuższe, z zamkiem).
+var _reload_duration: float = 1.0
+var _reload_kind: RifleReload.Kind = RifleReload.Kind.TACTICAL
 var _base_position: Vector3 = Vector3.ZERO
 var _base_rotation: Vector3 = Vector3.ZERO
 var _kick: float = 0.0
@@ -72,6 +75,8 @@ var _view_space: Node3D
 var _model: Node3D
 ## Karabin: model z ruchomymi częściami (zamek, pokrywa, spust, magazynek).
 var _viewmodel: RifleViewmodel
+## Ręce w rękawicach trzymające karabin (IK w przestrzeni `_view_space`).
+var _arms: FppArms
 var _muzzle: Node3D
 var _ejector: Node3D
 var _flash: MeshInstance3D
@@ -114,7 +119,7 @@ func tick(delta: float) -> void:
 			_stop_reload()
 		else:
 			_reload_left -= delta
-			reload_progress = 1.0 - _reload_left / data.reload_time
+			reload_progress = 1.0 - _reload_left / _reload_duration
 			if _reload_left <= 0.0:
 				_finish_reload()
 			return
@@ -142,11 +147,18 @@ func unequip() -> void:
 	super.unequip()
 	is_reloading = false
 	reload_progress = 0.0
+	if _viewmodel != null:
+		_viewmodel.clear_casings()
 
 
 ## Model karabinu z ruchomymi częściami (null dla strzelby).
 func get_viewmodel() -> RifleViewmodel:
 	return _viewmodel
+
+
+## Ręce trzymające karabin (null dla strzelby).
+func get_arms() -> FppArms:
+	return _arms
 
 
 func get_display_name() -> String:
@@ -183,10 +195,25 @@ func start_reload() -> void:
 	if is_reloading or ammo_in_magazine >= data.magazine_size or reserve_ammo <= 0:
 		return
 	is_reloading = true
-	_reload_left = data.reload_time
+	var empty: bool = not data.reload_per_round and (ammo_in_magazine == 0
+			or (_viewmodel != null and _viewmodel.bolt_locked))
+	_reload_kind = RifleReload.Kind.EMPTY if empty else RifleReload.Kind.TACTICAL
+	_reload_duration = data.reload_time * (data.reload_empty_mult if empty else 1.0)
+	_reload_left = _reload_duration
 	reload_progress = 0.0
-	if not data.reload_per_round:
+	# Karabin z modelem gra dźwięki zdarzeń przeładowania (magazynek, zamek) sam.
+	if not data.reload_per_round and _viewmodel == null:
 		Fx.play_sound(Fx.RELOAD, -4.0, 0.02)
+
+
+## Czas trwania bieżącego (albo ostatniego) przeładowania w sekundach.
+func get_reload_duration() -> float:
+	return _reload_duration
+
+
+## Bieżące przeładowanie jest z pustego magazynka (z zamkiem).
+func is_empty_reload() -> bool:
+	return is_reloading and _reload_kind == RifleReload.Kind.EMPTY
 
 
 func _finish_reload() -> void:
@@ -197,7 +224,7 @@ func _finish_reload() -> void:
 		Fx.play_sound(Fx.SHELL_INSERT, -6.0, 0.08)
 		ammo_changed.emit(ammo_in_magazine, reserve_ammo)
 		if ammo_in_magazine < data.magazine_size and reserve_ammo > 0:
-			_reload_left = data.reload_time
+			_reload_left = _reload_duration
 			reload_progress = 0.0
 			return
 		_stop_reload()
@@ -251,7 +278,10 @@ func _fire() -> void:
 		Fx.play_sound(Fx.SHOTGUN_SHOT, -1.0, 0.06)
 		get_tree().create_timer(0.32, false).timeout.connect(_pump)
 	else:
-		Fx.casing(_ejector.global_position, _camera.global_basis)
+		if _viewmodel != null:
+			_viewmodel.eject_casing(_view_space)
+		else:
+			Fx.casing(_ejector.global_position, _camera.global_basis)
 		Fx.play_sound(Fx.RIFLE_SHOT, -3.0, 0.07)
 	_show_muzzle_flash()
 	# Odrzut śrutu w powietrzu pcha gracza do tyłu (przedłużenie lotu, hamowanie przed krawędzią).
@@ -468,21 +498,23 @@ func _update_viewmodel(delta: float) -> void:
 	if _pump_node != null:
 		_pump_time = maxf(0.0, _pump_time - delta)
 		_pump_node.position.z = sin(_pump_time / 0.18 * PI) * 0.09
-	var reload_dip: float = sin(reload_progress * PI) if is_reloading else 0.0
-	# Karabin (z kolbą) przy przeładowaniu głównie się przechyla, żeby kolba nie wjechała w kadr.
-	var dip_pitch: float = 0.12 if _viewmodel != null else 0.6
+	# Karabin z modelem przechyla się w przeładowaniu sam (`RifleReload`); strzelba tylko się zanurza.
+	var reload_dip: float = sin(reload_progress * PI) if is_reloading and _viewmodel == null else 0.0
 	_model.position = _base_position + bob + Vector3(_sway.x, _sway.y - reload_dip * 0.08, _kick)
-	_model.rotation = _base_rotation + Vector3(_kick * 2.2 - reload_dip * dip_pitch, _sway.x * 2.0 + _kick_tilt.y,
+	_model.rotation = _base_rotation + Vector3(_kick * 2.2 - reload_dip * 0.6, _sway.x * 2.0 + _kick_tilt.y,
 			-_sway.x * 1.5 + reload_dip * 0.5 + _kick_tilt.x)
 	if _viewmodel != null:
+		_viewmodel.carrier_velocity = _player.velocity
 		_viewmodel.animate(delta, _magazine_display_ratio(), visible and Input.is_action_pressed("fire"),
-				reload_progress if is_reloading else -1.0)
+				reload_progress if is_reloading else -1.0, _reload_kind)
+		if _arms != null and is_inside_tree():
+			_viewmodel.drive_arms(_arms, _view_space, delta)
 
 
 ## Pasek na magazynku: w trakcie przeładowania (po wsunięciu nowego) pokazuje to, co w nim będzie.
 func _magazine_display_ratio() -> float:
 	var rounds: int = ammo_in_magazine
-	if is_reloading and reload_progress >= RifleViewmodel.RELOAD_MAG_IN.x:
+	if is_reloading and reload_progress >= RifleReload.event_time(_reload_kind, &"mag_new"):
 		rounds = mini(data.magazine_size, ammo_in_magazine + reserve_ammo)
 	return float(rounds) / float(maxi(1, data.magazine_size))
 
@@ -508,6 +540,8 @@ func _build_model() -> void:
 		return
 	_viewmodel = RifleViewmodel.new()
 	_model.add_child(_viewmodel)
+	_arms = FppArms.new()
+	_view_space.add_child(_arms)
 	_muzzle = _viewmodel.get_muzzle()
 	_ejector = _viewmodel.get_ejector()
 	_add_flash()

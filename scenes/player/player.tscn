@@ -39,10 +39,10 @@ far = 1500.0
 unique_name_in_owner = true
 script = ExtResource("4_weapon")
 data = ExtResource("5_rifle")
-hip_position = Vector3(0.14, -0.135, -0.47)
+hip_position = Vector3(0.155, -0.138, -0.38)
 ads_position = Vector3(0, -0.0848, -0.17)
 model_scale = 1.0
-hip_rotation_deg = Vector3(4, 26, -6)
+hip_rotation_deg = Vector3(3, 6, -4)
 viewmodel_fov = 55.0
 
 [node name="Katana" type="Node3D" parent="Head/Camera"]

@@ -47,6 +47,10 @@ const DEAD_EYE_OUT: AudioStream = preload("res://assets/audio/sfx/dead_eye_out.w
 const KATANA_THROW: AudioStream = preload("res://assets/audio/sfx/katana_throw.wav")
 const GROUND_POUND: AudioStream = preload("res://assets/audio/sfx/ground_pound.wav")
 const BOLT_RELEASE: AudioStream = preload("res://assets/audio/sfx/bolt_release.wav")
+const BOLT_PULL: AudioStream = preload("res://assets/audio/sfx/bolt_pull.wav")
+const MAG_OUT: AudioStream = preload("res://assets/audio/sfx/mag_out.wav")
+const MAG_IN: AudioStream = preload("res://assets/audio/sfx/mag_in.wav")
+const MAG_DROP: AudioStream = preload("res://assets/audio/sfx/mag_drop.wav")
 const BLACK_HOLE: AudioStream = preload("res://assets/audio/sfx/black_hole.wav")
 
 const MAX_DECALS: int = 80
