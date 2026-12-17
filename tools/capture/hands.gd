@@ -1,0 +1,97 @@
+extends Node3D
+## Szybkie zrzuty rąk z karabinem w prostej scenie (bez miasta): biodro, celowanie i widok z boku
+## (łokcie). Użycie:
+## xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
+##     res://tools/capture/hands.tscn -- --out=/katalog
+
+const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
+
+var _out_dir: String = "user://"
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			_out_dir = arg.substr(6)
+	Inventory.autosave = false
+	Inventory.reset()
+	_build_stage()
+	var player := PLAYER_SCENE.instantiate() as Player
+	add_child(player)
+	await _frames(5)
+	player.switch_weapon(0)
+	player.set_view_angles(0.0, 0.0)
+	await _frames(40)
+	await _shot("hands_hip")
+	Input.action_press(&"aim")
+	await _frames(40)
+	await _shot("hands_ads")
+	Input.action_release(&"aim")
+	await _frames(40)
+	# Widoki z zewnątrz (łokcie, chwyt). Bez osobnego FOV broni, żeby przestrzeń modelu nie była rozciągnięta.
+	var rifle: HitscanWeapon = player.get_firearm()
+	rifle.viewmodel_fov = player.camera.fov
+	await _frames(3)
+	var cam := Camera3D.new()
+	cam.fov = 35.0
+	cam.near = 0.02
+	add_child(cam)
+	var vm: RifleViewmodel = rifle.get_viewmodel()
+	# [nazwa, kamera, cel] w układzie modelu broni.
+	for view: Array in [["hands_right", Vector3(0.75, 0.05, 0.1), Vector3(0, -0.05, -0.08)],
+			["hands_left", Vector3(-0.75, 0.0, -0.1), Vector3(0, -0.05, -0.08)],
+			["grip_r", Vector3(0.32, -0.08, 0.12), Vector3(0, -0.09, 0.06)],
+			["grip_r_back", Vector3(0.1, 0.05, 0.4), Vector3(0, -0.09, 0.06)],
+			["guard_l", Vector3(-0.3, -0.1, -0.2), Vector3(0, -0.02, -0.26)],
+			["guard_l_below", Vector3(0.05, -0.35, -0.25), Vector3(0, -0.02, -0.26)]]:
+		cam.global_position = vm.global_transform * (view[1] as Vector3)
+		cam.look_at(vm.global_transform * (view[2] as Vector3), vm.global_basis.y)
+		cam.current = true
+		await _frames(2)
+		await _shot(view[0] as String)
+	get_tree().quit()
+
+
+func _build_stage() -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.42, 0.45, 0.5)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.55, 0.58, 0.63)
+	e.ambient_light_energy = 0.8
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	sun.light_energy = 1.3
+	add_child(sun)
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(30, 1, 30)
+	shape.shape = box
+	floor_body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = box.size
+	mesh.mesh = bm
+	floor_body.add_child(mesh)
+	floor_body.position = Vector3(0, -0.5, 0)
+	add_child(floor_body)
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await get_tree().process_frame
+
+
+func _shot(shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_out_dir + "/" + shot_name + ".png")
+	print("saved ", shot_name)

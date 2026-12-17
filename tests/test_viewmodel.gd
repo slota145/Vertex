@@ -1,7 +1,7 @@
 extends Node
 ## Test modelu karabinu w dłoni (`RifleViewmodel`): znaczniki z modelu, cykl zamka przy strzale,
 ## zaczep zamka po ostatnim naboju i jego zwolnienie, pokrywa okna wyrzutowego, pasek amunicji,
-## połączenie z `HitscanWeapon` gracza.
+## połączenie z `HitscanWeapon` gracza, ręce (IK) na chwytach.
 ## Uruchamianie: tools/run_tests.sh
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player/player.tscn")
@@ -105,6 +105,19 @@ func _test_player_rifle() -> void:
 	_check((player.get_weapons()[2] as HitscanWeapon).get_viewmodel() == null, "strzelba bez modelu karabinu")
 	if vm == null:
 		return
+	await _physics_frames(10)
+	var arms: FppArms = rifle.get_arms()
+	_check(arms != null, "karabin ma ręce")
+	if arms != null:
+		for pair: Array in [[&"r", &"grip_r"], [&"l", &"handguard_l"]]:
+			var side: StringName = pair[0]
+			var anchor: Transform3D = arms.get_parent_node_3d().global_transform.affine_inverse() \
+					* vm.get_hand_anchor(pair[1] as StringName).global_transform
+			var wrist: Transform3D = arms.get_wrist(side)
+			_check(wrist.origin.distance_to(anchor.origin) < 0.002,
+					"nadgarstek %s na chwycie (%.4f m)" % [side, wrist.origin.distance_to(anchor.origin)])
+			var arm: float = arms.get_elbow(side).distance_to(wrist.origin)
+			_check(is_equal_approx(snappedf(arm, 0.001), FppArms.FORE_LEN), "przedramię %s ma stałą długość (%.3f)" % [side, arm])
 	rifle.ammo_in_magazine = 1
 	Input.action_press(&"fire")
 	await _physics_frames(2)

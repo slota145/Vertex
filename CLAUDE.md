@@ -29,6 +29,10 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --resol
 # Modele broni (Blender 4.0+; odrys profili wymaga numpy + opencv-python-headless):
 python3 tools/blender/trace_ar7.py                    # profile części AR-7 z konceptu E5b -> tools/blender/ar7_profiles.json
 xvfb-run -a blender -b -P tools/blender/build_ar7.py -- [--render katalog]   # -> assets/models/weapons/rifle_ar7.glb (+ podglądy EEVEE)
+xvfb-run -a blender -b -P tools/blender/build_arms.py -- [--render katalog]  # -> assets/models/characters/fpp_arms.glb (ręce FPP)
+# Szybkie zrzuty rąk z karabinem (prosta scena, ~12 s; biodro, celowanie, zbliżenia chwytów):
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
+    res://tools/capture/hands.tscn -- --out=/katalog
 
 # Eksport (szablony 4.7.2 muszą być zainstalowane)
 godot --headless --export-debug "Windows" build/windows/Vertex.exe
@@ -140,6 +144,14 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   (czerwony ≤ 25%), proste wypadnięcie/wsunięcie magazynka. Kadr ustawia `player.tscn` (węzeł Rifle):
   `hip_position`, `hip_rotation_deg`, `ads_position` (y = −`sight_eye.y`), `model_scale = 1`, `viewmodel_fov`
   (osobny FOV broni: węzeł `_view_space` ze skalą x/y = tan(fov kamery/2) / tan(vm/2)). Strzelba to jeszcze bryły.
+- **Ręce FPP** = `FppArms` (`scripts/weapons/fpp_arms.gd`, `HitscanWeapon.get_arms()`, dziecko `_view_space`):
+  sztywne człony z `assets/models/characters/fpp_arms.glb` (skrypt `tools/blender/build_arms.py`: rękaw B1,
+  rękawica E8; węzły `upper_s`, `fore_s`, `hand_s`, palce `{thumb,index,middle,ring,pinky}_{1..3}_s`, s = r/l,
+  lewa strona = lustro prawej). `solve(prawy, lewy, delta)` = analityczne IK ramienia (barki `SHOULDER_*`,
+  łokcie wg `POLE_*`, bark idzie za ręką poza zasięgiem), nadgarstek: -Z = palce, +Y = grzbiet. Palce: pozy
+  `POSES` (zgięcie 3 członów + odwiedzenie), `set_pose(strona, poza)` z płynnym przejściem. Chwyty na broni:
+  `RifleViewmodel.get_hand_anchor()` (`GRIP_R`, `HANDGUARD_L` = [środek dłoni, palce, grzbiet] →
+  `FppArms.wrist_from_palm`), `drive_arms()` co klatkę po ustawieniu modelu.
 - `HitscanWeapon` (karabin, dane `WeaponData` w `resources/weapons/rifle_ar7.tres`) woła `Player.apply_recoil()`
   i `add_trauma()`. Promień strzału: maska `world | hitbox`, `collide_with_areas = true`.
   Ta sama klasa to **strzelba** (`kind = &"shotgun"`, `resources/weapons/shotgun_sg12.tres`): `WeaponData.pellets`

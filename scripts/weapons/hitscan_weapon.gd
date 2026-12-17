@@ -72,6 +72,8 @@ var _view_space: Node3D
 var _model: Node3D
 ## Karabin: model z ruchomymi częściami (zamek, pokrywa, spust, magazynek).
 var _viewmodel: RifleViewmodel
+## Ręce w rękawicach trzymające karabin (IK w przestrzeni `_view_space`).
+var _arms: FppArms
 var _muzzle: Node3D
 var _ejector: Node3D
 var _flash: MeshInstance3D
@@ -147,6 +149,11 @@ func unequip() -> void:
 ## Model karabinu z ruchomymi częściami (null dla strzelby).
 func get_viewmodel() -> RifleViewmodel:
 	return _viewmodel
+
+
+## Ręce trzymające karabin (null dla strzelby).
+func get_arms() -> FppArms:
+	return _arms
 
 
 func get_display_name() -> String:
@@ -477,6 +484,8 @@ func _update_viewmodel(delta: float) -> void:
 	if _viewmodel != null:
 		_viewmodel.animate(delta, _magazine_display_ratio(), visible and Input.is_action_pressed("fire"),
 				reload_progress if is_reloading else -1.0)
+		if _arms != null and is_inside_tree():
+			_viewmodel.drive_arms(_arms, _view_space, delta)
 
 
 ## Pasek na magazynku: w trakcie przeładowania (po wsunięciu nowego) pokazuje to, co w nim będzie.
@@ -508,6 +517,8 @@ func _build_model() -> void:
 		return
 	_viewmodel = RifleViewmodel.new()
 	_model.add_child(_viewmodel)
+	_arms = FppArms.new()
+	_view_space.add_child(_arms)
 	_muzzle = _viewmodel.get_muzzle()
 	_ejector = _viewmodel.get_ejector()
 	_add_flash()

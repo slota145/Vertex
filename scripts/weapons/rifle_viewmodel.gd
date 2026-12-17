@@ -34,6 +34,11 @@ const RELOAD_MAG_OUT := Vector2(0.08, 0.3)
 const RELOAD_MAG_IN := Vector2(0.45, 0.68)
 const RELOAD_BOLT_RELEASE: float = 0.82
 const MAG_DROP := Vector3(0.0, -0.32, 0.04)
+## Chwyty dłoni w układzie modelu: [środek dłoni, kierunek palców, grzbiet dłoni].
+## Prawa: dłoń na prawym boku rękojeści, palce w przód prostopadle do pochylonej rękojeści, kciuk u góry.
+const GRIP_R := [Vector3(0.031, -0.108, 0.088), Vector3(0.0, -0.37, -0.93), Vector3(1.0, 0.1, 0.0)]
+## Lewa: od spodu łoża, palce w prawo i w przód (oplatają prawy bok), kciuk wzdłuż lewego boku.
+const HANDGUARD_L := [Vector3(-0.01, -0.056, -0.27), Vector3(0.75, 0.25, -0.6), Vector3(-0.25, -1.0, 0.05)]
 
 ## Zamek trzymany z tyłu po ostatnim naboju.
 var bolt_locked: bool = false
@@ -48,6 +53,8 @@ var _trigger: Node3D
 var _muzzle: Node3D
 var _ejector: Node3D
 var _sight: Node3D
+## Punkty chwytu dłoni (`get_hand_anchor`).
+var _anchors: Dictionary = {}
 var _bolt_rest: Vector3
 var _mag_rest: Vector3
 var _indicator_rest: Vector3
@@ -97,6 +104,8 @@ func _init() -> void:
 	_indicator_color = glow.emission
 	_indicator_energy = glow.emission_energy_multiplier
 	_mag_indicator.set_surface_override_material(0, _indicator_material)
+	_add_anchor(&"grip_r", _root, GRIP_R)
+	_add_anchor(&"handguard_l", _root, HANDGUARD_L)
 
 
 func get_muzzle() -> Node3D:
@@ -120,6 +129,18 @@ func get_dust_cover_open() -> float:
 ## Pasek amunicji: wysokość względem pełnego (0..1).
 func get_indicator_fill() -> float:
 	return _mag_indicator.scale.y if _mag_indicator.visible else 0.0
+
+
+## Punkt chwytu dłoni (nadgarstek: -Z = palce, +Y = grzbiet).
+func get_hand_anchor(anchor_name: StringName) -> Node3D:
+	return _anchors[anchor_name]
+
+
+## Ręce trzymające broń: nadgarstki z punktów chwytu, przeliczone do przestrzeni `space` (rodzic ramion).
+func drive_arms(arms: FppArms, space: Node3D, delta: float) -> void:
+	var to_space: Transform3D = space.global_transform.affine_inverse()
+	arms.solve(to_space * (_anchors[&"grip_r"] as Node3D).global_transform,
+			to_space * (_anchors[&"handguard_l"] as Node3D).global_transform, delta)
 
 
 ## Punkt oka przy celowaniu (środek okienka kolimatora), we współrzędnych modelu.
@@ -202,6 +223,14 @@ func _update_magazine(ammo_ratio: float, reload: float) -> void:
 	_indicator_material.emission = COLOR_LOW_AMMO if low else _indicator_color
 	_indicator_material.albedo_color = COLOR_LOW_AMMO if low else _indicator_color
 	_indicator_material.emission_energy_multiplier = _indicator_energy * (0.4 if low else 0.5)
+
+
+func _add_anchor(anchor_name: StringName, parent: Node3D, frame: Array) -> void:
+	var anchor := Node3D.new()
+	anchor.name = anchor_name
+	anchor.transform = FppArms.wrist_from_palm(frame[0] as Vector3, frame[1] as Vector3, frame[2] as Vector3)
+	parent.add_child(anchor)
+	_anchors[anchor_name] = anchor
 
 
 func _part(part_name: String) -> Node3D:
