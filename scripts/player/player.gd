@@ -373,6 +373,10 @@ func switch_weapon(index: int) -> void:
 	weapon_switched.emit(current_weapon)
 
 
+func is_lunging() -> bool:
+	return _lunge_time > 0.0
+
+
 ## Doskok (np. cięcie katany do wroga): stała prędkość przez `duration` sekund.
 func apply_lunge(lunge_velocity: Vector3, duration: float) -> void:
 	_lunge_velocity = lunge_velocity

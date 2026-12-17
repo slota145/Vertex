@@ -38,6 +38,9 @@ const PSI_PUSH: AudioStream = preload("res://assets/audio/sfx/psi_push.wav")
 const PSI_JUMP: AudioStream = preload("res://assets/audio/sfx/psi_jump.wav")
 const GAS_DASH: AudioStream = preload("res://assets/audio/sfx/gas_dash.wav")
 const SLIDE: AudioStream = preload("res://assets/audio/sfx/slide.wav")
+const KATANA_CHARGE: AudioStream = preload("res://assets/audio/sfx/katana_charge.wav")
+const KATANA_HEAVY: AudioStream = preload("res://assets/audio/sfx/katana_heavy.wav")
+const KATANA_EXECUTE: AudioStream = preload("res://assets/audio/sfx/katana_execute.wav")
 
 const MAX_DECALS: int = 80
 

@@ -378,6 +378,36 @@ def slide() -> np.ndarray:
     return grit * rough * np.clip(t / 0.03, 0, 1) * np.exp(-t / 0.35) * 0.9
 
 
+def katana_charge() -> np.ndarray:
+    """Ładowanie ciosu: narastający, drżący szum stali (ok. 1 s)."""
+    d = 1.1
+    t = t_axis(d)
+    grow = np.clip(t / 1.0, 0, 1) ** 1.5
+    hum = np.sin(2 * np.pi * (180 + 520 * grow) * t) * (0.35 + 0.65 * grow) * 0.35
+    shimmer = highpass(noise(d), 4000) * grow * 0.25
+    return (hum + shimmer) * np.clip(t / 0.05, 0, 1)
+
+
+def katana_heavy() -> np.ndarray:
+    """Ładowany cios: ciężki świst i głuche uderzenie."""
+    d = 0.7
+    t = t_axis(d)
+    shape = np.clip(t / 0.04, 0, 1) * np.exp(-np.maximum(t - 0.04, 0) / 0.14)
+    whoosh = lowpass(noise(d), 2500) * shape * 1.2
+    boom = sweep(t, 140, 40, 0.1) * env(t, 0.2, 0.003)
+    return whoosh + boom * 0.9
+
+
+def katana_execute() -> np.ndarray:
+    """Egzekucja: ostre, metaliczne cięcie i niski pogłos."""
+    d = 0.8
+    t = t_axis(d)
+    slice_ = highpass(noise(d), 2500) * env(t, 0.03) * 1.1
+    ring = (np.sin(2 * np.pi * 1650 * t) + 0.5 * np.sin(2 * np.pi * 2480 * t)) * env(t, 0.22) * 0.45
+    low = sweep(t, 110, 45, 0.15) * env(t, 0.3, 0.004) * 0.8
+    return slice_ + ring + low
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -413,3 +443,6 @@ if __name__ == "__main__":
     save("psi_jump", psi_jump(), 0.75)
     save("gas_dash", gas_dash(), 0.75)
     save("slide", slide(), 0.6)
+    save("katana_charge", katana_charge(), 0.55)
+    save("katana_heavy", katana_heavy(), 0.9)
+    save("katana_execute", katana_execute(), 0.85)

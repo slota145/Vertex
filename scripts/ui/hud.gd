@@ -90,6 +90,9 @@ func _process(delta: float) -> void:
 			_player.shield.hit.connect(_on_shield_hit)
 			_player.shield.broken.connect(_on_shield_broken)
 			_player.katana.parried.connect(_on_parried)
+			_player.katana.executed.connect(func(_enemy: Enemy) -> void:
+				_toast("EGZEKUCJA · +%d gazu, +%d%% tarczy" % [roundi(MeleeWeapon.EXECUTE_GAS),
+						roundi(MeleeWeapon.EXECUTE_SHIELD_FRACTION * 100.0)], MeleeWeapon.COLOR_EXECUTE))
 			_player.psi.ability_failed.connect(_on_ability_failed)
 	if _contracts == null or not is_instance_valid(_contracts):
 		_contracts = get_tree().get_first_node_in_group("contracts") as ContractManager
@@ -125,6 +128,7 @@ func _draw() -> void:
 	_draw_damage_vignette()
 	_draw_damage_arcs(center)
 	_draw_hunter_sense()
+	_draw_execution_marks()
 	_draw_crosshair(center)
 	_draw_hit_markers(center)
 	if _player.is_pendulum():
@@ -495,6 +499,22 @@ func _draw_hunter_sense() -> void:
 			draw_line(c, c - Vector2(0, corner.y * arm), color, 2.5, true)
 
 
+## Egzekucja: czerwone krzyżyki nad wrogami, których zabije jedno cięcie.
+func _draw_execution_marks() -> void:
+	var katana := _player.current_weapon as MeleeWeapon
+	if katana == null:
+		return
+	var camera: Camera3D = _player.camera
+	for enemy: Enemy in katana.get_execution_targets():
+		var point: Vector3 = enemy.get_aim_point()
+		var pos: Vector2 = camera.unproject_position(point)
+		var dist: float = camera.global_position.distance_to(point)
+		var half: float = clampf(260.0 / maxf(dist, 1.0), 8.0, 26.0)
+		for axis: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+			draw_line(pos - axis * half, pos + axis * half, COLOR_OUTLINE, 5.0, true)
+			draw_line(pos - axis * half, pos + axis * half, MeleeWeapon.COLOR_EXECUTE, 2.5, true)
+
+
 func _on_shield_broken() -> void:
 	_shield_break_flash = 1.0
 	_toast("TARCZA PĘKŁA", COLOR_SHIELD)
@@ -708,6 +728,18 @@ func _draw_melee_crosshair(center: Vector2, katana: MeleeWeapon) -> void:
 		# Cięcie w locie gotowe: pełny pomarańczowy okrąg.
 		draw_arc(center, 26.0, 0.0, TAU, 40, COLOR_OUTLINE, 5.0, true)
 		draw_arc(center, 26.0, 0.0, TAU, 40, COLOR_ACTIVE, 2.5, true)
+	var charge: float = katana.get_charge_ratio()
+	if charge >= 0.0:
+		# Ładowany cios: pierścień wypełnia się, kreska = próg ciosu, pełny = biały.
+		var full: bool = charge >= 1.0
+		var ring_color: Color = Color.WHITE if full else COLOR_ACTIVE
+		draw_arc(center, 34.0, 0.0, TAU, 48, COLOR_OUTLINE, 6.0, true)
+		draw_arc(center, 34.0, -PI * 0.5, -PI * 0.5 + TAU * charge, 48, ring_color, 3.5, true)
+		var tick_angle: float = -PI * 0.5 + TAU * MeleeWeapon.CHARGE_MIN / MeleeWeapon.CHARGE_TIME
+		var tick_dir := Vector2(cos(tick_angle), sin(tick_angle))
+		draw_line(center + tick_dir * 29.0, center + tick_dir * 39.0, COLOR_TEXT, 2.0, true)
+	if katana.has_chain():
+		_text(center + Vector2(-100, 44), "ŁAŃCUCH", HORIZONTAL_ALIGNMENT_CENTER, 200, 16, COLOR_CRIT)
 	for side: float in [0.0, PI]:
 		draw_arc(center, radius, side - 0.6, side + 0.6, 12, COLOR_OUTLINE, 4.0, true)
 		draw_arc(center, radius, side - 0.6, side + 0.6, 12, color, 2.0, true)

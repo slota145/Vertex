@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II broni palnej)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II broni palnej i walki wręcz)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -265,6 +265,18 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   w zasięgu = wartość, × `RICOCHET_DAMAGE_MULT`. `gun_weak_points`: `EnemyPart.detach()` żywego wroga woła
   `_expose()` (strefa `EXPOSED_SCALE` z pomarańczową kulą, `exposed`), trafienie = krytyk × wartość prosto
   w zdrowie; `Enemy._die` zamyka wnętrza (`EnemyPart.seal()`).
+  Próg II walki wręcz (`MeleeWeapon`): zbocze ognia wykrywa `_fire_was_pressed` (nie `just_pressed`: dotyk i testy
+  wciskają poza klatką fizyki), kliknięcie trafia do bufora `_fire_queue`. `melee_charged`: z perkiem kombinacja
+  tylko z kliknięć (`_update_fire_charged`), trzymanie po cięciu ładuje (`_charge_t`, `CHARGE_MIN`/`CHARGE_TIME`,
+  `get_charge_ratio()`, poza `CHARGE_POSE`, ruch × `CHARGE_MOVE_MULT`, blok przerywa), puszczenie = `_release_charge()`
+  (cięcie `CHARGED_SLASH` z doskokiem, × do wartości perku, `CHARGE_PART_MULT`, `apply_hit(..., min_mult = 1)` =
+  płyty pancerza nie osłabiają). Każde trafienie katany idzie przez `_cut()`: `melee_execute` →
+  `Enemy.can_be_executed(próg)` (rozbrojony albo zdrowie ≤ wartość; mech i nadajnik tylko zdrowie) = cięcie
+  zabiera `get_health()`, `_on_executed` zwraca `EXECUTE_GAS` i `EXECUTE_SHIELD_FRACTION` tarczy
+  (`EnergyShield.restore`), sygnał `executed`; HUD `_draw_execution_marks` (`get_execution_targets()`).
+  `melee_chain`: zabicie → `_chain_left` (`CHAIN_WINDOW`, `has_chain()`), następny doskok w `_try_lunge` sięga do
+  wartości perku w stożku `CHAIN_CONE_DEG` (cel spoza zwykłego zasięgu musi być widoczny), kamera obraca się do
+  celu (`_turn_to_chain_target`). Cięcie z doskokiem trafia dopiero po dolocie (`Player.is_lunging()`).
   **Psionika**: `PsiAbilities` (`scripts/player/psi_abilities.gd`, tworzona w `Player._ready`, `Player.psi`):
   psi-energia (`energy`, odnowa po `regen_delay`, premia za `enemy_killed`), odnowienia, akcje `ability_1`/`ability_2`
   → `use_slot()` → `use(id)` (`get_block_reason`, sygnały `ability_used`/`ability_failed`). Liczby w `PsiData`

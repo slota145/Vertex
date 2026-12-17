@@ -109,9 +109,9 @@ id = &"melee_charged"
 title = "Ładowany cios"
 path = &"melee"
 tier = 2
-description = "Przytrzymanie ognia: potężne cięcie, które przebija płyty pancerza."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Trzymanie ognia po cięciu ładuje cios (do 1 s), puszczenie: potężne cięcie z doskokiem, które przebija płyty pancerza. Kombinacja tylko z kliknięć."
+level_descriptions = PackedStringArray("Pełne naładowanie: ×2 obrażeń", "Pełne naładowanie: ×2,5 obrażeń", "Pełne naładowanie: ×3 obrażeń")
+values = PackedFloat32Array(2.0, 2.5, 3.0)
 
 [sub_resource type="Resource" id="melee_execute"]
 script = ExtResource("2_skill")
@@ -119,9 +119,9 @@ id = &"melee_execute"
 title = "Egzekucja"
 path = &"melee"
 tier = 2
-description = "Rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Rozbrojony albo ledwo żywy wróg ginie od jednego cięcia (mech i nadajnik tylko ledwo żywe). Zwraca 25 gazu i 30% tarczy."
+level_descriptions = PackedStringArray("Ledwo żywy: poniżej 15% zdrowia", "Ledwo żywy: poniżej 22% zdrowia", "Ledwo żywy: poniżej 30% zdrowia")
+values = PackedFloat32Array(0.15, 0.22, 0.3)
 
 [sub_resource type="Resource" id="melee_chain"]
 script = ExtResource("2_skill")
@@ -129,9 +129,9 @@ id = &"melee_chain"
 title = "Łańcuch"
 path = &"melee"
 tier = 2
-description = "Zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Po zabiciu cięciem przez 1,5 s następne cięcie doskakuje do wroga w szerokim stożku i obraca do niego kamerę."
+level_descriptions = PackedStringArray("Doskok łańcucha do 10 m", "Doskok łańcucha do 13 m", "Doskok łańcucha do 16 m")
+values = PackedFloat32Array(10.0, 13.0, 16.0)
 
 [sub_resource type="Resource" id="melee_throw"]
 script = ExtResource("2_skill")

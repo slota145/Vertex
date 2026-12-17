@@ -138,6 +138,11 @@ func is_charging_rockets() -> bool:
 	return _rocket_charge > 0.0
 
 
+## Mech bez karabinu dalej walczy (rakiety, tupnięcie): Egzekucja tylko na ledwo żywego.
+func can_be_executed(threshold: float) -> bool:
+	return is_alive() and get_health_ratio() <= threshold
+
+
 func get_rocket_targets() -> Array[Vector3]:
 	return _rocket_targets
 

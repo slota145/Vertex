@@ -22,6 +22,7 @@ func _run() -> void:
 	await _safehouse_shots(level as GrayboxCity, player, out_dir)
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
 	await _weak_point_shot(player, out_dir)
+	await _melee_perk_shot(player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -479,6 +480,47 @@ func _guard_cover_shots(city: GrayboxCity, player: Player, out_dir: String) -> v
 	player.health.max_health = 100.0
 	player.respawn()
 	await _physics_frames(2)
+
+
+## Ładowany cios i Egzekucja: katana w trakcie ładowania, ledwo żywy strażnik oznaczony krzyżykiem.
+func _melee_perk_shot(player: Player, out_dir: String) -> void:
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard == null:
+		return
+	var home: Transform3D = guard.global_transform
+	Inventory.skills["melee_charged"] = 3
+	Inventory.skills["melee_execute"] = 1
+	player.switch_weapon(1)
+	await _physics_frames(20)
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	# Kliknięcie (cięcie w powietrze), dalsze trzymanie ładuje cios; strażnik staje przed graczem potem.
+	Input.action_press(&"fire")
+	for i: int in 240:
+		await get_tree().physics_frame
+		if player.katana.get_charge_ratio() >= 0.3:
+			break
+	guard.set_physics_process(false)
+	guard.global_position = player.global_position + forward * 5.5
+	guard.look_at(Vector3(player.global_position.x, guard.global_position.y, player.global_position.z))
+	var health := guard.get("_health") as HealthComponent
+	health.health = health.max_health * 0.1
+	_aim_at(player, guard.global_position + Vector3.UP * 1.0)
+	for i: int in 240:
+		await get_tree().physics_frame
+		if player.katana.get_charge_ratio() >= 0.75:
+			break
+	await _shot(out_dir + "/shot_charged_execute.png")
+	player.katana.call(&"_cancel_charge")
+	Input.action_release(&"fire")
+	await _physics_frames(5)
+	Inventory.skills.erase("melee_charged")
+	Inventory.skills.erase("melee_execute")
+	health.health = health.max_health
+	guard.global_transform = home
+	guard.set_physics_process(true)
+	player.switch_weapon(0)
+	await _physics_frames(10)
 
 
 ## Analiza słabych punktów: strażnik w hali bazy z odstrzelonym ramieniem i żarzącym się wnętrzem.

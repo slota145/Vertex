@@ -40,6 +40,11 @@ func _can_fire() -> bool:
 	return false
 
 
+## Nadajnik nigdy nie strzela, więc Egzekucja działa tylko na ledwo żywy.
+func can_be_executed(threshold: float) -> bool:
+	return is_alive() and get_health_ratio() <= threshold
+
+
 func _part_kills(_part: EnemyPart) -> bool:
 	return false
 

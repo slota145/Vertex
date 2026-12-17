@@ -78,6 +78,16 @@ func apply_mods(mods: Array[ModItem]) -> void:
 	shield = data.capacity * ratio
 
 
+## Doładowanie tarczy (np. Egzekucja kataną).
+func restore(amount: float) -> void:
+	if amount <= 0.0 or shield >= data.capacity:
+		return
+	shield = minf(data.capacity, shield + amount)
+	if shield >= data.capacity:
+		_recharging = false
+		recharged.emit()
+
+
 ## Pełna tarcza (odrodzenie).
 func reset() -> void:
 	shield = data.capacity

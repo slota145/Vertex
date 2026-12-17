@@ -94,6 +94,15 @@ func get_health_ratio() -> float:
 	return _health.get_ratio()
 
 
+func get_health() -> float:
+	return _health.health
+
+
+## Egzekucja (perk katany): rozbrojony albo ledwo żywy (zdrowie ≤ `threshold`) wróg ginie od jednego cięcia.
+func can_be_executed(threshold: float) -> bool:
+	return is_alive() and (not is_armed or get_health_ratio() <= threshold)
+
+
 func get_part(part_name: StringName) -> EnemyPart:
 	return _parts.get(part_name) as EnemyPart
 

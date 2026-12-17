@@ -58,8 +58,9 @@ func get_enemy() -> Enemy:
 ## Wołane przez broń. Zwraca opis trafienia dla HUD-u i efektów.
 ## `part_mult` zwiększa tylko obrażenia pancerza części (ostrza łatwiej odcinają kończyny).
 ## `force_crit` = trafienie liczone jak krytyk (np. kontra po paradzie), choć część nie jest strefą krytyczną.
+## `min_mult` = dolna granica mnożnika części (ładowany cios przebija płyty pancerza).
 func apply_hit(damage: float, position: Vector3, normal: Vector3, direction: Vector3, force: float,
-		part_mult: float = 1.0, force_crit: bool = false) -> HitResult:
+		part_mult: float = 1.0, force_crit: bool = false, min_mult: float = 0.0) -> HitResult:
 	var result := HitResult.new()
 	result.position = position
 	if _enemy == null or not _enemy.is_alive():
@@ -72,7 +73,7 @@ func apply_hit(damage: float, position: Vector3, normal: Vector3, direction: Vec
 		result.is_crit = true
 		_enemy.on_part_hit(self, result, normal, direction * force)
 		return result
-	result.damage = damage * damage_mult
+	result.damage = damage * maxf(damage_mult, min_mult)
 	result.is_crit = is_crit_zone or force_crit
 	flash()
 	if part_health > 0.0:

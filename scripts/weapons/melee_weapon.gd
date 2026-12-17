@@ -6,7 +6,10 @@ extends Weapon
 ## Cięcie w locie: w powietrzu z linką albo w szybkim locie — szeroki zamach, który przez chwilę tnie
 ## wszystko wokół gracza, z premią za prędkość.
 ## Perki drzewka: Dalszy doskok (`melee_long_lunge`), Ściana stali (`melee_steel_wall`),
-## Kontra (`melee_riposte`: po paradzie następne cięcie jest natychmiastowe i krytyczne).
+## Kontra (`melee_riposte`: po paradzie następne cięcie jest natychmiastowe i krytyczne),
+## Ładowany cios (`melee_charged`: kliknięcie tnie, trzymanie po cięciu ładuje potężny cios),
+## Egzekucja (`melee_execute`: rozbrojony albo ledwo żywy wróg ginie od jednego cięcia)
+## i Łańcuch (`melee_chain`: po zabiciu następne cięcie doskakuje daleko i obraca kamerę do celu).
 ## Cięcie trafia w część wroga najbliższą celownikowi, więc da się celować w głowę
 ## albo odcinać ramiona. Model w dłoni złożony z brył (do czasu modelu z Blendera).
 
@@ -14,6 +17,12 @@ signal parried(source: Node3D)
 signal air_slash_started()
 ## Kontra: cięcie po idealnej paradzie trafiło.
 signal riposte_landed()
+## Egzekucja: cięcie zabiło wroga od razu (zwrot gazu i tarczy).
+signal executed(enemy: Enemy)
+## Łańcuch: doskok do kolejnego wroga.
+signal chain_started(target: Enemy)
+## Ładowany cios: wypuszczony (moc = mnożnik obrażeń).
+signal charged_strike(power: float)
 
 const HIT_MASK: int = 8
 const COLOR_STEEL := Color(0.78, 0.8, 0.83)
@@ -28,6 +37,29 @@ const COLOR_PARRY := Color(1.0, 0.85, 0.5)
 const RIPOSTE_WINDOW: float = 2.0
 ## Ściana stali od poz. 2: szerszy łuk bloku.
 const STEEL_WALL_ARC_MULT: float = 1.35
+## Ładowany cios: od `CHARGE_MIN` s trzymania puszczenie zadaje cios, pełna moc po `CHARGE_TIME` s.
+const CHARGE_MIN: float = 0.3
+const CHARGE_TIME: float = 1.0
+const CHARGE_MOVE_MULT: float = 0.7
+## Ładowany cios szybciej niszczy pancerz części i nie słabnie na płytach (mnożnik części co najmniej 1).
+const CHARGE_PART_MULT: float = 3.0
+const CHARGE_FORCE_MULT: float = 2.5
+## Cięcie ładowanego ciosu (z góry) i poza ładowania: ostrze uniesione pionowo z prawej, krawędzią do środka.
+const CHARGED_SLASH: int = 2
+const CHARGE_POSE: Array[Vector3] = [Vector3(0.4, -0.4, -0.62), Vector3(-0.25, 0.9, -0.3), Vector3(-1.0, -0.2, -0.4)]
+## Kliknięcie w trakcie cięcia czeka tyle sekund na następne (kombinacja z perkiem ładowanego ciosu).
+const FIRE_BUFFER: float = 0.35
+## Egzekucja: zwrot gazu i części pojemności tarczy.
+const EXECUTE_GAS: float = 25.0
+const EXECUTE_SHIELD_FRACTION: float = 0.3
+const COLOR_EXECUTE := Color(1.0, 0.2, 0.15)
+## Łańcuch: okno po zabiciu, stożek doskoku, przyspieszenie i obrót kamery do celu.
+const CHAIN_WINDOW: float = 1.5
+const CHAIN_CONE_DEG: float = 75.0
+const CHAIN_SPEED_MULT: float = 1.3
+const CHAIN_TURN_RATE: float = 18.0
+## Najdłuższy czas doskoku (`Player.apply_lunge` ucina dłuższe).
+const LUNGE_MAX_TIME: float = 0.38
 
 ## Pozy: pozycja dłoni, kierunek ostrza, kierunek, w który patrzy krawędź tnąca.
 const IDLE_POSE: Array[Vector3] = [Vector3(0.3, -0.36, -0.5), Vector3(-0.3, 0.65, -0.7), Vector3(-0.2, 0.0, -1.0)]
@@ -72,6 +104,18 @@ var _air_hit: Array[Enemy] = []
 ## Kontra: pozostały czas na cięcie po paradzie i mnożnik bieżącego cięcia (1 = zwykłe).
 var _riposte_left: float = 0.0
 var _riposte_mult: float = 1.0
+## Ładowany cios: czas ładowania (-1 = nie ładuje), mnożnik i flaga bieżącego cięcia.
+var _charge_t: float = -1.0
+var _strike_mult: float = 1.0
+var _charged: bool = false
+var _fire_queue: float = 0.0
+## Stan ognia w poprzednim ticku (zbocze wciśnięcia także dla dotyku i testów, poza klatką fizyki).
+var _fire_was_pressed: bool = false
+## Łańcuch: pozostały czas na doskok i cel, do którego obraca się kamera.
+var _chain_left: float = 0.0
+var _chain_target: Enemy
+var _edge_material: StandardMaterial3D
+var _charge_sound: AudioStreamPlayer
 
 
 func _process(delta: float) -> void:
@@ -87,6 +131,11 @@ func setup(player: Player, camera: Camera3D) -> void:
 	_base_data = data
 	_build_model()
 	_build_trail()
+	_charge_sound = AudioStreamPlayer.new()
+	_charge_sound.stream = Fx.KATANA_CHARGE
+	_charge_sound.volume_db = -6.0
+	_charge_sound.bus = &"Master"
+	add_child(_charge_sound)
 
 
 func tick(delta: float) -> void:
@@ -96,6 +145,14 @@ func tick(delta: float) -> void:
 	_parry_cooldown -= delta
 	_air_cooldown -= delta
 	_riposte_left -= delta
+	_chain_left -= delta
+	_fire_queue -= delta
+	var fire_pressed: bool = Input.is_action_pressed("fire")
+	if fire_pressed and not _fire_was_pressed:
+		_fire_queue = FIRE_BUFFER
+	_fire_was_pressed = fire_pressed
+	if _charge_t >= 0.0 and Input.is_action_pressed("aim"):
+		_cancel_charge()
 	is_aiming = Input.is_action_pressed("aim") and _swing_t < 0.0 and _air_t < 0.0
 	# Okno idealnej parady otwiera się w chwili podniesienia bloku.
 	if is_aiming and Input.is_action_just_pressed("aim") and _parry_cooldown <= 0.0:
@@ -103,6 +160,7 @@ func tick(delta: float) -> void:
 		_parry_cooldown = data.parry_cooldown
 	if not is_aiming:
 		_parry_left = 0.0
+	_turn_to_chain_target(delta)
 
 	if _air_t >= 0.0:
 		_air_t += delta / data.air_slash_time
@@ -113,12 +171,21 @@ func tick(delta: float) -> void:
 
 	if _swing_t >= 0.0:
 		_swing_t += delta / data.swing_time
+		# Cięcie z doskokiem trafia dopiero po dolocie.
+		if not _swing_hit_done and _player.is_lunging():
+			_swing_t = minf(_swing_t, data.hit_moment * 0.99)
 		if not _swing_hit_done and _swing_t >= data.hit_moment:
 			_swing_hit_done = true
 			_do_hit()
 		if _swing_t >= 1.0:
 			_swing_t = -1.0
 
+	if _charge_t >= 0.0:
+		_update_charge(delta)
+		return
+	if Inventory.get_skill_level(&"melee_charged") > 0:
+		_update_fire_charged()
+		return
 	# Trzymanie przycisku łączy cięcia w kombinację (wygodne na telefonie).
 	if Input.is_action_pressed("fire") and not is_aiming and _cooldown <= 0.0 and _swing_t < 0.0:
 		if can_air_slash():
@@ -138,6 +205,8 @@ func unequip() -> void:
 	_swing_t = -1.0
 	_air_t = -1.0
 	_parry_left = 0.0
+	_cancel_charge()
+	_chain_target = null
 	_trail_alpha = 0.0
 	if _trail != null:
 		_trail.visible = false
@@ -159,12 +228,44 @@ func is_swinging() -> bool:
 	return _swing_t >= 0.0 or _air_t >= 0.0
 
 
-## Czy trwa okno idealnej parady.
 ## Czy czeka kontra (cięcie po idealnej paradzie).
 func has_riposte() -> bool:
 	return _riposte_left > 0.0
 
 
+## Czy czeka doskok łańcucha (perk Łańcuch, po zabiciu cięciem).
+func has_chain() -> bool:
+	return _chain_left > 0.0 and Inventory.get_skill_level(&"melee_chain") > 0
+
+
+func is_charging() -> bool:
+	return _charge_t >= 0.0
+
+
+## Postęp ładowania ciosu 0..1 (-1 = nie ładuje).
+func get_charge_ratio() -> float:
+	return clampf(_charge_t / CHARGE_TIME, 0.0, 1.0) if _charge_t >= 0.0 else -1.0
+
+
+## Wrogowie, których Egzekucja zabije jednym cięciem (dla HUD-u): w zasięgu doskoku, przed graczem.
+func get_execution_targets() -> Array[Enemy]:
+	var targets: Array[Enemy] = []
+	if not visible or Inventory.get_skill_level(&"melee_execute") <= 0:
+		return targets
+	var threshold: float = Inventory.get_skill_value(&"melee_execute")
+	var reach: float = maxf(data.lunge_range * (1.0 + Inventory.get_skill_value(&"melee_long_lunge")),
+			Inventory.get_skill_value(&"melee_chain") if has_chain() else 0.0)
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or not enemy.can_be_executed(threshold):
+			continue
+		var point: Vector3 = enemy.get_aim_point()
+		if point.distance_to(_camera.global_position) <= reach and not _camera.is_position_behind(point):
+			targets.append(enemy)
+	return targets
+
+
+## Czy trwa okno idealnej parady.
 func is_parrying() -> bool:
 	return is_aiming and _parry_left > 0.0
 
@@ -186,6 +287,8 @@ func get_speed_mult() -> float:
 
 
 func get_move_speed_mult() -> float:
+	if _charge_t >= 0.0:
+		return CHARGE_MOVE_MULT
 	return data.block_move_mult if is_aiming else 1.0
 
 
@@ -318,11 +421,9 @@ func _air_sweep() -> void:
 		var part := best_parts[enemy] as EnemyPart
 		var point: Vector3 = part.global_position
 		var normal: Vector3 = (center - point).normalized()
-		var result: HitResult = part.apply_hit(damage, point, normal, cut_dir, data.impact_force * 1.5,
-				data.part_damage_mult)
+		_cut(part, damage, point, normal, cut_dir, data.impact_force * 1.5, data.part_damage_mult)
 		Fx.sparks(point, normal, COLOR_SPARK, 34, 10.0, 0.05, 0.45)
 		Fx.sparks(point, cut_dir, Color(1, 1, 1), 14, 14.0, 0.03, 0.25)
-		hit_landed.emit(result)
 	Fx.play_sound(Fx.KATANA_HIT, 0.0, 0.08)
 	_player.add_trauma(data.shake_on_hit)
 	Fx.hitstop(data.hitstop, 0.05)
@@ -335,6 +436,7 @@ func _start_swing() -> void:
 	_cooldown = data.attack_interval
 	_combo_timer = data.attack_interval + data.combo_window
 	_riposte_mult = 1.0
+	_charged = false
 	if _riposte_left > 0.0:
 		# Kontra: cięcie od razu w chwili trafienia, bez zamachu.
 		_riposte_left = 0.0
@@ -351,28 +453,45 @@ func _try_lunge() -> bool:
 	var forward: Vector3 = -_camera.global_basis.z
 	var best_dist: float = INF
 	var best_dir := Vector3.ZERO
+	var best_enemy: Enemy = null
 	# Dalszy doskok: większy zasięg i prędkość.
 	var lunge_mult: float = 1.0 + Inventory.get_skill_value(&"melee_long_lunge")
 	var lunge_range: float = data.lunge_range * lunge_mult
 	var lunge_speed: float = data.lunge_speed * lunge_mult
+	# Na telefonie celuje się trudniej, więc stożek doskoku jest szerszy.
+	var cone: float = data.lunge_cone_deg * (MOBILE_LUNGE_CONE_MULT if Platform.is_mobile else 1.0)
+	# Łańcuch: po zabiciu dalszy doskok w szerokim stożku (cel spoza zwykłego zasięgu musi być widoczny).
+	var chain: bool = has_chain()
+	var chain_range: float = maxf(lunge_range, Inventory.get_skill_value(&"melee_chain")) if chain else lunge_range
+	var chain_cone: float = maxf(cone, CHAIN_CONE_DEG) if chain else cone
+	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
 		if enemy == null or not enemy.is_alive():
 			continue
 		var to_enemy: Vector3 = enemy.get_aim_point() - origin
 		var dist: float = to_enemy.length()
-		if dist < data.reach * 0.8 or dist > lunge_range or dist >= best_dist:
+		if dist < data.reach * 0.8 or dist > chain_range or dist >= best_dist:
 			continue
-		# Na telefonie celuje się trudniej, więc stożek doskoku jest szerszy.
-		var cone: float = data.lunge_cone_deg * (MOBILE_LUNGE_CONE_MULT if Platform.is_mobile else 1.0)
-		if rad_to_deg(forward.angle_to(to_enemy)) > cone:
+		var angle: float = rad_to_deg(forward.angle_to(to_enemy))
+		if angle > chain_cone:
+			continue
+		if (dist > lunge_range or angle > cone) and not space.intersect_ray(
+				PhysicsRayQueryParameters3D.create(origin, enemy.get_aim_point(), 1, [_player.get_rid()])).is_empty():
 			continue
 		best_dist = dist
 		best_dir = to_enemy / dist
-	if best_dir != Vector3.ZERO:
-		_player.apply_lunge(best_dir * lunge_speed, (best_dist - data.reach * 0.6) / lunge_speed)
-		return true
-	return false
+		best_enemy = enemy
+	if best_enemy == null:
+		return false
+	var travel: float = best_dist - data.reach * 0.6
+	if chain:
+		_chain_left = 0.0
+		_chain_target = best_enemy
+		lunge_speed = maxf(lunge_speed * CHAIN_SPEED_MULT, travel / LUNGE_MAX_TIME)
+		chain_started.emit(best_enemy)
+	_player.apply_lunge(best_dir * lunge_speed, travel / lunge_speed)
+	return true
 
 
 func _do_hit() -> void:
@@ -415,23 +534,122 @@ func _do_hit() -> void:
 	var damage: float = data.damage * get_speed_mult() * _riposte_mult
 	var riposte: bool = _riposte_mult > 1.0
 	_riposte_mult = 1.0
-	if combo_index == SLASHES.size() - 1:
+	var charged: bool = _charged
+	_charged = false
+	if charged:
+		damage *= _strike_mult
+	elif combo_index == SLASHES.size() - 1:
 		damage *= data.combo_finisher_mult
+	var part_mult: float = data.part_damage_mult * (CHARGE_PART_MULT if charged else 1.0)
+	var force: float = data.impact_force * (CHARGE_FORCE_MULT if charged else 1.0)
 	var cut_dir: Vector3 = (_camera.global_basis * ((slash["to_dir"] as Vector3) - (slash["from_dir"] as Vector3))).normalized()
 	for part: EnemyPart in best_parts.values():
 		var point: Vector3 = part.global_position
 		var normal: Vector3 = (origin - point).normalized()
-		var result: HitResult = part.apply_hit(damage, point, normal, (forward + cut_dir).normalized(), data.impact_force,
-				data.part_damage_mult, riposte)
-		Fx.sparks(point, normal, COLOR_SPARK, 28, 9.0, 0.05, 0.4)
+		_cut(part, damage, point, normal, (forward + cut_dir).normalized(), force, part_mult, riposte,
+				1.0 if charged else 0.0)
+		Fx.sparks(point, normal, COLOR_SPARK, 46 if charged else 28, 12.0 if charged else 9.0, 0.05, 0.4)
 		Fx.sparks(point, cut_dir, Color(1, 1, 1), 10, 12.0, 0.03, 0.2)
-		hit_landed.emit(result)
-	Fx.play_sound(Fx.KATANA_HIT, -1.0, 0.08)
+	Fx.play_sound(Fx.KATANA_HIT, 2.0 if charged else -1.0, 0.08)
 	if riposte:
 		Fx.play_sound(Fx.CRIT_PING, -2.0, 0.03)
 		riposte_landed.emit()
-	_player.add_trauma(data.shake_on_hit)
-	Fx.hitstop(data.hitstop, 0.05)
+	_player.add_trauma(data.shake_on_hit * (2.0 if charged else 1.0))
+	Fx.hitstop(data.hitstop * (2.0 if charged else 1.0), 0.05)
+
+
+## Jedno trafienie katany: Egzekucja (zabiera całe zdrowie), okno Łańcucha po zabiciu, sygnał trafienia.
+func _cut(part: EnemyPart, damage: float, point: Vector3, normal: Vector3, direction: Vector3, force: float,
+		part_mult: float, crit: bool = false, min_mult: float = 0.0) -> HitResult:
+	var enemy: Enemy = part.get_enemy()
+	var execute: bool = Inventory.get_skill_level(&"melee_execute") > 0 and enemy != null \
+			and enemy.can_be_executed(Inventory.get_skill_value(&"melee_execute"))
+	if execute:
+		var mult: float = maxf(maxf(part.damage_mult, min_mult), 0.05)
+		damage = maxf(damage, enemy.get_health() / mult + 1.0)
+		crit = true
+	var result: HitResult = part.apply_hit(damage, point, normal, direction, force, part_mult, crit, min_mult)
+	if execute and result.killed:
+		_on_executed(enemy, point)
+	if result.killed and Inventory.get_skill_level(&"melee_chain") > 0:
+		_chain_left = CHAIN_WINDOW
+	hit_landed.emit(result)
+	return result
+
+
+func _on_executed(enemy: Enemy, point: Vector3) -> void:
+	_player.gas = minf(_player.gas_max, _player.gas + EXECUTE_GAS)
+	_player.shield.restore(_player.shield.data.capacity * EXECUTE_SHIELD_FRACTION)
+	Fx.sparks(point, Vector3.UP, COLOR_EXECUTE, 36, 11.0, 0.05, 0.5)
+	Fx.play_sound(Fx.KATANA_EXECUTE, 0.0, 0.04)
+	Fx.hitstop(0.1, 0.05)
+	executed.emit(enemy)
+
+
+## Perk ładowanego ciosu: kliknięcie = cięcie (kombinacja tylko z kliknięć), trzymanie po cięciu ładuje cios.
+func _update_fire_charged() -> void:
+	if is_aiming or _swing_t >= 0.0 or _cooldown > 0.0:
+		return
+	if _fire_queue > 0.0:
+		_fire_queue = 0.0
+		if can_air_slash():
+			_start_air_slash()
+		else:
+			_start_swing()
+	elif Input.is_action_pressed("fire") and not can_air_slash():
+		_charge_t = 0.0
+		_charge_sound.play()
+
+
+func _update_charge(delta: float) -> void:
+	var was_full: bool = _charge_t >= CHARGE_TIME
+	_charge_t += delta
+	if not was_full and _charge_t >= CHARGE_TIME:
+		Fx.play_sound(Fx.CRIT_PING, -10.0, 0.0)
+	if Input.is_action_pressed("fire"):
+		return
+	if _charge_t >= CHARGE_MIN:
+		_release_charge()
+	else:
+		_cancel_charge()
+
+
+func _cancel_charge() -> void:
+	_charge_t = -1.0
+	if _charge_sound != null:
+		_charge_sound.stop()
+
+
+## Ładowany cios: cięcie z góry z doskokiem, obrażenia rosną z ładowaniem do wartości perku.
+func _release_charge() -> void:
+	var ratio: float = clampf((_charge_t - CHARGE_MIN) / (CHARGE_TIME - CHARGE_MIN), 0.0, 1.0)
+	_cancel_charge()
+	combo_index = CHARGED_SLASH
+	_combo_timer = 0.0
+	_swing_t = 0.0
+	_swing_hit_done = false
+	_cooldown = data.attack_interval
+	_riposte_mult = 1.0
+	_charged = true
+	_strike_mult = lerpf(1.0, maxf(1.0, Inventory.get_skill_value(&"melee_charged")), ratio)
+	Fx.play_sound(Fx.KATANA_HEAVY, 0.0, 0.05)
+	_player.add_trauma(0.15 + 0.15 * ratio)
+	_try_lunge()
+	charged_strike.emit(_strike_mult)
+
+
+## Łańcuch: kamera obraca się do celu doskoku, aż cięcie trafi.
+func _turn_to_chain_target(delta: float) -> void:
+	if _chain_target == null:
+		return
+	if not is_instance_valid(_chain_target) or not _chain_target.is_alive() or _swing_t < 0.0 or _swing_hit_done:
+		_chain_target = null
+		return
+	var dir: Vector3 = _chain_target.get_aim_point() - _camera.global_position
+	var yaw: float = atan2(-dir.x, -dir.z)
+	var pitch: float = atan2(dir.y, Vector2(dir.x, dir.z).length())
+	var k: float = 1.0 - exp(-CHAIN_TURN_RATE * delta)
+	_player.set_view_angles(lerp_angle(_player.rotation.y, yaw, k), lerpf(_player.head.rotation.x, pitch, k))
 
 
 func _hit_world(origin: Vector3, forward: Vector3, space: PhysicsDirectSpaceState3D) -> void:
@@ -462,6 +680,15 @@ func _update_viewmodel(delta: float) -> void:
 		dir = from_dir.slerp(to_dir, eased)
 		edge = to_dir - from_dir
 		rate = 45.0
+	elif _charge_t >= 0.0:
+		var charge: float = get_charge_ratio()
+		pos = CHARGE_POSE[0]
+		dir = CHARGE_POSE[1]
+		edge = CHARGE_POSE[2]
+		# Pełne naładowanie: ostrze drży w dłoni.
+		if charge >= 1.0:
+			pos += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.006
+		rate = 12.0
 	elif is_aiming:
 		pos = BLOCK_POSE[0]
 		dir = BLOCK_POSE[1]
@@ -477,6 +704,8 @@ func _update_viewmodel(delta: float) -> void:
 	var k: float = 1.0 - exp(-rate * delta)
 	_pivot.position = _pivot.position.lerp(pos, k)
 	_pivot.quaternion = _pivot.quaternion.slerp(_blade_basis(dir, edge).get_rotation_quaternion(), k)
+	# Krawędź jaśnieje z ładowaniem ciosu.
+	_edge_material.emission_energy_multiplier = 2.5 + 5.0 * maxf(0.0, get_charge_ratio())
 
 	if _trail_alpha > 0.0:
 		_trail_alpha = maxf(0.0, _trail_alpha - delta / TRAIL_FADE)
@@ -519,6 +748,7 @@ func _build_model() -> void:
 	edge.emission_enabled = true
 	edge.emission = COLOR_EDGE
 	edge.emission_energy_multiplier = 2.5
+	_edge_material = edge
 
 	_box(Vector3(0.034, 0.26, 0.04), Vector3(0, -0.05, 0), dark)        # rękojeść
 	_box(Vector3(0.04, 0.03, 0.045), Vector3(0, -0.18, 0), dark)        # głowica

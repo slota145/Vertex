@@ -221,9 +221,11 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   2 sloty aktywnych zdolności (Z/X, na padzie prawa gałka i „share”, na telefonie PSI 1/2) i wszystkie perki ⭐.
   Ultimate i jego przycisk dojdą razem ze Spowolnieniem czasu.
   ✅ etap 2a: próg II broni palnej (Przebijające pociski, Rykoszet, Analiza słabych punktów).
-  Dalej po kolei: próg II walki wręcz, psioniki i mobilności.
-- **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną; kombinacja cięć powstaje tylko
-  z kolejnych kliknięć (trzymanie nie powtarza cięć).
+  ✅ etap 2b: próg II walki wręcz (Ładowany cios, Egzekucja, Łańcuch).
+  Dalej po kolei: próg II psioniki i mobilności.
+- **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną; z perkiem kombinacja cięć powstaje
+  tylko z kolejnych kliknięć (kliknięcie = cięcie, trzymanie po nim ładuje cios). Bez perku trzymanie
+  dalej łączy cięcia (wygoda na telefonie).
 - **Liczby (start, do strojenia):** poziom L→L+1 = 100·L^1,25 XP; strażnik 20 XP, pies 15, dron 25, wieżyczka 30,
   mech 250, elita ×3, zlecenie 250, dostawa: moduł 5–40 wg rzadkości + 1 XP za 5 złomu.
   Reset: 100 kr + 30 kr × poziom postaci.
@@ -232,6 +234,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   Przebicie: do 2 razy (część wroga albo osłona do 0,45 m), zostaje 50/65/80% obrażeń.
   Rykoszet: raz na strzał, ×0,7 obrażeń, wróg do 12/18/25 m od miejsca trafienia.
   Słabe punkty: odsłonięte wnętrze (60% rozmiaru części) = krytyk ×1,5/×2/×2,5 prosto w zdrowie.
+  Ładowany cios: od 0,3 s trzymania, pełny po 1 s = ×2/×2,5/×3 obrażeń, pancerz części ×3, płyty bez osłabienia,
+  ruch ×0,7 podczas ładowania. Egzekucja: ledwo żywy = poniżej 15/22/30% zdrowia (albo rozbrojony; mech
+  i nadajnik tylko ledwo żywe), zwrot 25 gazu i 30% tarczy. Łańcuch: 1,5 s po zabiciu doskok do 10/13/16 m
+  w stożku 75° z obrotem kamery.
 
 ### Broń palna
 | Próg | Perk |
@@ -250,9 +256,9 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | I | ⭐ **Dalszy doskok** — większy zasięg i prędkość doskoku do wroga |
 | I | ⭐ **Ściana stali** — trzymany blok zatrzymuje prawie wszystkie pociski z przodu |
 | I | ⭐ **Kontra** — po idealnej paradzie następne cięcie jest natychmiastowe i krytyczne ×2 |
-| II | **Ładowany cios** — trzymanie ognia ładuje potężne cięcie, które przebija płyty pancerza |
-| II | **Egzekucja** — rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy |
-| II | **Łańcuch** — zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu |
+| II | ✅ **Ładowany cios** — trzymanie ognia ładuje potężne cięcie, które przebija płyty pancerza |
+| II | ✅ **Egzekucja** — rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy |
+| II | ✅ **Łańcuch** — zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu |
 | III | **Rzut kataną** — ostrze leci jak bumerang, odcina części po drodze i wraca |
 
 ### Psionika (neuroimplant)
