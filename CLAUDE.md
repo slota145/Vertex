@@ -33,6 +33,9 @@ xvfb-run -a blender -b -P tools/blender/build_arms.py -- [--render katalog]  # -
 # Szybkie zrzuty rąk z karabinem (prosta scena, ~12 s; biodro, celowanie, zbliżenia chwytów):
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
     res://tools/capture/hands.tscn -- --out=/katalog [--reload | --fire]   # --reload: klatki obu przeładowań, --fire: seria (łuski)
+# Jeden wróg na pustej scenie (przód, bok, tył, 3/4, z góry; --damage = zrzut po każdej odstrzelonej części):
+xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
+    res://tools/capture/enemy.tscn -- --enemy=guard|hound|drone|turret|mech|transmitter --out=/katalog [--damage]
 
 # Eksport (szablony 4.7.2 muszą być zainstalowane)
 godot --headless --export-debug "Windows" build/windows/Vertex.exe
@@ -180,7 +183,10 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `EnemyPart` (Area3D na warstwie `hitbox`), zdrowie, wzrok, ostrzeżenie okiem + seria, eksplozja przy śmierci
   (`EventBus.enemy_killed`), odradzanie, własna `loot_table`. Podklasy budują ciało w `_build_body()` (`_add_part`,
   `_add_mesh`) i nadpisują haczyki `_part_kills`, `_on_part_broken`, `_on_died`, `_on_respawn`, `_can_fire`,
-  `get_aim_point`, `_on_calm`. Wzrok: `sight_range` (wykrycie), `track_range` (zaalarmowany), `forget_time`;
+  `get_aim_point`, `_on_calm`. **Modele z Blendera**: `_load_model(ścieżka .glb)` + `_attach_model_node(model, nazwa,
+  część, ciemny)` (węzeł modelu nazwany jak część trafia do `part.visual`; siatki w układzie wroga: metry, stopy = 0,
+  w Blenderze przód = +Y, co w Godocie daje -Z; materiały `body*`/`dark*`/`glow*` → materiał części / ciemny / oko),
+  `_model_point` = pusty obiekt jako punkt (np. lufa); instancję modelu po przeniesieniu węzłów zwolnić (`free()`). Wzrok: `sight_range` (wykrycie), `track_range` (zaalarmowany), `forget_time`;
   `_player_safe()` (gracz w bazie albo martwy) → `_calm()`, więc baza jest bezpieczną strefą. Broń woła `EnemyPart.apply_hit()` → `HitResult`; odpadające części → `Fx.debris()`.
   - `GuardEnemy` (`scenes/enemies/guard.tscn`): głowa = krytyk (odstrzelenie zabija), prawe ramię = broń.
     Stany `State`: PATROL (chodzi po sieci do losowych punktów w `patrol_radius`, także kładkami i schodami) →

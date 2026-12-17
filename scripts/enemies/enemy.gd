@@ -53,6 +53,9 @@ const HIJACK_RETARGET: float = 0.2
 ## Dodatkowy rozrzut za każdy m/s prędkości gracza (szybki gracz = trudny cel).
 @export var spread_per_speed_deg: float = 0.12
 
+## Wczytane modele `.glb` (ścieżka → PackedScene), wspólne dla wszystkich wrogów.
+static var _model_cache: Dictionary = {}
+
 var is_armed: bool = true
 ## Wróg zauważył gracza (albo oberwał) i walczy.
 var is_alert: bool = false
@@ -806,6 +809,67 @@ func _add_mesh(part: EnemyPart, size: Vector3, pos: Vector3, mat: Material) -> M
 	node.position = pos
 	part.visual.add_child(node)
 	return node
+
+
+## Model wroga z Blendera (`.glb`, wczytany raz i trzymany w pamięci podręcznej). Zwraca nową
+## instancję poza drzewem: z niej `_attach_model_node` przenosi węzły do części. Konwencja modelu:
+## jednostki = metry, początek w stopach wroga, przód = -Z, siatki w układzie wroga (w pozycji
+## spoczynkowej), a każdy węzeł najwyższego poziomu nazywa się jak część (`head`, `arm_r`, `rotor_0`…).
+func _load_model(path: String) -> Node3D:
+	var scene: PackedScene = _model_cache.get(path) as PackedScene
+	if scene == null:
+		scene = load(path) as PackedScene
+		_model_cache[path] = scene
+	return scene.instantiate() as Node3D if scene != null else null
+
+
+## Przenosi węzeł `node_name` modelu do `part.visual`, tak żeby w pozycji spoczynkowej części
+## stał tam, gdzie w Blenderze (siatki są w układzie wroga, a `visual` siedzi w `part.position`).
+## Materiały o nazwach `body` / `dark` / `glow` dostają odpowiednio materiał części (błysk trafienia,
+## kolor elity), `dark` i materiał oka (ostrzeżenie, przejęcie); pozostałe zostają z modelu.
+## Zwraca przeniesiony węzeł (null, gdy modelu albo węzła nie ma).
+func _attach_model_node(model: Node3D, node_name: String, part: EnemyPart, dark: Material) -> Node3D:
+	if model == null:
+		return null
+	var node: Node3D = model.find_child(node_name, true, false) as Node3D
+	if node == null:
+		push_warning("%s: brak węzła modelu „%s”" % [name, node_name])
+		return null
+	var rest: Transform3D = _model_transform(model, node)
+	node.get_parent().remove_child(node)
+	node.owner = null
+	part.visual.add_child(node)
+	node.transform = Transform3D(Basis.IDENTITY, -part.position) * rest
+	for mesh_node: Node in [node] + node.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = mesh_node as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for i: int in mi.mesh.get_surface_count():
+			var mat: Material = mi.mesh.surface_get_material(i)
+			var mat_name: String = mat.resource_name if mat != null else ""
+			if mat_name.begins_with("body"):
+				mi.set_surface_override_material(i, part.flash_material)
+			elif mat_name.begins_with("dark"):
+				mi.set_surface_override_material(i, dark)
+			elif mat_name.begins_with("glow"):
+				mi.set_surface_override_material(i, _eye_material)
+	return node
+
+
+## Znacznik z modelu (pusty obiekt w Blenderze, np. `muzzle`) jako punkt w układzie wroga.
+func _model_point(model: Node3D, node_name: String) -> Vector3:
+	var node: Node3D = model.find_child(node_name, true, false) as Node3D if model != null else null
+	return _model_transform(model, node).origin if node != null else Vector3.ZERO
+
+
+func _model_transform(model: Node3D, node: Node3D) -> Transform3D:
+	var t: Transform3D = Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != model:
+		if n is Node3D:
+			t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
 
 
 func _material(color: Color) -> StandardMaterial3D:
