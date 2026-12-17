@@ -220,11 +220,18 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - **Stan:** ✅ etap 1: system (XP, poziomy, zakładka ROZWÓJ w bazie, zapis, reset), pasek psi-energii,
   2 sloty aktywnych zdolności (Z/X, na padzie prawa gałka i „share”, na telefonie PSI 1/2) i wszystkie perki ⭐.
   Ultimate i jego przycisk dojdą razem ze Spowolnieniem czasu.
+  ✅ etap 2a: próg II broni palnej (Przebijające pociski, Rykoszet, Analiza słabych punktów).
+  Dalej po kolei: próg II walki wręcz, psioniki i mobilności.
+- **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną; kombinacja cięć powstaje tylko
+  z kolejnych kliknięć (trzymanie nie powtarza cięć).
 - **Liczby (start, do strojenia):** poziom L→L+1 = 100·L^1,25 XP; strażnik 20 XP, pies 15, dron 25, wieżyczka 30,
   mech 250, elita ×3, zlecenie 250, dostawa: moduł 5–40 wg rzadkości + 1 XP za 5 złomu.
   Reset: 100 kr + 30 kr × poziom postaci.
   Psi: 100 energii, odnowa 7/s po 1 s, +15 za zabicie; pchnięcie 35 (odnowienie 1,5 s), skok 30 (2 s).
   Dash gazem: 30 gazu, okno podwójnego kliknięcia 0,3 s. Wślizg: od 7,5 m/s.
+  Przebicie: do 2 razy (część wroga albo osłona do 0,45 m), zostaje 50/65/80% obrażeń.
+  Rykoszet: raz na strzał, ×0,7 obrażeń, wróg do 12/18/25 m od miejsca trafienia.
+  Słabe punkty: odsłonięte wnętrze (60% rozmiaru części) = krytyk ×1,5/×2/×2,5 prosto w zdrowie.
 
 ### Broń palna
 | Próg | Perk |
@@ -232,9 +239,9 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | I | ⭐ **Oszczędny magazynek** — szansa, że strzał nie zużyje naboju (10/20/30%) |
 | I | ⭐ **Szybka ręka** — zabicie od razu przeładowuje magazynek; poz. 2: ostatni nabój w magazynku ×2 obrażeń |
 | I | ⭐ **Zmysł łowcy** — podświetlenie wrogów w pobliżu (przez ściany) podczas celowania |
-| II | **Przebijające pociski** — kula przechodzi przez część wroga i cienką osłonę (słabnie) |
-| II | **Rykoszet** — pocisk w ścianę odbija się raz w najbliższego wroga |
-| II | **Analiza słabych punktów** — odstrzelona część odsłania wnętrze, trafienia w nie liczą się jak krytyk |
+| II | ✅ **Przebijające pociski** — kula przechodzi przez część wroga i cienką osłonę (słabnie) |
+| II | ✅ **Rykoszet** — pocisk w ścianę odbija się raz w najbliższego wroga |
+| II | ✅ **Analiza słabych punktów** — odstrzelona część odsłania wnętrze, trafienia w nie liczą się jak krytyk |
 | III | **Martwe oko** — celowanie w locie zwalnia czas (kosztem gazu); poz. 2: krótko także na ziemi |
 
 ### Walka wręcz
@@ -243,7 +250,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | I | ⭐ **Dalszy doskok** — większy zasięg i prędkość doskoku do wroga |
 | I | ⭐ **Ściana stali** — trzymany blok zatrzymuje prawie wszystkie pociski z przodu |
 | I | ⭐ **Kontra** — po idealnej paradzie następne cięcie jest natychmiastowe i krytyczne ×2 |
-| II | **Ładowany cios** — przytrzymanie ognia: potężne cięcie, które przebija płyty pancerza |
+| II | **Ładowany cios** — trzymanie ognia ładuje potężne cięcie, które przebija płyty pancerza |
 | II | **Egzekucja** — rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy |
 | II | **Łańcuch** — zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu |
 | III | **Rzut kataną** — ostrze leci jak bumerang, odcina części po drodze i wraca |

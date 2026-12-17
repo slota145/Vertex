@@ -92,8 +92,6 @@ func _test_points_and_tiers() -> void:
 	_check(Inventory.skill_block_reason(&"gun_thrifty") == "maksymalny poziom", "limit poziomu perku")
 	_check(Inventory.skill_block_reason(&"psi_black_hole") == "wkrótce", "perki z kolejnych etapów: wkrótce")
 	# Próg II ścieżki wymaga 5 wydanych w niej punktów.
-	var piercing: SkillData = tree.get_skill(&"gun_piercing")
-	piercing.available = true
 	_check(Inventory.get_path_points(&"gun") == 3 and Inventory.skill_block_reason(&"gun_piercing") == "wymaga 5 pkt w ścieżce",
 			"próg II zamknięty przy 3 punktach w ścieżce")
 	Inventory.buy_skill(&"melee_riposte")
@@ -102,7 +100,6 @@ func _test_points_and_tiers() -> void:
 	Inventory.buy_skill(&"gun_quick_hand")
 	_check(Inventory.get_path_points(&"gun") == 5 and Inventory.skill_block_reason(&"gun_piercing") == "",
 			"próg II otwarty po 5 punktach")
-	piercing.available = false
 
 
 func _test_respec() -> void:

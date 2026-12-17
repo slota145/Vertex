@@ -24,6 +24,12 @@ const COLOR_SHELL := Color(0.75, 0.16, 0.12)
 const MAX_HOLES_PER_SHOT: int = 4
 ## Szybka ręka: mnożnik obrażeń ostatnich naboi w magazynku.
 const QUICK_HAND_DAMAGE_MULT: float = 2.0
+## Przebijające pociski: ile razy kula przechodzi dalej i jaka osłona jest „cienka” (m).
+const PIERCE_MAX: int = 2
+const PIERCE_WALL_THICKNESS: float = 0.45
+## Rykoszet: obrażenia odbitej kuli i jej kolor.
+const RICOCHET_DAMAGE_MULT: float = 0.7
+const COLOR_RICOCHET := Color(1.0, 0.92, 0.55)
 
 @export var data: WeaponData
 ## Rodzaj broni dla modułów i wygląd modelu: &"rifle" albo &"shotgun".
@@ -60,6 +66,9 @@ var _flash: MeshInstance3D
 var _flash_light: OmniLight3D
 var _pump_node: Node3D
 var _pump_time: float = 0.0
+## Stan bieżącego strzału: dziury po kulach i czy rykoszet już był (jeden na strzał).
+var _shot_holes: int = 0
+var _shot_ricochet_done: bool = false
 
 
 func _process(delta: float) -> void:
@@ -206,31 +215,14 @@ func _fire() -> void:
 	var forward: Vector3 = -_camera.global_basis.z
 	var pellets: int = maxi(1, data.pellets)
 	var best: HitResult
-	var holes: int = 0
+	_shot_holes = 0
+	_shot_ricochet_done = false
 	# Śrut: jedna zbiorcza liczba obrażeń zamiast kilkunastu.
 	if pellets > 1:
 		Fx.begin_number_batch()
 	for i: int in pellets:
 		var dir: Vector3 = Fx.random_in_cone(forward, deg_to_rad(get_spread_deg()))
-		var end: Vector3 = from + dir * data.max_range
-		var query := PhysicsRayQueryParameters3D.create(from, end, SHOT_MASK, [_player.get_rid()])
-		query.collide_with_areas = true
-		var hit: Dictionary = _player.get_world_3d().direct_space_state.intersect_ray(query)
-		if not hit.is_empty():
-			end = hit["position"] as Vector3
-			var normal: Vector3 = hit["normal"] as Vector3
-			var part := hit["collider"] as EnemyPart
-			if part != null:
-				var damage: float = data.damage * data.get_falloff_mult(from.distance_to(end)) * damage_mult
-				var result: HitResult = part.apply_hit(damage, end, normal, dir, data.impact_force / pellets)
-				Fx.sparks(end, normal, COLOR_METAL_SPARK, 16 if pellets == 1 else 5, 8.0)
-				best = _better_hit(best, result)
-			else:
-				Fx.sparks(end, normal, COLOR_DUST, 8 if pellets == 1 else 3, 5.0, 0.04, 0.3)
-				if holes < MAX_HOLES_PER_SHOT:
-					Fx.bullet_hole(end, normal)
-					holes += 1
-		Fx.tracer(_muzzle.global_position, end, COLOR_TRACER, 0.01 if pellets == 1 else 0.006, 0.05)
+		best = _better_hit(best, _trace(from, dir, damage_mult, pellets))
 	if pellets > 1:
 		Fx.end_number_batch()
 	if best != null:
@@ -276,10 +268,116 @@ func get_hunter_sense_range() -> float:
 	return Inventory.get_skill_value(&"gun_hunter_sense") if is_aiming and visible else 0.0
 
 
+## Lot jednej kuli (albo śruciny): trafienia, przebicia (perk Przebijające pociski) i rykoszet.
+## Zwraca najważniejsze trafienie (null = pudło).
+func _trace(from: Vector3, dir: Vector3, damage_mult: float, pellets: int) -> HitResult:
+	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
+	var pierces: int = PIERCE_MAX if Inventory.get_skill_level(&"gun_piercing") > 0 else 0
+	var retention: float = Inventory.get_skill_value(&"gun_piercing")
+	var exclude: Array[RID] = [_player.get_rid()]
+	var target: Vector3 = from + dir * data.max_range
+	var start: Vector3 = from
+	var end: Vector3 = target
+	var tracer_from: Vector3 = _muzzle.global_position
+	var best: HitResult
+	for _step: int in PIERCE_MAX + 2:
+		var query := PhysicsRayQueryParameters3D.create(start, target, SHOT_MASK, exclude)
+		query.collide_with_areas = true
+		var hit: Dictionary = space.intersect_ray(query)
+		if hit.is_empty():
+			end = target
+			break
+		end = hit["position"] as Vector3
+		var normal: Vector3 = hit["normal"] as Vector3
+		var part := hit["collider"] as EnemyPart
+		if part != null:
+			var damage: float = data.damage * data.get_falloff_mult(from.distance_to(end)) * damage_mult
+			var result: HitResult = part.apply_hit(damage, end, normal, dir, data.impact_force / pellets)
+			Fx.sparks(end, normal, COLOR_METAL_SPARK, 16 if pellets == 1 else 5, 8.0)
+			best = _better_hit(best, result)
+			if pierces <= 0:
+				break
+			# Przebicie części: kula leci dalej, słabsza.
+			pierces -= 1
+			damage_mult *= retention
+			exclude.append(part.get_rid())
+			start = end
+			continue
+		Fx.sparks(end, normal, COLOR_DUST, 8 if pellets == 1 else 3, 5.0, 0.04, 0.3)
+		_add_hole(end, normal)
+		if pierces > 0:
+			var exit: Vector3 = _wall_exit(space, end, dir)
+			if exit.is_finite():
+				# Cienka osłona: dziura po drugiej stronie i lot dalej.
+				pierces -= 1
+				damage_mult *= retention
+				_add_hole(exit, dir)
+				Fx.tracer(tracer_from, end, COLOR_TRACER, 0.01 if pellets == 1 else 0.006, 0.05)
+				tracer_from = exit
+				start = exit + dir * 0.02
+				continue
+		if not _shot_ricochet_done and Inventory.get_skill_level(&"gun_ricochet") > 0:
+			best = _better_hit(best, _ricochet(space, end, normal, damage_mult, pellets))
+		break
+	Fx.tracer(tracer_from, end, COLOR_TRACER, 0.01 if pellets == 1 else 0.006, 0.05)
+	return best
+
+
+## Druga strona cienkiej przeszkody (do `PIERCE_WALL_THICKNESS`); INF = gruba ściana.
+func _wall_exit(space: PhysicsDirectSpaceState3D, entry: Vector3, dir: Vector3) -> Vector3:
+	var probe: Vector3 = entry + dir * PIERCE_WALL_THICKNESS
+	var query := PhysicsRayQueryParameters3D.create(probe, entry - dir * 0.01, 1, [_player.get_rid()])
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return Vector3.INF
+	var exit: Vector3 = hit["position"] as Vector3
+	return exit if exit.distance_to(entry) > 0.005 else Vector3.INF
+
+
+## Rykoszet: kula od ściany odbija się raz w najbliższego widocznego wroga w zasięgu perku.
+func _ricochet(space: PhysicsDirectSpaceState3D, point: Vector3, normal: Vector3, damage_mult: float,
+		pellets: int) -> HitResult:
+	var reach: float = Inventory.get_skill_value(&"gun_ricochet")
+	var origin: Vector3 = point + normal * 0.05
+	var candidates: Array[Enemy] = []
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy != null and enemy.is_alive() and enemy.get_aim_point().distance_to(point) <= reach \
+				and (enemy.get_aim_point() - point).dot(normal) > 0.0:
+			candidates.append(enemy)
+	candidates.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return a.get_aim_point().distance_squared_to(point) < b.get_aim_point().distance_squared_to(point))
+	for enemy: Enemy in candidates.slice(0, 4):
+		var aim: Vector3 = enemy.get_aim_point()
+		var bounce: Vector3 = (aim - origin).normalized()
+		var query := PhysicsRayQueryParameters3D.create(origin, aim + bounce, SHOT_MASK, [_player.get_rid()])
+		query.collide_with_areas = true
+		var hit: Dictionary = space.intersect_ray(query)
+		var part := hit.get("collider") as EnemyPart
+		if part == null or part.get_enemy() != enemy:
+			continue
+		_shot_ricochet_done = true
+		var end: Vector3 = hit["position"] as Vector3
+		Fx.tracer(origin, end, COLOR_RICOCHET, 0.012, 0.12)
+		Fx.sparks(point, normal, COLOR_RICOCHET, 10, 7.0, 0.04, 0.25)
+		Fx.sparks(end, -bounce, COLOR_METAL_SPARK, 12, 8.0)
+		var damage: float = data.damage * damage_mult * RICOCHET_DAMAGE_MULT
+		return part.apply_hit(damage, end, hit["normal"] as Vector3, bounce, data.impact_force / pellets)
+	return null
+
+
+func _add_hole(point: Vector3, normal: Vector3) -> void:
+	if _shot_holes < MAX_HOLES_PER_SHOT:
+		Fx.bullet_hole(point, normal)
+		_shot_holes += 1
+
+
 ## Najważniejsze trafienie strzału (zabicie > krytyk > zwykłe) — jeden dźwięk i jeden znacznik.
 func _better_hit(current: HitResult, candidate: HitResult) -> HitResult:
 	if current == null:
 		return candidate
+	if candidate == null:
+		return current
 	if candidate.killed and not current.killed:
 		return candidate
 	if candidate.is_crit and not current.is_crit and not current.killed:

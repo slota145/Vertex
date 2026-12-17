@@ -21,6 +21,7 @@ func _run() -> void:
 	await _shot(out_dir + "/shot_spawn.png")
 	await _safehouse_shots(level as GrayboxCity, player, out_dir)
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
+	await _weak_point_shot(player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -477,6 +478,31 @@ func _guard_cover_shots(city: GrayboxCity, player: Player, out_dir: String) -> v
 			break
 	player.health.max_health = 100.0
 	player.respawn()
+	await _physics_frames(2)
+
+
+## Analiza słabych punktów: strażnik w hali bazy z odstrzelonym ramieniem i żarzącym się wnętrzem.
+func _weak_point_shot(player: Player, out_dir: String) -> void:
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard == null:
+		return
+	var home: Transform3D = guard.global_transform
+	Inventory.skills["gun_weak_points"] = 2
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	guard.set_physics_process(false)
+	guard.global_position = player.global_position + forward * 4.0
+	guard.look_at(Vector3(player.global_position.x, guard.global_position.y, player.global_position.z))
+	await _physics_frames(2)
+	var arm: EnemyPart = guard.get_part(&"arm_r")
+	arm.apply_hit(1.0, arm.global_position, -forward, forward, 1.0, 1000.0)
+	await _physics_frames(90)
+	_aim_at(player, guard.global_position + Vector3.UP * 1.1)
+	await _frames(3)
+	await _shot(out_dir + "/shot_weak_point.png")
+	Inventory.skills.erase("gun_weak_points")
+	guard.global_transform = home
+	guard.set_physics_process(true)
 	await _physics_frames(2)
 
 

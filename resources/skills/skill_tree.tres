@@ -39,9 +39,9 @@ id = &"gun_piercing"
 title = "Przebijające pociski"
 path = &"gun"
 tier = 2
-description = "Kula przechodzi przez część wroga i cienką osłonę (słabnie)."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Kula przechodzi przez część wroga i cienką osłonę (do 2 razy, słabnie)."
+level_descriptions = PackedStringArray("Po przebiciu zostaje 50% obrażeń", "Po przebiciu zostaje 65% obrażeń", "Po przebiciu zostaje 80% obrażeń")
+values = PackedFloat32Array(0.5, 0.65, 0.8)
 
 [sub_resource type="Resource" id="gun_ricochet"]
 script = ExtResource("2_skill")
@@ -49,9 +49,9 @@ id = &"gun_ricochet"
 title = "Rykoszet"
 path = &"gun"
 tier = 2
-description = "Pocisk w ścianę odbija się raz w najbliższego wroga."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Pocisk w ścianę odbija się raz na strzał w najbliższego widocznego wroga (70% obrażeń)."
+level_descriptions = PackedStringArray("Odbicie w wroga do 12 m od ściany", "Odbicie w wroga do 18 m od ściany", "Odbicie w wroga do 25 m od ściany")
+values = PackedFloat32Array(12.0, 18.0, 25.0)
 
 [sub_resource type="Resource" id="gun_weak_points"]
 script = ExtResource("2_skill")
@@ -59,9 +59,9 @@ id = &"gun_weak_points"
 title = "Analiza słabych punktów"
 path = &"gun"
 tier = 2
-description = "Odstrzelona część odsłania wnętrze, trafienia w nie liczą się jak krytyk."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Odstrzelona część odsłania żarzące się wnętrze, trafienia bronią palną liczą się jak krytyk."
+level_descriptions = PackedStringArray("Trafienie we wnętrze: krytyk ×1,5", "Trafienie we wnętrze: krytyk ×2", "Trafienie we wnętrze: krytyk ×2,5")
+values = PackedFloat32Array(1.5, 2.0, 2.5)
 
 [sub_resource type="Resource" id="gun_dead_eye"]
 script = ExtResource("2_skill")

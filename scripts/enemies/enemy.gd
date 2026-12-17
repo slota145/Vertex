@@ -381,6 +381,7 @@ func _die(impulse: Vector3) -> void:
 	var center: Vector3 = get_aim_point()
 	for part: EnemyPart in _parts.values():
 		if part.destroyed:
+			part.seal()
 			continue
 		var outward: Vector3 = (part.global_position - center).normalized()
 		part.detach(impulse * 0.6 + outward * randf_range(3.0, 6.0) + Vector3.UP * randf_range(2.0, 5.0))
