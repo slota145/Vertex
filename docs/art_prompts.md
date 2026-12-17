@@ -133,6 +133,34 @@ Orthographic reference sheet of a high-tech katana with a dark graphite wrapped 
 Orthographic reference sheet of a hip-mounted grappling hook launcher attached to a belt clamp, with a cable spool, motorized reel, small gas thruster nozzle and folding three-pronged hook claw, dark graphite metal with orange accents. Exactly three views aligned in one row: side view, top view, front view. Same scale in every view, no perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, game asset modeling reference, no text, no labels.
 ```
 
+**E5 (wersja 2): Karabin AR-7, arkusze do modelu FPP** (do każdego dołącz wycinek AR-7 z `B3_firearms.jpg`,
+do E5c i E5d także `B1_hero_v2_hip.jpg`)
+
+E5: ortho
+```
+Orthographic modeling reference sheet of the AR-7 assault rifle from the attached image. Keep its exact design, proportions and colors: dark graphite metal and polymer, orange accent panels on the handguard and stock, a glowing orange energy core module on the side of the receiver, a red-dot/holographic sight, a curved magazine with a thin glowing orange ammo indicator strip. Show exactly five views at the same scale, aligned on a common horizontal axis: left side view, right side view with the ejection port and charging handle visible, top view, front view and rear view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E5b: mechanizm
+```
+Technical exploded-view sheet of the AR-7 assault rifle from the attached image, showing its moving parts separated from the receiver: bolt carrier with bolt, rear charging handle, hinged dust cover over the ejection port, curved detachable magazine with a visible top cartridge and a glowing orange ammo indicator strip, trigger, fire selector lever, bolt release lever and magazine release button. Below it, two small right side views of the same rifle: one with the bolt closed and one with the bolt locked open and the magazine removed. Same design language: dark graphite with orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+E8: rękawice i rękawy
+```
+Modeling reference sheet of the first-person arms of the hooded hero from the attached image: dark tactical gloves with segmented armored plates over the knuckles and the back of the hand, reinforced fingertips and palm grip pads, small orange accent details; the sleeves of his dark graphite tactical suit ending in a fitted armored cuff with a small orange stripe and a forearm armor panel. Show the right and left hand: back of hand, palm, side view, and a closed grip pose holding a cylinder. No hood, no body, only gloved hands and forearms. Neutral flat even lighting, plain light gray background, flat colors with minimal texture, mid-poly game asset reference, no text, no labels.
+```
+
+E5c: kadr FPP
+```
+First-person view of a video game, the player standing on a brutalist concrete rooftop in fog at dusk. Both gloved hands of the hero from the attached character image hold the AR-7 rifle from the attached weapon image at the bottom right of the frame: the right hand on the pistol grip with index finger along the trigger guard, the left hand on the orange accented handguard. The top of the receiver, the sight, the glowing energy core and the right side with the ejection port are clearly visible. A small minimal crosshair in the center, no other HUD. Style: stylized near-future neo-brutalist aesthetic, clean readable hard-surface shapes, flat color blocking with minimal surface texture, mid-poly video game art look, heavy atmospheric fog, glowing orange emissive accents, cinematic lighting, 16:9.
+```
+
+E5d: storyboard przeładowania na pusto
+```
+Eight-panel storyboard of a first-person video game reload animation, 2 rows of 4 panels, the same camera in every panel. Gloved hands of the hero from the attached character image reload the AR-7 rifle from the attached weapon image: 1) rifle at rest, bolt locked open after the last shot; 2) rifle tilted toward the camera, thumb presses the magazine release; 3) empty magazine falls away; 4) left hand reaches down toward the belt; 5) left hand brings a fresh magazine up to the magazine well; 6) magazine is pushed in with a firm slap; 7) left hand slaps the bolt release lever and the bolt slams forward; 8) rifle returns to the ready position. Clear readable poses, motion lines, flat color blocking, near-future hard-surface style, dark graphite with orange accents, plain light gray background, no text, no numbers.
+```
+
 ## F. Dachy i połączenia (projekt poziomu „średniego”)
 
 Cel: ciekawsze dachy (kilka poziomów, nadbudówki, tarasy) i połączenia między budynkami bez długich
