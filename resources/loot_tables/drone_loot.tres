@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_table")
+xp = 25
 mod_chance = 0.5
 extra_mod_chance = 0.1
 scrap_min = 4

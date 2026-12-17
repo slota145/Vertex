@@ -38,12 +38,12 @@ więc nowe wersje instalują się jako aktualizacja. **Nigdy nie używać go do 
 
 ```
 scenes/       .tscn — main/, levels/, player/, weapons/, enemies/, loot/, ui/
-scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, contracts/, shop/, resistance/, ui/
-resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, contracts/, shop/, resistance/, items/, enemies/
+scripts/      .gd   — autoload/, core/, levels/, player/, weapons/, enemies/, loot/, contracts/, shop/, resistance/, skills/, ui/
+resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/, contracts/, shop/, resistance/, skills/, items/, enemies/
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki etapu 1)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (perki broni i walki wręcz)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -242,6 +242,22 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   kryjówka albo baza. Zakładka RUCH OPORU = `ResistancePanel` (`scripts/ui/resistance_panel.gd`).
   Sieć informatorów: `ContractManager.get_board_size()`, `_signal_mult()`, `rarity_bonus` w
   `ContractGenerator.make`, znaczniki mechów w HUD.
+- **Drzewko rozwoju** (`scripts/skills/`, dane `SkillTreeData` + `SkillData` w `resources/skills/skill_tree.tres`):
+  4 ścieżki (`SkillTreeData.PATHS`: &"gun", &"melee", &"psi", &"mobility"), progi `tier` 1–4 otwierane punktami
+  wydanymi w ścieżce (`tier_requirements` 0/5/10/15), perk = poziomy 1–3 z `values` (znaczenie zna kod, który pyta
+  `Inventory.get_skill_value(id)` / `get_skill_level(id)`). `SkillData.available = false` = „wkrótce” (widoczny,
+  nie do kupienia). Stan w `Inventory`: `xp` (nie przepada), `skills` (id → poziom), `get_level()`
+  (krzywa `xp_base · L^xp_exponent`), `get_skill_points()` (poziom − 1 − wydane), `skill_block_reason`/`buy_skill`,
+  `respec()` za kredyty (`get_respec_price`); sygnały `xp_gained(amount, level_up)`, `skills_changed`; zapis „xp”, „skills”.
+  XP: zabicie (`LootTable.xp`, bez tabeli `default_kill_xp`, elita × `elite_xp_mult`), zlecenie (`contract_xp`),
+  dostawa (`mod_xp` wg rzadkości + złom / `scrap_per_xp`). Zakładka ROZWÓJ = `SkillPanel` (`scripts/ui/skill_panel.gd`,
+  `workshop.open_skills()`); HUD: pasek XP na dole (`_draw_xp_bar`), toast awansu.
+  Perki etapu 1: `gun_thrifty` (`HitscanWeapon._fire`: szansa bez zużycia naboju), `gun_quick_hand` (zabicie →
+  `_quick_reload()`; wartość = ile ostatnich naboi bije × `QUICK_HAND_DAMAGE_MULT`), `gun_hunter_sense`
+  (`HitscanWeapon.get_hunter_sense_range()`, HUD `_draw_hunter_sense`), `melee_long_lunge` (`_try_lunge`),
+  `melee_steel_wall` (`filter_damage`: niższy mnożnik bloku, od poz. 2 szerszy łuk), `melee_riposte` (po paradzie
+  `has_riposte()` przez `RIPOSTE_WINDOW`; cięcie bez zamachu, gdy nie ma doskoku, × wartość, `apply_hit(..., force_crit)`,
+  sygnał `riposte_landed`). Psionika i mobilność — część 2 etapu (dane już są, `available = false`).
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
   `get_reserve(ammo_type)`/`set_reserve`; `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka.

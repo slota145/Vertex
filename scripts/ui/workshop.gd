@@ -1,7 +1,8 @@
 extends Control
 ## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach karabinu, katany i tarczy,
 ## ulepszanie, przekucie cechy i rozbiórka modułów za złom, porównanie z zamontowanym),
-## tablica zleceń (zakładka ZLECENIA) i handlarz (zakładka HANDLARZ, `ShopPanel`).
+## tablica zleceń (zakładka ZLECENIA), drzewko rozwoju (zakładka ROZWÓJ, `SkillPanel`)
+## i handlarz (zakładka HANDLARZ, `ShopPanel`).
 ## Otwierany akcją `interact`, gdy gracz stoi w bazie (przy handlarzu — od razu na jego zakładce). Pauzuje grę.
 ## Interfejs budowany w kodzie ze zwykłych kontrolek (działa myszą i dotykiem).
 
@@ -15,10 +16,11 @@ const FONT_SIZE: int = UiStyle.FONT_SIZE
 const TAB_CONTRACTS: StringName = &"contracts"
 const TAB_SHOP: StringName = &"shop"
 const TAB_RESISTANCE: StringName = &"resistance"
-const TABS: Array[StringName] = [&"rifle", &"shotgun", &"katana", &"shield", &"contracts", &"resistance",
-		&"shop"]
+const TAB_SKILLS: StringName = &"skills"
+const TABS: Array[StringName] = [&"rifle", &"shotgun", &"katana", &"shield", &"skills", &"contracts",
+		&"resistance", &"shop"]
 const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"shotgun": "STRZELBA", &"katana": "KATANA",
-		&"shield": "TARCZA",
+		&"shield": "TARCZA", &"skills": "ROZWÓJ",
 		&"contracts": "ZLECENIA", &"resistance": "RUCH OPORU", &"shop": "HANDLARZ"}
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_SCRAP := Color(0.85, 0.75, 0.55)
@@ -45,6 +47,7 @@ var _board: VBoxContainer
 var _board_scroll: ScrollContainer
 var _shop: ShopPanel
 var _resistance: ResistancePanel
+var _skills: SkillPanel
 var _title: Label
 ## Okno otwarte w kryjówce: tylko zaopatrzenie (mini-handlarz).
 var _supplies_only: bool = false
@@ -126,6 +129,14 @@ func open_contracts() -> void:
 	open()
 
 
+## Otwiera okno bazy od razu na drzewku rozwoju.
+func open_skills() -> void:
+	_kind = TAB_SKILLS
+	if is_open:
+		_refresh()
+	open()
+
+
 ## Otwiera okno bazy od razu u handlarza.
 func open_shop() -> void:
 	_kind = TAB_SHOP
@@ -144,7 +155,7 @@ func open_supplies() -> void:
 
 
 func _is_weapon_tab(kind: StringName) -> bool:
-	return kind != TAB_CONTRACTS and kind != TAB_SHOP and kind != TAB_RESISTANCE
+	return kind != TAB_CONTRACTS and kind != TAB_SHOP and kind != TAB_RESISTANCE and kind != TAB_SKILLS
 
 
 func _refresh_header() -> void:
@@ -175,6 +186,10 @@ func _refresh() -> void:
 	_board_scroll.visible = _kind == TAB_CONTRACTS
 	_shop.visible = _kind == TAB_SHOP
 	_resistance.visible = _kind == TAB_RESISTANCE
+	_skills.visible = _kind == TAB_SKILLS
+	if _kind == TAB_SKILLS:
+		_skills.refresh()
+		return
 	if _kind == TAB_RESISTANCE:
 		_resistance.refresh()
 		return
@@ -460,7 +475,7 @@ func _build() -> void:
 	for kind: StringName in TABS:
 		var tab: Button = _make_button(KIND_NAMES[kind] as String, Color.WHITE)
 		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(210, 64)
+		tab.custom_minimum_size = Vector2(190, 64)
 		tab.pressed.connect(_select_kind.bind(kind))
 		tabs.add_child(tab)
 		_kind_buttons[kind] = tab
@@ -486,6 +501,9 @@ func _build() -> void:
 	_resistance = ResistancePanel.new()
 	_resistance.visible = false
 	root.add_child(_resistance)
+	_skills = SkillPanel.new()
+	_skills.visible = false
+	root.add_child(_skills)
 
 	_slot_column = VBoxContainer.new()
 	_slot_column.add_theme_constant_override("separation", 12)

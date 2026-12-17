@@ -323,6 +323,14 @@ func _run() -> void:
 	await _frames(4)
 	await _shot(out_dir + "/shot_shop.png")
 	workshop.call("close")
+	# Drzewko rozwoju: kilka wykupionych perków i wolne punkty.
+	Inventory.add_xp(Inventory.get_skill_tree().get_total_for(9) + 180)
+	for id: StringName in [&"gun_thrifty", &"gun_thrifty", &"gun_hunter_sense", &"melee_riposte", &"melee_steel_wall"]:
+		Inventory.buy_skill(id)
+	workshop.call("open_skills")
+	await _frames(4)
+	await _shot(out_dir + "/shot_skills.png")
+	workshop.call("close")
 	Inventory.set_in_base(false)
 	await _frames(2)
 

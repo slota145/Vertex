@@ -8,6 +8,7 @@ extends Node
 ## warsztat: rozbiórka, ulepszanie i przekucie modułów za złom (ceny w `resources/loot/crafting.tres`)
 ## i ruch oporu: wpływy, projekty, kryjówki, przepustki korporacyjne i zbieracz łupu
 ## (`resources/resistance/resistance.tres`).
+## Rozwój postaci: doświadczenie, poziomy i perki drzewka (`resources/skills/skill_tree.tres`).
 
 signal carried_changed
 signal mod_picked_up(mod: ModItem)
@@ -34,11 +35,16 @@ signal resistance_changed
 ## Zbieracz przyniósł łup do schowka.
 signal collector_returned(mod_count: int, scrap: int, credits: int, keycards: int)
 signal keycards_picked_up(amount: int)
+## Przybyło doświadczenia (`level_up` = nowy poziom postaci).
+signal xp_gained(amount: int, level_up: bool)
+## Wykupiono perk albo zresetowano drzewko.
+signal skills_changed
 
 const CATALOG: LootCatalog = preload("res://resources/loot/loot_catalog.tres")
 const SHOP: ShopData = preload("res://resources/shop/shop.tres")
 const CRAFTING: CraftingData = preload("res://resources/loot/crafting.tres")
 const RESISTANCE: ResistanceData = preload("res://resources/resistance/resistance.tres")
+const SKILLS: SkillTreeData = preload("res://resources/skills/skill_tree.tres")
 const SAVE_VERSION: int = 1
 
 ## Ścieżkę i zapisywanie można zmienić w testach.
@@ -78,6 +84,10 @@ var projects: Dictionary = {}
 var safehouses: Array[int] = []
 ## Zbieracz w drodze: {"mods": Array[ModItem], "scrap", "credits", "keycards", "time"}; puste = brak.
 var collector_job: Dictionary = {}
+## Doświadczenie postaci (rośnie, nie przepada po śmierci).
+var xp: int = 0
+## id perku (String) -> poziom
+var skills: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
 
@@ -85,7 +95,7 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.randomize()
 	EventBus.player_died.connect(lose_carried)
-	EventBus.contract_completed.connect(func(_c: RefCounted) -> void: add_influence(RESISTANCE.contract_influence))
+	EventBus.contract_completed.connect(_on_contract_completed)
 	EventBus.enemy_killed.connect(_on_enemy_killed)
 	load_game()
 	if shop_offer.is_empty():
@@ -144,6 +154,7 @@ func deliver() -> void:
 	var scrap: int = carried_scrap
 	var credits: int = carried_credits
 	var gained: int = get_delivery_influence(carried_mods, scrap, credits, carried_keycards)
+	var gained_xp: int = get_delivery_xp(carried_mods, scrap)
 	stash_mods.append_array(carried_mods)
 	stash_scrap += carried_scrap
 	stash_credits += carried_credits
@@ -155,6 +166,7 @@ func deliver() -> void:
 	carried_changed.emit()
 	delivered.emit(count, scrap, credits)
 	add_influence(gained)
+	add_xp(gained_xp)
 	# Handlarz wystawia nowy towar po każdej dostawie łupu.
 	refresh_shop_offer()
 	_autosave()
@@ -581,6 +593,124 @@ func buy_project(id: StringName) -> bool:
 	return _resisted()
 
 
+# --- rozwój postaci ----------------------------------------------------------
+
+func get_skill_tree() -> SkillTreeData:
+	return SKILLS
+
+
+func get_level() -> int:
+	return SKILLS.get_level(xp)
+
+
+func add_xp(amount: int) -> void:
+	if amount <= 0:
+		return
+	var before: int = get_level()
+	xp += amount
+	xp_gained.emit(amount, get_level() > before)
+	_autosave()
+
+
+## XP za zniszczenie maszyny (tabela łupu, bez niej `default_kill_xp`; elita razy więcej).
+func get_kill_xp(enemy: Enemy) -> int:
+	var amount: float = float(enemy.loot_table.xp if enemy.loot_table != null else SKILLS.default_kill_xp)
+	if enemy.is_elite:
+		amount *= SKILLS.elite_xp_mult
+	return roundi(amount)
+
+
+## XP za dostawę łupu do bazy (albo kryjówki).
+func get_delivery_xp(mods: Array[ModItem], scrap: int) -> int:
+	var total: int = 0
+	for mod: ModItem in mods:
+		total += SKILLS.get_mod_xp(mod.rarity.id)
+	return total + scrap / maxi(1, SKILLS.scrap_per_xp)
+
+
+func get_spent_points() -> int:
+	var total: int = 0
+	for id: Variant in skills.keys():
+		total += int(skills[id])
+	return total
+
+
+## Wolne punkty: 1 za każdy poziom powyżej pierwszego.
+func get_skill_points() -> int:
+	return get_level() - 1 - get_spent_points()
+
+
+## Punkty wydane w ścieżce (otwierają kolejne progi).
+func get_path_points(path: StringName) -> int:
+	var total: int = 0
+	for skill: SkillData in SKILLS.get_path_skills(path):
+		total += get_skill_level(skill.id)
+	return total
+
+
+func get_skill_level(id: StringName) -> int:
+	return int(skills.get(String(id), 0))
+
+
+## Wartość perku na wykupionym poziomie (0 = brak).
+func get_skill_value(id: StringName) -> float:
+	var level: int = get_skill_level(id)
+	if level <= 0:
+		return 0.0
+	var skill: SkillData = SKILLS.get_skill(id)
+	return skill.get_value(level) if skill != null else 0.0
+
+
+## Powód, dla którego nie da się wykupić kolejnego poziomu perku ("" = można).
+func skill_block_reason(id: StringName) -> String:
+	var skill: SkillData = SKILLS.get_skill(id)
+	if skill == null:
+		return "nieznany perk"
+	if not skill.available:
+		return "wkrótce"
+	if get_skill_level(id) >= skill.get_max_level():
+		return "maksymalny poziom"
+	var needed: int = SKILLS.get_tier_requirement(skill.tier)
+	if get_path_points(skill.path) < needed:
+		return "wymaga %d pkt w ścieżce" % needed
+	if get_skill_points() <= 0:
+		return "brak punktów"
+	return ""
+
+
+func buy_skill(id: StringName) -> bool:
+	if skill_block_reason(id) != "":
+		return false
+	skills[String(id)] = get_skill_level(id) + 1
+	skills_changed.emit()
+	_autosave()
+	return true
+
+
+func get_respec_price() -> int:
+	return SKILLS.respec_base + SKILLS.respec_per_level * get_level()
+
+
+## Powód, dla którego nie da się zresetować drzewka ("" = można). Reset tylko w bazie, za kredyty.
+func respec_block_reason() -> String:
+	if get_spent_points() <= 0:
+		return "brak wydanych punktów"
+	if stash_credits < get_respec_price():
+		return "za mało kredytów"
+	return ""
+
+
+func respec() -> bool:
+	if respec_block_reason() != "":
+		return false
+	spend_credits(get_respec_price())
+	skills.clear()
+	skills_changed.emit()
+	shop_changed.emit()
+	_autosave()
+	return true
+
+
 func is_safehouse_unlocked(index: int) -> bool:
 	return safehouses.has(index)
 
@@ -660,8 +790,16 @@ func _collector_arrived() -> void:
 
 func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:
 	var machine := enemy as Enemy
-	if machine != null and machine.loot_table != null:
+	if machine == null:
+		return
+	if machine.loot_table != null:
 		add_influence(machine.loot_table.influence)
+	add_xp(get_kill_xp(machine))
+
+
+func _on_contract_completed(_contract: RefCounted) -> void:
+	add_influence(RESISTANCE.contract_influence)
+	add_xp(SKILLS.contract_xp)
 
 
 func _resisted() -> bool:
@@ -682,6 +820,8 @@ func reset() -> void:
 	projects.clear()
 	safehouses.clear()
 	collector_job = {}
+	xp = 0
+	skills.clear()
 	stash_mods.clear()
 	stash_scrap = 0
 	stash_credits = 0
@@ -696,6 +836,7 @@ func reset() -> void:
 	shells_changed.emit(shells)
 	carried_changed.emit()
 	resistance_changed.emit()
+	skills_changed.emit()
 	for kind: Variant in CATALOG.weapon_slots.keys():
 		equipped_changed.emit(StringName(str(kind)))
 
@@ -722,7 +863,7 @@ func save_game() -> void:
 				"keycards": collector_job["keycards"], "time": collector_job["time"]}
 	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo, "shells": shells,
 			"stash_keycards": stash_keycards, "influence": influence, "projects": projects,
-			"safehouses": safehouses, "collector": job,
+			"safehouses": safehouses, "collector": job, "xp": xp, "skills": skills,
 			"medkits": medkits, "gas_cans": gas_cans, "upgrades": upgrades, "shop_offer": offer,
 			"stash_credits": stash_credits, "stash_mods": stash,
 			"equipped": slots_data}
@@ -749,6 +890,13 @@ func load_game() -> void:
 	var saved_projects: Dictionary = data.get("projects", {}) as Dictionary
 	for id: Variant in saved_projects.keys():
 		projects[str(id)] = int(saved_projects[id])
+	xp = maxi(0, int(data.get("xp", 0)))
+	skills.clear()
+	var saved_skills: Dictionary = data.get("skills", {}) as Dictionary
+	for id: Variant in saved_skills.keys():
+		var skill: SkillData = SKILLS.get_skill(StringName(str(id)))
+		if skill != null:
+			skills[str(id)] = clampi(int(saved_skills[id]), 0, skill.get_max_level())
 	safehouses.clear()
 	for index: Variant in data.get("safehouses", []) as Array:
 		safehouses.append(int(index))

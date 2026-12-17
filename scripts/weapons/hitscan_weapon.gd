@@ -8,6 +8,8 @@ extends Weapon
 
 signal fired
 signal ammo_changed(in_magazine: int, reserve: int)
+## Szybka ręka: zabicie dopełniło magazynek.
+signal quick_reloaded
 
 ## Świat + strefy trafień wrogów.
 const SHOT_MASK: int = 1 | 8
@@ -20,6 +22,8 @@ const COLOR_DUST := Color(0.75, 0.72, 0.68)
 const COLOR_SHELL := Color(0.75, 0.16, 0.12)
 ## Najwyżej tyle dziur po śrucie na strzał (budżet naklejek).
 const MAX_HOLES_PER_SHOT: int = 4
+## Szybka ręka: mnożnik obrażeń ostatnich naboi w magazynku.
+const QUICK_HAND_DAMAGE_MULT: float = 2.0
 
 @export var data: WeaponData
 ## Rodzaj broni dla modułów i wygląd modelu: &"rifle" albo &"shotgun".
@@ -190,7 +194,12 @@ func _ammo_type() -> StringName:
 
 
 func _fire() -> void:
-	ammo_in_magazine -= 1
+	# Szybka ręka (poz. 2+): ostatnie naboje w magazynku biją mocniej.
+	var damage_mult: float = QUICK_HAND_DAMAGE_MULT if ammo_in_magazine <= roundi(
+			Inventory.get_skill_value(&"gun_quick_hand")) else 1.0
+	# Oszczędny magazynek: część strzałów nie zużywa naboju.
+	if randf() >= Inventory.get_skill_value(&"gun_thrifty"):
+		ammo_in_magazine -= 1
 	_cooldown = 60.0 / data.fire_rate_rpm
 
 	var from: Vector3 = _camera.global_position
@@ -212,7 +221,7 @@ func _fire() -> void:
 			var normal: Vector3 = hit["normal"] as Vector3
 			var part := hit["collider"] as EnemyPart
 			if part != null:
-				var damage: float = data.damage * data.get_falloff_mult(from.distance_to(end))
+				var damage: float = data.damage * data.get_falloff_mult(from.distance_to(end)) * damage_mult
 				var result: HitResult = part.apply_hit(damage, end, normal, dir, data.impact_force / pellets)
 				Fx.sparks(end, normal, COLOR_METAL_SPARK, 16 if pellets == 1 else 5, 8.0)
 				best = _better_hit(best, result)
@@ -248,6 +257,25 @@ func _fire() -> void:
 	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
 
 
+## Szybka ręka: zabicie od razu dopełnia magazynek z zapasu (bez animacji przeładowania).
+func _quick_reload() -> void:
+	var taken: int = mini(data.magazine_size - ammo_in_magazine, reserve_ammo)
+	if taken <= 0:
+		return
+	if is_reloading:
+		_stop_reload()
+	ammo_in_magazine += taken
+	reserve_ammo -= taken
+	Fx.play_sound(Fx.SHELL_INSERT if data.reload_per_round else Fx.RELOAD, -8.0, 0.05)
+	quick_reloaded.emit()
+	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
+
+
+## Zmysł łowcy: zasięg podświetlania wrogów (0 = wyłączone, działa tylko przy celowaniu).
+func get_hunter_sense_range() -> float:
+	return Inventory.get_skill_value(&"gun_hunter_sense") if is_aiming and visible else 0.0
+
+
 ## Najważniejsze trafienie strzału (zabicie > krytyk > zwykłe) — jeden dźwięk i jeden znacznik.
 func _better_hit(current: HitResult, candidate: HitResult) -> HitResult:
 	if current == null:
@@ -269,6 +297,8 @@ func _pump() -> void:
 
 
 func _on_hit_confirmed(result: HitResult) -> void:
+	if result.killed and Inventory.get_skill_level(&"gun_quick_hand") > 0:
+		_quick_reload()
 	if result.killed:
 		Fx.play_sound(Fx.CRIT_PING, -2.0, 0.02)
 		_player.add_trauma(0.3)

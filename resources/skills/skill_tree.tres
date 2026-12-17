@@ -1,0 +1,367 @@
+[gd_resource type="Resource" script_class="SkillTreeData" load_steps=38 format=3]
+
+[ext_resource type="Script" path="res://scripts/skills/skill_tree_data.gd" id="1_tree"]
+[ext_resource type="Script" path="res://scripts/skills/skill_data.gd" id="2_skill"]
+
+[sub_resource type="Resource" id="gun_thrifty"]
+script = ExtResource("2_skill")
+id = &"gun_thrifty"
+title = "Oszczędny magazynek"
+path = &"gun"
+tier = 1
+description = "Szansa, że strzał nie zużyje naboju z magazynka."
+level_descriptions = PackedStringArray("10% strzałów bez zużycia naboju", "20% strzałów bez zużycia naboju", "30% strzałów bez zużycia naboju")
+values = PackedFloat32Array(0.1, 0.2, 0.3)
+
+[sub_resource type="Resource" id="gun_quick_hand"]
+script = ExtResource("2_skill")
+id = &"gun_quick_hand"
+title = "Szybka ręka"
+path = &"gun"
+tier = 1
+description = "Zabicie bronią palną od razu przeładowuje magazynek z zapasu."
+level_descriptions = PackedStringArray("Zabicie natychmiast przeładowuje magazynek", "Do tego ostatni nabój w magazynku zadaje ×2 obrażeń", "Ostatnie 3 naboje w magazynku zadają ×2 obrażeń")
+values = PackedFloat32Array(0.0, 1.0, 3.0)
+
+[sub_resource type="Resource" id="gun_hunter_sense"]
+script = ExtResource("2_skill")
+id = &"gun_hunter_sense"
+title = "Zmysł łowcy"
+path = &"gun"
+tier = 1
+description = "Podczas celowania bronią palną widzisz wrogów w pobliżu, także przez ściany."
+level_descriptions = PackedStringArray("Zasięg 20 m", "Zasięg 30 m", "Zasięg 40 m")
+values = PackedFloat32Array(20.0, 30.0, 40.0)
+
+[sub_resource type="Resource" id="gun_piercing"]
+script = ExtResource("2_skill")
+id = &"gun_piercing"
+title = "Przebijające pociski"
+path = &"gun"
+tier = 2
+description = "Kula przechodzi przez część wroga i cienką osłonę (słabnie)."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="gun_ricochet"]
+script = ExtResource("2_skill")
+id = &"gun_ricochet"
+title = "Rykoszet"
+path = &"gun"
+tier = 2
+description = "Pocisk w ścianę odbija się raz w najbliższego wroga."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="gun_weak_points"]
+script = ExtResource("2_skill")
+id = &"gun_weak_points"
+title = "Analiza słabych punktów"
+path = &"gun"
+tier = 2
+description = "Odstrzelona część odsłania wnętrze, trafienia w nie liczą się jak krytyk."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="gun_dead_eye"]
+script = ExtResource("2_skill")
+id = &"gun_dead_eye"
+title = "Martwe oko"
+path = &"gun"
+tier = 3
+description = "Celowanie w locie zwalnia czas (kosztem gazu); poz. 2: krótko także na ziemi."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="melee_long_lunge"]
+script = ExtResource("2_skill")
+id = &"melee_long_lunge"
+title = "Dalszy doskok"
+path = &"melee"
+tier = 1
+description = "Większy zasięg i prędkość doskoku katany do wroga."
+level_descriptions = PackedStringArray("Zasięg i prędkość doskoku +25%", "Zasięg i prędkość doskoku +50%", "Zasięg i prędkość doskoku +75%")
+values = PackedFloat32Array(0.25, 0.5, 0.75)
+
+[sub_resource type="Resource" id="melee_steel_wall"]
+script = ExtResource("2_skill")
+id = &"melee_steel_wall"
+title = "Ściana stali"
+path = &"melee"
+tier = 1
+description = "Trzymany blok katany zatrzymuje prawie wszystkie pociski z przodu."
+level_descriptions = PackedStringArray("Blok przepuszcza 12% obrażeń (zamiast 20%)", "Blok przepuszcza 7% obrażeń, szerszy łuk", "Blok przepuszcza 3% obrażeń, szerszy łuk")
+values = PackedFloat32Array(0.12, 0.07, 0.03)
+
+[sub_resource type="Resource" id="melee_riposte"]
+script = ExtResource("2_skill")
+id = &"melee_riposte"
+title = "Kontra"
+path = &"melee"
+tier = 1
+description = "Po idealnej paradzie następne cięcie jest natychmiastowe i krytyczne."
+level_descriptions = PackedStringArray("Cięcie po paradzie: ×2 obrażeń", "Cięcie po paradzie: ×2,5 obrażeń", "Cięcie po paradzie: ×3 obrażeń")
+values = PackedFloat32Array(2.0, 2.5, 3.0)
+
+[sub_resource type="Resource" id="melee_charged"]
+script = ExtResource("2_skill")
+id = &"melee_charged"
+title = "Ładowany cios"
+path = &"melee"
+tier = 2
+description = "Przytrzymanie ognia: potężne cięcie, które przebija płyty pancerza."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="melee_execute"]
+script = ExtResource("2_skill")
+id = &"melee_execute"
+title = "Egzekucja"
+path = &"melee"
+tier = 2
+description = "Rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="melee_chain"]
+script = ExtResource("2_skill")
+id = &"melee_chain"
+title = "Łańcuch"
+path = &"melee"
+tier = 2
+description = "Zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="melee_throw"]
+script = ExtResource("2_skill")
+id = &"melee_throw"
+title = "Rzut kataną"
+path = &"melee"
+tier = 3
+description = "Ostrze leci jak bumerang, odcina części po drodze i wraca."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="psi_push"]
+script = ExtResource("2_skill")
+id = &"psi_push"
+title = "Psi-pchnięcie"
+path = &"psi"
+tier = 1
+description = "Fala odpycha wrogów przed tobą; z krawędzi dachu prosto w przepaść."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_antigrav_jump"]
+script = ExtResource("2_skill")
+id = &"psi_antigrav_jump"
+title = "Skok antygrawitacyjny"
+path = &"psi"
+tier = 1
+description = "Wybicie bardzo wysoko w górę."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_light_bend"]
+script = ExtResource("2_skill")
+id = &"psi_light_bend"
+title = "Zakrzywienie światła"
+path = &"psi"
+tier = 1
+description = "Wrogowie dostrzegają cię z dużo mniejszej odległości."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="psi_telekinesis"]
+script = ExtResource("2_skill")
+id = &"psi_telekinesis"
+title = "Telekineza"
+path = &"psi"
+tier = 2
+description = "Złap wroga, przenieś i rzuć w ścianę, przepaść albo w innego wroga."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_decoy"]
+script = ExtResource("2_skill")
+id = &"psi_decoy"
+title = "Wabik"
+path = &"psi"
+tier = 2
+description = "Iluzja gracza ściąga ogień wrogów."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_barrier"]
+script = ExtResource("2_skill")
+id = &"psi_barrier"
+title = "Bariera kinetyczna"
+path = &"psi"
+tier = 2
+description = "Zatrzymuje pociski w powietrzu, po puszczeniu lecą z powrotem."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_black_hole"]
+script = ExtResource("2_skill")
+id = &"psi_black_hole"
+title = "Czarna dziura"
+path = &"psi"
+tier = 3
+description = "Pole grawitacyjne wsysa wrogów, rani i wytrąca z równowagi."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_hijack"]
+script = ExtResource("2_skill")
+id = &"psi_hijack"
+title = "Przejęcie maszyny"
+path = &"psi"
+tier = 3
+description = "Wieżyczka albo dron walczy przez chwilę po twojej stronie."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_gravity_walk"]
+script = ExtResource("2_skill")
+id = &"psi_gravity_walk"
+title = "Zakrzywienie grawitacji"
+path = &"psi"
+tier = 3
+description = "Ściany budynków stają się podłogą."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="psi_time_slow"]
+script = ExtResource("2_skill")
+id = &"psi_time_slow"
+title = "Spowolnienie czasu"
+path = &"psi"
+tier = 4
+description = "Świat zwalnia, ty nie."
+values = PackedFloat32Array(1.0)
+active = true
+available = false
+
+[sub_resource type="Resource" id="mob_long_rope"]
+script = ExtResource("2_skill")
+id = &"mob_long_rope"
+title = "Dłuższe linki"
+path = &"mobility"
+tier = 1
+description = "Większy zasięg zaczepienia linek."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_gas_dash"]
+script = ExtResource("2_skill")
+id = &"mob_gas_dash"
+title = "Dash gazem"
+path = &"mobility"
+tier = 1
+description = "Podwójne szybkie kliknięcie gazu: zryw do przodu albo w wciśniętym kierunku."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_slide"]
+script = ExtResource("2_skill")
+id = &"mob_slide"
+title = "Wślizg"
+path = &"mobility"
+tier = 1
+description = "Kucanie w biegu albo przy lądowaniu = ślizg zachowujący pęd, można strzelać."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_slingshot"]
+script = ExtResource("2_skill")
+id = &"mob_slingshot"
+title = "Proca"
+path = &"mobility"
+tier = 2
+description = "Puszczenie linki w szczycie bujania daje mocne doładowanie pędu."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_double_hooks"]
+script = ExtResource("2_skill")
+id = &"mob_double_hooks"
+title = "Podwójne linki"
+path = &"mobility"
+tier = 2
+description = "Po puszczeniu linki od razu można wystrzelić drugą z tej samej strony."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_parkour"]
+script = ExtResource("2_skill")
+id = &"mob_parkour"
+title = "Parkour"
+path = &"mobility"
+tier = 2
+description = "Kawałek biegu w górę albo w bok po ścianie bez linki."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_ground_pound"]
+script = ExtResource("2_skill")
+id = &"mob_ground_pound"
+title = "Uderzenie z powietrza"
+path = &"mobility"
+tier = 2
+description = "Kucanie w locie bez linki: pikowanie i fala przy lądowaniu."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_hook_pull"]
+script = ExtResource("2_skill")
+id = &"mob_hook_pull"
+title = "Hak w wroga: przyciąganie"
+path = &"mobility"
+tier = 3
+description = "Linka rani wroga; z bronią palną przyciągasz go do siebie."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_hook_board"]
+script = ExtResource("2_skill")
+id = &"mob_hook_board"
+title = "Hak w wroga: abordaż"
+path = &"mobility"
+tier = 3
+description = "Z bronią białą przyciągasz siebie do wroga."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_ride"]
+script = ExtResource("2_skill")
+id = &"mob_ride"
+title = "Jazda na maszynie"
+path = &"mobility"
+tier = 3
+description = "Linka zaczepia się o drona albo mecha jak ruchoma kotwica."
+values = PackedFloat32Array(1.0)
+available = false
+
+[sub_resource type="Resource" id="mob_jetpack"]
+script = ExtResource("2_skill")
+id = &"mob_jetpack"
+title = "Jetpack"
+path = &"mobility"
+tier = 3
+description = "Gaz bez linek unosi w górę, kierunek lotu sterowany klawiszami ruchu."
+values = PackedFloat32Array(1.0)
+available = false
+
+[resource]
+script = ExtResource("1_tree")
+skills = Array[ExtResource("2_skill")]([SubResource("gun_thrifty"), SubResource("gun_quick_hand"), SubResource("gun_hunter_sense"), SubResource("gun_piercing"), SubResource("gun_ricochet"), SubResource("gun_weak_points"), SubResource("gun_dead_eye"), SubResource("melee_long_lunge"), SubResource("melee_steel_wall"), SubResource("melee_riposte"), SubResource("melee_charged"), SubResource("melee_execute"), SubResource("melee_chain"), SubResource("melee_throw"), SubResource("psi_push"), SubResource("psi_antigrav_jump"), SubResource("psi_light_bend"), SubResource("psi_telekinesis"), SubResource("psi_decoy"), SubResource("psi_barrier"), SubResource("psi_black_hole"), SubResource("psi_hijack"), SubResource("psi_gravity_walk"), SubResource("psi_time_slow"), SubResource("mob_long_rope"), SubResource("mob_gas_dash"), SubResource("mob_slide"), SubResource("mob_slingshot"), SubResource("mob_double_hooks"), SubResource("mob_parkour"), SubResource("mob_ground_pound"), SubResource("mob_hook_pull"), SubResource("mob_hook_board"), SubResource("mob_ride"), SubResource("mob_jetpack")])

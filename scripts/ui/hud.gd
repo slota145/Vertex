@@ -31,6 +31,10 @@ const MAX_TOASTS: int = 6
 const SPEED_LINES_MIN: float = 20.0
 const SPEED_LINES_MAX: float = 45.0
 const SPEED_LINE_COUNT: int = 36
+const COLOR_XP := Color(0.55, 0.85, 1.0)
+const COLOR_HUNTER := Color(1.0, 0.35, 0.25)
+## Ile sekund po zdobyciu XP pasek pokazuje przyrost.
+const XP_FLASH_TIME: float = 2.5
 
 var _player: Player
 var _contracts: ContractManager
@@ -50,6 +54,9 @@ var _damage_times: Array[float] = []
 var _toast_texts: Array[String] = []
 var _toast_colors: Array[Color] = []
 var _toast_times: Array[float] = []
+## Ostatnio zdobyte XP (sumowane, póki napis „+XP” jest widoczny).
+var _xp_recent: int = 0
+var _xp_flash: float = 0.0
 
 
 func _ready() -> void:
@@ -65,6 +72,7 @@ func _ready() -> void:
 		_toast("+ PRZEPUSTKA KORPORACYJNA" + (" ×%d" % amount if amount > 1 else ""), COLOR_KEYCARD))
 	Inventory.influence_gained.connect(_on_influence_gained)
 	Inventory.collector_returned.connect(_on_collector_returned)
+	Inventory.xp_gained.connect(_on_xp_gained)
 	EventBus.contract_started.connect(_on_contract_started)
 	EventBus.contract_completed.connect(_on_contract_completed)
 	EventBus.contract_failed.connect(_on_contract_failed)
@@ -89,6 +97,9 @@ func _process(delta: float) -> void:
 	_damage_flash = maxf(0.0, _damage_flash - delta * 1.6)
 	_shield_flash = maxf(0.0, _shield_flash - delta * 2.2)
 	_shield_break_flash = maxf(0.0, _shield_break_flash - delta)
+	_xp_flash = maxf(0.0, _xp_flash - delta)
+	if _xp_flash <= 0.0:
+		_xp_recent = 0
 	for i: int in range(_toast_times.size() - 1, -1, -1):
 		_toast_times[i] -= delta
 		if _toast_times[i] <= 0.0:
@@ -110,6 +121,7 @@ func _draw() -> void:
 	_draw_speed_lines(center)
 	_draw_damage_vignette()
 	_draw_damage_arcs(center)
+	_draw_hunter_sense()
 	_draw_crosshair(center)
 	_draw_hit_markers(center)
 	if _player.is_pendulum():
@@ -117,6 +129,7 @@ func _draw() -> void:
 	for hook: GrappleHook in _player.get_hooks():
 		_draw_hook_reticle(hook)
 	_draw_gas_bar()
+	_draw_xp_bar()
 	_draw_health_bar()
 	_draw_speed()
 	_draw_ammo()
@@ -417,7 +430,65 @@ func _on_shield_hit(_absorbed: float) -> void:
 
 
 func _on_parried(_source: Node3D) -> void:
-	_toast("PARADA!", COLOR_CRIT)
+	_toast("PARADA! KONTRA GOTOWA" if _player.katana.has_riposte() else "PARADA!", COLOR_CRIT)
+
+
+func _on_xp_gained(amount: int, level_up: bool) -> void:
+	_xp_recent += amount
+	_xp_flash = XP_FLASH_TIME
+	if level_up:
+		_toast("AWANS: POZIOM %d · punkty rozwoju do wydania w bazie (ROZWÓJ): %d" % [Inventory.get_level(),
+				Inventory.get_skill_points()], COLOR_XP)
+
+
+## Pasek doświadczenia: poziom postaci, postęp do następnego i świeżo zdobyte XP.
+func _draw_xp_bar() -> void:
+	var tree: SkillTreeData = Inventory.get_skill_tree()
+	var level: int = Inventory.get_level()
+	var rect := Rect2(Vector2(40, 56.0) if Platform.is_mobile else Vector2(size.x * 0.5 - 260.0, size.y - 22.0),
+			Vector2(520 if not Platform.is_mobile else 320, 6))
+	draw_rect(rect, COLOR_BAR_BG)
+	var ratio: float = 1.0
+	if level < tree.max_level:
+		ratio = float(Inventory.xp - tree.get_total_for(level)) / float(maxi(1, tree.get_step(level)))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio, 0.0, 1.0), rect.size.y)),
+			COLOR_XP.lightened(0.4) if _xp_flash > XP_FLASH_TIME - 0.3 else COLOR_XP)
+	var label: String = "POZ. %d" % level
+	var points: int = Inventory.get_skill_points()
+	if points > 0:
+		label += " · PUNKTY: %d" % points
+	if _xp_recent > 0:
+		label += "   +%d XP" % _xp_recent
+	_text(rect.position + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+			COLOR_XP if points > 0 or _xp_recent > 0 else COLOR_IDLE)
+
+
+## Zmysł łowcy: przy celowaniu bronią palną narożniki wokół wrogów w zasięgu, także za ścianami.
+func _draw_hunter_sense() -> void:
+	var weapon := _player.current_weapon as HitscanWeapon
+	if weapon == null:
+		return
+	var reach: float = weapon.get_hunter_sense_range()
+	if reach <= 0.0:
+		return
+	var camera: Camera3D = _player.camera
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or not enemy.is_alive():
+			continue
+		var point: Vector3 = enemy.get_aim_point()
+		var dist: float = camera.global_position.distance_to(point)
+		if dist > reach or camera.is_position_behind(point):
+			continue
+		var pos: Vector2 = camera.unproject_position(point)
+		var half: float = clampf(900.0 / maxf(dist, 1.0), 14.0, 70.0)
+		var color: Color = COLOR_ELITE if enemy.is_elite else COLOR_HUNTER
+		color.a = lerpf(1.0, 0.45, dist / reach)
+		var arm: float = half * 0.4
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var c: Vector2 = pos + corner * half
+			draw_line(c, c - Vector2(corner.x * arm, 0), color, 2.5, true)
+			draw_line(c, c - Vector2(0, corner.y * arm), color, 2.5, true)
 
 
 func _on_shield_broken() -> void:
@@ -585,6 +656,11 @@ func _draw_melee_crosshair(center: Vector2, katana: MeleeWeapon) -> void:
 	var color: Color = COLOR_ACTIVE if katana.is_aiming else COLOR_TEXT
 	if katana.is_parrying():
 		color = Color.WHITE
+	elif katana.has_riposte():
+		# Kontra czeka: pulsujący biały okrąg.
+		var pulse: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.02)
+		draw_arc(center, 30.0, 0.0, TAU, 40, COLOR_OUTLINE, 5.0, true)
+		draw_arc(center, 30.0, 0.0, TAU, 40, Color(1, 1, 1, pulse), 2.5, true)
 	elif not katana.is_aiming and (katana.can_air_slash() or katana.is_air_slashing()):
 		# Cięcie w locie gotowe: pełny pomarańczowy okrąg.
 		draw_arc(center, 26.0, 0.0, TAU, 40, COLOR_OUTLINE, 5.0, true)

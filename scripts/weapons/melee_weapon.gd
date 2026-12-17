@@ -5,11 +5,15 @@ extends Weapon
 ## Idealna parada: blok wciśnięty tuż przed trafieniem odbija pocisk do strzelca (pies dostaje odrzut).
 ## Cięcie w locie: w powietrzu z linką albo w szybkim locie — szeroki zamach, który przez chwilę tnie
 ## wszystko wokół gracza, z premią za prędkość.
+## Perki drzewka: Dalszy doskok (`melee_long_lunge`), Ściana stali (`melee_steel_wall`),
+## Kontra (`melee_riposte`: po paradzie następne cięcie jest natychmiastowe i krytyczne).
 ## Cięcie trafia w część wroga najbliższą celownikowi, więc da się celować w głowę
 ## albo odcinać ramiona. Model w dłoni złożony z brył (do czasu modelu z Blendera).
 
 signal parried(source: Node3D)
 signal air_slash_started()
+## Kontra: cięcie po idealnej paradzie trafiło.
+signal riposte_landed()
 
 const HIT_MASK: int = 8
 const COLOR_STEEL := Color(0.78, 0.8, 0.83)
@@ -20,6 +24,10 @@ const WINDUP: float = 0.25
 const TRAIL_FADE: float = 0.18
 const MOBILE_LUNGE_CONE_MULT: float = 1.6
 const COLOR_PARRY := Color(1.0, 0.85, 0.5)
+## Kontra: tyle sekund po paradzie czeka natychmiastowe cięcie.
+const RIPOSTE_WINDOW: float = 2.0
+## Ściana stali od poz. 2: szerszy łuk bloku.
+const STEEL_WALL_ARC_MULT: float = 1.35
 
 ## Pozy: pozycja dłoni, kierunek ostrza, kierunek, w który patrzy krawędź tnąca.
 const IDLE_POSE: Array[Vector3] = [Vector3(0.3, -0.36, -0.5), Vector3(-0.3, 0.65, -0.7), Vector3(-0.2, 0.0, -1.0)]
@@ -61,6 +69,9 @@ var _air_t: float = -1.0
 var _air_cooldown: float = 0.0
 ## Wrogowie już trafieni bieżącym cięciem w locie (każdy raz).
 var _air_hit: Array[Enemy] = []
+## Kontra: pozostały czas na cięcie po paradzie i mnożnik bieżącego cięcia (1 = zwykłe).
+var _riposte_left: float = 0.0
+var _riposte_mult: float = 1.0
 
 
 func _process(delta: float) -> void:
@@ -84,6 +95,7 @@ func tick(delta: float) -> void:
 	_parry_left -= delta
 	_parry_cooldown -= delta
 	_air_cooldown -= delta
+	_riposte_left -= delta
 	is_aiming = Input.is_action_pressed("aim") and _swing_t < 0.0 and _air_t < 0.0
 	# Okno idealnej parady otwiera się w chwili podniesienia bloku.
 	if is_aiming and Input.is_action_just_pressed("aim") and _parry_cooldown <= 0.0:
@@ -148,6 +160,11 @@ func is_swinging() -> bool:
 
 
 ## Czy trwa okno idealnej parady.
+## Czy czeka kontra (cięcie po idealnej paradzie).
+func has_riposte() -> bool:
+	return _riposte_left > 0.0
+
+
 func is_parrying() -> bool:
 	return is_aiming and _parry_left > 0.0
 
@@ -177,7 +194,9 @@ func filter_damage(amount: float, from: Vector3, source: Node3D = null) -> float
 		return amount
 	var to_source: Vector3 = from - _camera.global_position
 	var forward: Vector3 = -_camera.global_basis.z
-	if rad_to_deg(forward.angle_to(to_source)) > data.block_arc_deg * 0.5:
+	var steel_wall: int = Inventory.get_skill_level(&"melee_steel_wall")
+	var arc: float = data.block_arc_deg * (STEEL_WALL_ARC_MULT if steel_wall >= 2 else 1.0)
+	if rad_to_deg(forward.angle_to(to_source)) > arc * 0.5:
 		return amount
 	var blade_point: Vector3 = _camera.global_position + forward * 0.6 + Vector3.DOWN * 0.1
 	if _parry_left > 0.0 and source != null:
@@ -187,7 +206,10 @@ func filter_damage(amount: float, from: Vector3, source: Node3D = null) -> float
 	Fx.play_sound(Fx.KATANA_BLOCK, -6.0, 0.1)
 	_player.add_trauma(0.08)
 	_raise = 0.15
-	return amount * data.block_damage_mult
+	var mult: float = data.block_damage_mult
+	if steel_wall > 0:
+		mult = minf(mult, Inventory.get_skill_value(&"melee_steel_wall"))
+	return amount * mult
 
 
 ## Idealna parada: zero obrażeń, odbity pocisk leci do strzelca, wróg traci rytm.
@@ -203,6 +225,9 @@ func _parry(source: Node3D, blade_point: Vector3, forward: Vector3) -> void:
 		if enemy.parry_reflects():
 			_reflect_shot(enemy, blade_point)
 		enemy.on_parried(data.parry_stagger)
+	if Inventory.get_skill_level(&"melee_riposte") > 0:
+		_riposte_left = RIPOSTE_WINDOW
+		_cooldown = 0.0
 	parried.emit(source)
 
 
@@ -309,22 +334,34 @@ func _start_swing() -> void:
 	_swing_hit_done = false
 	_cooldown = data.attack_interval
 	_combo_timer = data.attack_interval + data.combo_window
+	_riposte_mult = 1.0
+	if _riposte_left > 0.0:
+		# Kontra: cięcie od razu w chwili trafienia, bez zamachu.
+		_riposte_left = 0.0
+		_riposte_mult = maxf(1.0, Inventory.get_skill_value(&"melee_riposte"))
 	Fx.play_sound(Fx.KATANA_SWING, -4.0, 0.12)
-	_try_lunge()
+	# Z doskokiem cięcie czeka na dolot; wróg w zasięgu dostaje je od razu.
+	if not _try_lunge() and _riposte_mult > 1.0:
+		_swing_t = data.hit_moment
 
 
-func _try_lunge() -> void:
+## Doskok do wroga pod celownikiem; true = gracz leci.
+func _try_lunge() -> bool:
 	var origin: Vector3 = _camera.global_position
 	var forward: Vector3 = -_camera.global_basis.z
 	var best_dist: float = INF
 	var best_dir := Vector3.ZERO
+	# Dalszy doskok: większy zasięg i prędkość.
+	var lunge_mult: float = 1.0 + Inventory.get_skill_value(&"melee_long_lunge")
+	var lunge_range: float = data.lunge_range * lunge_mult
+	var lunge_speed: float = data.lunge_speed * lunge_mult
 	for node: Node in get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Enemy
 		if enemy == null or not enemy.is_alive():
 			continue
 		var to_enemy: Vector3 = enemy.get_aim_point() - origin
 		var dist: float = to_enemy.length()
-		if dist < data.reach * 0.8 or dist > data.lunge_range or dist >= best_dist:
+		if dist < data.reach * 0.8 or dist > lunge_range or dist >= best_dist:
 			continue
 		# Na telefonie celuje się trudniej, więc stożek doskoku jest szerszy.
 		var cone: float = data.lunge_cone_deg * (MOBILE_LUNGE_CONE_MULT if Platform.is_mobile else 1.0)
@@ -333,7 +370,9 @@ func _try_lunge() -> void:
 		best_dist = dist
 		best_dir = to_enemy / dist
 	if best_dir != Vector3.ZERO:
-		_player.apply_lunge(best_dir * data.lunge_speed, (best_dist - data.reach * 0.6) / data.lunge_speed)
+		_player.apply_lunge(best_dir * lunge_speed, (best_dist - data.reach * 0.6) / lunge_speed)
+		return true
+	return false
 
 
 func _do_hit() -> void:
@@ -373,7 +412,9 @@ func _do_hit() -> void:
 		_hit_world(origin, forward, space)
 		return
 
-	var damage: float = data.damage * get_speed_mult()
+	var damage: float = data.damage * get_speed_mult() * _riposte_mult
+	var riposte: bool = _riposte_mult > 1.0
+	_riposte_mult = 1.0
 	if combo_index == SLASHES.size() - 1:
 		damage *= data.combo_finisher_mult
 	var cut_dir: Vector3 = (_camera.global_basis * ((slash["to_dir"] as Vector3) - (slash["from_dir"] as Vector3))).normalized()
@@ -381,11 +422,14 @@ func _do_hit() -> void:
 		var point: Vector3 = part.global_position
 		var normal: Vector3 = (origin - point).normalized()
 		var result: HitResult = part.apply_hit(damage, point, normal, (forward + cut_dir).normalized(), data.impact_force,
-				data.part_damage_mult)
+				data.part_damage_mult, riposte)
 		Fx.sparks(point, normal, COLOR_SPARK, 28, 9.0, 0.05, 0.4)
 		Fx.sparks(point, cut_dir, Color(1, 1, 1), 10, 12.0, 0.03, 0.2)
 		hit_landed.emit(result)
 	Fx.play_sound(Fx.KATANA_HIT, -1.0, 0.08)
+	if riposte:
+		Fx.play_sound(Fx.CRIT_PING, -2.0, 0.03)
+		riposte_landed.emit()
 	_player.add_trauma(data.shake_on_hit)
 	Fx.hitstop(data.hitstop, 0.05)
 
