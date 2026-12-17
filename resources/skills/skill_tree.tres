@@ -288,9 +288,9 @@ id = &"mob_slingshot"
 title = "Proca"
 path = &"mobility"
 tier = 2
-description = "Puszczenie linki w szczycie bujania daje mocne doładowanie pędu."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Puszczenie linki w powietrzu, gdy bujanie wynosi cię w górę (napis PROCA przy celowniku), daje mocne doładowanie pędu do przodu i w górę."
+level_descriptions = PackedStringArray("Doładowanie +6 m/s", "Doładowanie +9 m/s", "Doładowanie +12 m/s")
+values = PackedFloat32Array(6.0, 9.0, 12.0)
 
 [sub_resource type="Resource" id="mob_double_hooks"]
 script = ExtResource("2_skill")
@@ -298,9 +298,9 @@ id = &"mob_double_hooks"
 title = "Podwójne linki"
 path = &"mobility"
 tier = 2
-description = "Po puszczeniu linki od razu można wystrzelić drugą z tej samej strony."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Po puszczeniu linki od razu wystrzelisz nową z tej samej strony, prosto z biodra (bez czekania na powrót haka). Hak leci szybciej."
+level_descriptions = PackedStringArray("Hak leci o 40% szybciej", "Hak leci o 80% szybciej", "Hak leci o 120% szybciej")
+values = PackedFloat32Array(1.4, 1.8, 2.2)
 
 [sub_resource type="Resource" id="mob_parkour"]
 script = ExtResource("2_skill")
@@ -308,9 +308,9 @@ id = &"mob_parkour"
 title = "Parkour"
 path = &"mobility"
 tier = 2
-description = "Kawałek biegu w górę albo w bok po ścianie bez linki."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Bez linki, w powietrzu z „do przodu”: wbiegnięcie po ścianie przed tobą albo bieg wzdłuż ściany obok (w szybkim locie). Raz na skok, skok = odbicie."
+level_descriptions = PackedStringArray("Bieg po ścianie 0,5 s", "Bieg po ścianie 0,75 s", "Bieg po ścianie 1 s")
+values = PackedFloat32Array(0.5, 0.75, 1.0)
 
 [sub_resource type="Resource" id="mob_ground_pound"]
 script = ExtResource("2_skill")
@@ -318,9 +318,9 @@ id = &"mob_ground_pound"
 title = "Uderzenie z powietrza"
 path = &"mobility"
 tier = 2
-description = "Kucanie w locie bez linki: pikowanie i fala przy lądowaniu."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Kucanie w locie bez linki (co najmniej 2,5 m nad ziemią): pikowanie w dół i fala przy lądowaniu, która rani i odrzuca wrogów. Im wyżej, tym mocniej."
+level_descriptions = PackedStringArray("Fala 4 m", "Fala 5,5 m", "Fala 7 m")
+values = PackedFloat32Array(4.0, 5.5, 7.0)
 
 [sub_resource type="Resource" id="mob_hook_pull"]
 script = ExtResource("2_skill")

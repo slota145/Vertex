@@ -1,5 +1,5 @@
 extends Node
-## Test perków progu II walki wręcz: Ładowany cios (trzymanie ładuje, kombinacja tylko z kliknięć,
+## Test perków progu II walki wręcz: Ładowany cios (bez perku trzymanie nic nie powtarza, z perkiem ładuje,
 ## mnożnik, próg, anulowanie blokiem, przebicie płyt), Egzekucja (ledwo żywy i rozbrojony wróg ginie
 ## od cięcia, zwrot gazu i tarczy, mech tylko ledwo żywy, znaczniki HUD) i Łańcuch (daleki doskok
 ## w szerokim stożku z obrotem kamery, okno, zasłona).
@@ -56,7 +56,7 @@ func _test_charged() -> void:
 	_hits.clear()
 	Input.action_press(&"fire")
 	await _physics_frames(70)
-	_check(not _katana.is_charging() and _hits.size() >= 2, "bez perku trzymanie powtarza cięcia (%d)" % _hits.size())
+	_check(not _katana.is_charging() and _hits.size() == 1, "bez perku trzymanie nie powtarza cięć i nie ładuje (%d)" % _hits.size())
 	Input.action_release(&"fire")
 	await _physics_frames(30)
 

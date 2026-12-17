@@ -5,11 +5,17 @@ extends CharacterBody3D
 ## Trzyma bronie (`%Rifle`, `%Katana`; aktywna jest jedna) i zdrowie (`%Health`).
 ## Odpowiada za odrzut, wstrząsy kamery i doskok przy cięciu.
 ## Z linką zaczepioną wyżej na ścianie i „do przodu” gracz wbiega pionowo po ścianie.
+## Perki mobilności progu II: Proca (puszczenie linki, gdy bujanie wynosi w górę), Podwójne linki
+## (`GrappleHook.instant_refire`), Parkour (krótki bieg po ścianie bez linki) i Uderzenie z powietrza.
 
 ## Gracz dostał obrażenia; `amount` = część, która przeszła na zdrowie (po bloku i tarczy),
 ## `from` to pozycja źródła (dla wskaźnika kierunku w HUD).
 signal damaged(amount: float, from: Vector3)
 signal weapon_switched(weapon: Weapon)
+## Proca: puszczenie linki w dobrym momencie dało doładowanie.
+signal slingshot_fired()
+## Uderzenie z powietrza wylądowało: wysokość spadku i liczba trafionych wrogów.
+signal ground_pounded(height: float, hits: int)
 
 @export_group("Ground")
 @export var walk_speed: float = 6.0
@@ -100,6 +106,28 @@ signal weapon_switched(weapon: Weapon)
 @export var slide_friction: float = 3.0
 @export var slide_boost: float = 1.5
 @export var slide_steer: float = 1.2
+## Proca (perk `mob_slingshot`): puszczenie linki w locie, gdy bujanie wynosi w górę po drugiej stronie kotwicy —
+## najmniejszy kąt linki od pionu (st.), prędkość pozioma i pionowa; wybicie w górę i odnowienie.
+@export var slingshot_min_angle_deg: float = 25.0
+@export var slingshot_min_speed: float = 6.0
+@export var slingshot_min_vertical: float = -2.0
+@export var slingshot_lift: float = 4.0
+@export var slingshot_cooldown: float = 0.8
+## Parkour (perk `mob_parkour`, raz na lot): bieg w górę ściany przed sobą albo wzdłuż ściany obok
+## (od tej prędkości poziomej), z łukiem w górę na początku biegu w bok.
+@export var parkour_up_speed: float = 8.0
+@export var parkour_side_min_speed: float = 7.0
+@export var parkour_side_lift: float = 2.5
+## Uderzenie z powietrza (perk `mob_ground_pound`): min. wysokość nad ziemią, prędkość pikowania,
+## obrażenia za metr spadku (z granicami), odrzut, wybicie i oszołomienie trafionych.
+@export var pound_min_height: float = 2.5
+@export var pound_dive_speed: float = 34.0
+@export var pound_damage_per_m: float = 2.5
+@export var pound_min_damage: float = 15.0
+@export var pound_max_damage: float = 80.0
+@export var pound_force: float = 12.0
+@export var pound_lift: float = 5.0
+@export var pound_stun: float = 1.0
 
 var gas: float = 0.0
 var is_boosting: bool = false
@@ -136,6 +164,18 @@ var _dash_cooldown: float = 0.0
 var _slide_left: float = 0.0
 var _was_on_floor: bool = true
 var _base_hook_range: float = 0.0
+var _slingshot_cooldown: float = 0.0
+var _parkour_left: float = 0.0
+var _parkour_used: bool = false
+var _parkour_side: bool = false
+var _parkour_normal: Vector3 = Vector3.ZERO
+var _parkour_along: Vector3 = Vector3.ZERO
+var _parkour_speed: float = 0.0
+var _pounding: bool = false
+var _pound_start_y: float = 0.0
+## Stan przycisków w poprzedniej klatce (zbocza także dla dotyku i testów, które wciskają poza klatką fizyki).
+var _crouch_was_pressed: bool = false
+var _hook_was_pressed: Dictionary = {}
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -220,6 +260,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_update_crouch(delta)
+	_slingshot_cooldown = maxf(0.0, _slingshot_cooldown - delta)
 	_update_hook_input(hook_left, &"grapple_left")
 	_update_hook_input(hook_right, &"grapple_right")
 	for hook: GrappleHook in get_hooks():
@@ -236,6 +277,9 @@ func _physics_process(delta: float) -> void:
 		hook.held = _pendulum
 
 	var wall_handled: bool = _lunge_time <= 0.0 and _update_wall_run(input_dir, delta)
+	if not wall_handled and _lunge_time <= 0.0:
+		wall_handled = _update_parkour(input_dir, on_floor, attached, delta)
+	_update_ground_pound(on_floor, attached)
 	if _lunge_time > 0.0:
 		_lunge_time -= delta
 		velocity = _lunge_velocity
@@ -252,6 +296,8 @@ func _physics_process(delta: float) -> void:
 	var zipping: bool = attached and not _wall_running and _lunge_time <= 0.0 and _wants_boost(on_floor)
 	if not on_floor and _lunge_time <= 0.0 and not _wall_running and not zipping:
 		velocity.y -= gravity * delta
+	if _pounding:
+		velocity.y = minf(velocity.y, -pound_dive_speed)
 	if on_floor and Input.is_action_just_pressed("jump"):
 		velocity.y = jump_velocity
 	_update_dash(on_floor, wish, delta)
@@ -278,6 +324,8 @@ func _physics_process(delta: float) -> void:
 			move_and_collide(correction)
 
 	_was_on_floor = is_on_floor()
+	if _pounding and is_on_floor():
+		_pound_impact()
 	if not is_on_floor():
 		_try_mantle(input_dir)
 	elif not _mantling:
@@ -316,6 +364,35 @@ func is_mantling() -> bool:
 
 func is_wall_running() -> bool:
 	return _wall_running
+
+
+## Parkour: bieg po ścianie bez linki (perk `mob_parkour`).
+func is_parkouring() -> bool:
+	return _parkour_left > 0.0
+
+
+## Uderzenie z powietrza: pikowanie w toku.
+func is_pounding() -> bool:
+	return _pounding
+
+
+## Proca: czy puszczenie zaczepionej linki teraz da doładowanie (HUD pokazuje napis).
+func is_slingshot_ready() -> bool:
+	if Inventory.get_skill_level(&"mob_slingshot") <= 0 or _slingshot_cooldown > 0.0 or is_on_floor() \
+			or _wall_running:
+		return false
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	if horizontal.length() < slingshot_min_speed or velocity.y < slingshot_min_vertical:
+		return false
+	for hook: GrappleHook in get_hooks():
+		if not hook.is_attached():
+			continue
+		var from_anchor: Vector3 = hook.get_hip_position() - hook.anchor
+		# Po drugiej stronie kotwicy, oddalając się od pionu (bujanie wynosi w górę).
+		if rad_to_deg(from_anchor.angle_to(Vector3.DOWN)) >= slingshot_min_angle_deg \
+				and Vector3(from_anchor.x, 0.0, from_anchor.z).dot(horizontal) > 0.0:
+			return true
+	return false
 
 
 ## Obrót kamery w radianach (x = odchylenie, y = pochylenie). Używane przez mysz, pada i dotyk.
@@ -457,6 +534,8 @@ func respawn() -> void:
 	_wall_running = false
 	_lunge_time = 0.0
 	_slide_left = 0.0
+	_pounding = false
+	_parkour_left = 0.0
 	health.reset()
 	shield.reset()
 	psi.reset()
@@ -499,6 +578,8 @@ func _start_mantle_if_ledge(dir: Vector3, reach: float) -> bool:
 		return false
 	for hook: GrappleHook in get_hooks():
 		hook.release()
+	_pounding = false
+	_parkour_left = 0.0
 	_mantling = true
 	_mantle_t = 0.0
 	_mantle_from = feet
@@ -585,8 +666,11 @@ func _apply_upgrades() -> void:
 ## Perki mobilności, które zmieniają parametry (Dłuższe linki).
 func _apply_skills() -> void:
 	var rope_mult: float = 1.0 + Inventory.get_skill_value(&"mob_long_rope")
+	var double_hooks: float = Inventory.get_skill_value(&"mob_double_hooks")
 	for hook: GrappleHook in get_hooks():
 		hook.max_range = _base_hook_range * rope_mult
+		hook.instant_refire = double_hooks > 0.0
+		hook.flight_mult = maxf(1.0, double_hooks)
 
 
 func _sensitivity_mult() -> float:
@@ -616,10 +700,29 @@ func _update_recoil(delta: float) -> void:
 
 
 func _update_hook_input(hook: GrappleHook, action: StringName) -> void:
-	if Input.is_action_just_pressed(action):
+	var pressed: bool = Input.is_action_pressed(action)
+	var was: bool = _hook_was_pressed.get(action, false) as bool
+	_hook_was_pressed[action] = pressed
+	if pressed and not was:
 		hook.fire()
-	elif Input.is_action_just_released(action):
+	elif was and not pressed:
+		var sling: bool = hook.is_attached() and is_slingshot_ready()
 		hook.release()
+		if sling:
+			_slingshot()
+
+
+## Proca: doładowanie w kierunku lotu i w górę po puszczeniu linki w dobrym momencie.
+func _slingshot() -> void:
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	var dir: Vector3 = horizontal.normalized()
+	velocity += dir * Inventory.get_skill_value(&"mob_slingshot")
+	velocity.y = maxf(velocity.y, 0.0) + slingshot_lift
+	_slingshot_cooldown = slingshot_cooldown
+	Fx.play_sound(Fx.SLINGSHOT, -2.0, 0.06)
+	Fx.sparks(global_position + Vector3.UP * 0.9 - dir * 0.5, -dir, Color(1.0, 0.6, 0.25), 22, 9.0, 0.04, 0.3)
+	add_trauma(0.18)
+	slingshot_fired.emit()
 
 
 func _move_ground(wish: Vector3, delta: float) -> void:
@@ -742,6 +845,165 @@ func _update_wall_run(input_dir: Vector2, delta: float) -> bool:
 		Fx.play_sound(Fx.WALL_STEP, -6.0, 0.15)
 		add_trauma(0.04)
 	return true
+
+
+## Parkour (raz na lot bez linki, z „do przodu”): bieg w górę ściany przed graczem albo wzdłuż ściany obok
+## w szybkim locie. Skok = odbicie od ściany. Zwraca true, gdy ta klatka jest obsłużona.
+func _update_parkour(input_dir: Vector2, on_floor: bool, attached: bool, delta: float) -> bool:
+	if on_floor or attached:
+		_parkour_used = false
+		_parkour_left = 0.0
+		return false
+	var duration: float = Inventory.get_skill_value(&"mob_parkour")
+	if duration <= 0.0 or input_dir.y > -0.5 or _pounding:
+		_parkour_left = 0.0
+		return false
+	if _parkour_left <= 0.0:
+		if _parkour_used or _wall_run_cooldown > 0.0 or not _start_parkour():
+			return false
+		_parkour_left = duration
+		_parkour_used = true
+		add_trauma(0.08)
+	# Ściana musi dalej być obok.
+	var chest: Vector3 = global_position + Vector3.UP * 1.0
+	var query := PhysicsRayQueryParameters3D.create(chest,
+			chest - _parkour_normal * (_capsule.radius + wall_run_reach), 1, [get_rid()])
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or absf((hit["normal"] as Vector3).y) > 0.3:
+		_parkour_left = 0.0
+		return false
+	var normal: Vector3 = hit["normal"] as Vector3
+	_parkour_normal = normal
+	if Input.is_action_just_pressed("jump"):
+		_parkour_left = 0.0
+		_wall_run_cooldown = 0.4
+		velocity = normal * wall_jump_push + Vector3.UP * wall_jump_up
+		add_trauma(0.1)
+		return true
+	_parkour_left -= delta
+	_wall_running = true
+	if _parkour_side:
+		var along: Vector3 = (_parkour_along - normal * _parkour_along.dot(normal)).normalized()
+		var t: float = 1.0 - clampf(_parkour_left / duration, 0.0, 1.0)
+		velocity = along * _parkour_speed + Vector3.UP * lerpf(parkour_side_lift, -parkour_side_lift, t) - normal * 1.0
+	else:
+		velocity = Vector3.UP * parkour_up_speed - normal * 2.0
+	_step_timer -= delta
+	if _step_timer <= 0.0:
+		_step_timer = wall_step_interval
+		Fx.play_sound(Fx.WALL_STEP, -6.0, 0.15)
+		add_trauma(0.04)
+	return true
+
+
+## Ściana przed graczem (bieg w górę) albo obok przy szybkim locie wzdłuż niej (bieg w bok).
+func _start_parkour() -> bool:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var chest: Vector3 = global_position + Vector3.UP * 1.0
+	var reach: float = _capsule.radius + wall_run_reach
+	var forward: Vector3 = -global_basis.z
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + forward * reach, 1,
+			[get_rid()]))
+	if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.3:
+		_parkour_side = false
+		_parkour_normal = hit["normal"] as Vector3
+		return true
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	var speed: float = horizontal.length()
+	if speed < parkour_side_min_speed:
+		return false
+	for side: Vector3 in [global_basis.x, -global_basis.x]:
+		hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + side * reach, 1, [get_rid()]))
+		if hit.is_empty():
+			continue
+		var normal: Vector3 = hit["normal"] as Vector3
+		if absf(normal.y) > 0.3 or absf((horizontal / speed).dot(normal)) > 0.5:
+			continue
+		_parkour_side = true
+		_parkour_normal = normal
+		_parkour_along = (horizontal - normal * horizontal.dot(normal)).normalized()
+		_parkour_speed = maxf(speed, wall_run_speed)
+		return true
+	return false
+
+
+## Uderzenie z powietrza: kucanie w locie bez linki, wysoko nad ziemią = pikowanie (fala przy lądowaniu).
+func _update_ground_pound(on_floor: bool, attached: bool) -> void:
+	var crouch: bool = Input.is_action_pressed("crouch")
+	var pressed_now: bool = crouch and not _crouch_was_pressed
+	_crouch_was_pressed = crouch
+	if _pounding:
+		if attached:
+			_pounding = false
+		return
+	if not pressed_now or on_floor or attached or _wall_running or _lunge_time > 0.0 \
+			or Inventory.get_skill_level(&"mob_ground_pound") <= 0:
+		return
+	var query := PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3.DOWN * pound_min_height,
+			1, [get_rid()])
+	if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+		return
+	_pounding = true
+	_pound_start_y = global_position.y
+	velocity = Vector3(velocity.x * 0.25, -pound_dive_speed, velocity.z * 0.25)
+	Fx.play_sound(Fx.GAS_DASH, -4.0, 0.06)
+	add_trauma(0.12)
+
+
+## Lądowanie po pikowaniu: fala rani i odrzuca wrogów w promieniu z perku; siła rośnie z wysokością spadku.
+func _pound_impact() -> void:
+	_pounding = false
+	var height: float = maxf(0.0, _pound_start_y - global_position.y)
+	var radius: float = Inventory.get_skill_value(&"mob_ground_pound")
+	var damage: float = clampf(height * pound_damage_per_m, pound_min_damage, pound_max_damage)
+	var power: float = clampf(damage / pound_max_damage, 0.3, 1.0)
+	var center: Vector3 = global_position
+	var hits: int = 0
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or not enemy.is_alive():
+			continue
+		var to_enemy: Vector3 = enemy.global_position - center
+		var flat := Vector3(to_enemy.x, 0.0, to_enemy.z)
+		if flat.length() > radius or absf(to_enemy.y) > 2.5:
+			continue
+		var away: Vector3 = flat.normalized() if flat.length() > 0.1 else -global_basis.z
+		var falloff: float = lerpf(1.0, 0.5, flat.length() / radius)
+		enemy.apply_push(away * pound_force * power * falloff + Vector3.UP * pound_lift * falloff, pound_stun,
+				damage * falloff)
+		hits += 1
+	velocity.x = 0.0
+	velocity.z = 0.0
+	_slide_left = 0.0
+	_show_pound_ring(center, radius)
+	Fx.sparks(center + Vector3.UP * 0.1, Vector3.UP, Color(1.0, 0.6, 0.25), 40, 9.0, 0.05, 0.45)
+	Fx.play_sound(Fx.GROUND_POUND, 0.0, 0.05)
+	add_trauma(0.3 + 0.3 * power)
+	ground_pounded.emit(height, hits)
+
+
+## Rozchodzący się pierścień fali na ziemi.
+func _show_pound_ring(center: Vector3, radius: float) -> void:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.85
+	mesh.outer_radius = 1.0
+	mesh.rings = 32
+	mesh.ring_segments = 6
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(1.0, 0.6, 0.25, 0.8)
+	mesh.material = material
+	var ring := MeshInstance3D.new()
+	ring.mesh = mesh
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child(ring)
+	ring.global_position = center + Vector3.UP * 0.15
+	ring.scale = Vector3(0.3, 0.3, 0.3)
+	var tween: Tween = ring.create_tween().set_parallel(true)
+	tween.tween_property(ring, "scale", Vector3(radius, 1.0, radius), 0.3).set_ease(Tween.EASE_OUT)
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.35)
+	tween.chain().tween_callback(ring.queue_free)
 
 
 ## Dash gazem: dwa szybkie wciśnięcia gazu (skok + gaz albo gaz + gaz w locie) = zryw w kierunku ruchu

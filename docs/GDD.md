@@ -223,12 +223,12 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   ✅ etap 2a: próg II broni palnej (Przebijające pociski, Rykoszet, Analiza słabych punktów).
   ✅ etap 2b: próg II walki wręcz (Ładowany cios, Egzekucja, Łańcuch).
   ✅ etap 2c: próg II psioniki (Telekineza, Wabik, Bariera kinetyczna).
-  Dalej: próg II mobilności.
+  ✅ etap 2d: próg II mobilności (Proca, Podwójne linki, Parkour, Uderzenie z powietrza).
+  Dalej: próg III.
 - **Trzymane zdolności:** Telekineza i Bariera działają, dopóki trzymasz przycisk slotu (koszt na start
   + zużycie na sekundę, limit czasu); puszczenie = rzut / odesłanie pocisków. Wabik i reszta: jedno wciśnięcie.
-- **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną; z perkiem kombinacja cięć powstaje
-  tylko z kolejnych kliknięć (kliknięcie = cięcie, trzymanie po nim ładuje cios). Bez perku trzymanie
-  dalej łączy cięcia (wygoda na telefonie).
+- **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną. Kombinacja cięć zawsze powstaje
+  tylko z kolejnych kliknięć (kliknięcie = cięcie); z perkiem trzymanie po cięciu ładuje cios.
 - **Liczby (start, do strojenia):** poziom L→L+1 = 100·L^1,25 XP; strażnik 20 XP, pies 15, dron 25, wieżyczka 30,
   mech 250, elita ×3, zlecenie 250, dostawa: moduł 5–40 wg rzadkości + 1 XP za 5 złomu.
   Reset: 100 kr + 30 kr × poziom postaci.
@@ -288,10 +288,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | I | ⭐ **Dłuższe linki** — większy zasięg zaczepienia |
 | I | ⭐ **Dash gazem** — podwójne szybkie kliknięcie gazu: zryw do przodu albo w wciśniętym kierunku |
 | I | ⭐ **Wślizg** — kucanie w biegu albo przy lądowaniu = ślizg zachowujący pęd, można strzelać |
-| II | **Proca** — puszczenie linki w szczycie bujania daje mocne doładowanie pędu |
-| II | **Podwójne linki** — po puszczeniu linki od razu można wystrzelić drugą z tej samej strony |
-| II | **Parkour** — kawałek biegu w górę albo w bok po ścianie bez linki |
-| II | **Uderzenie z powietrza** — kucanie w locie bez linki: pikowanie i fala przy lądowaniu (siła z wysokości) |
+| II | ✅ **Proca** — puszczenie linki, gdy bujanie wynosi w górę po drugiej stronie kotwicy, daje doładowanie +6/+9/+12 m/s (napis „PROCA” przy celowniku) |
+| II | ✅ **Podwójne linki** — bez perku nowy strzał czeka, aż hak wróci do biodra; z perkiem nowy hak wylatuje od razu i leci o 40/80/120% szybciej |
+| II | ✅ **Parkour** — bez linki, raz na lot: bieg w górę ściany przed sobą albo wzdłuż ściany obok (szybki lot) przez 0,5/0,75/1 s; skok = odbicie |
+| II | ✅ **Uderzenie z powietrza** — kucanie w locie bez linki (min. 2,5 m nad ziemią): pikowanie i fala przy lądowaniu w promieniu 4/5,5/7 m (obrażenia 2,5 za metr spadku, 15–80, odrzut i oszołomienie) |
 | III | **Hak w wroga: przyciąganie** — linka rani wroga; z bronią palną przyciągasz go do siebie |
 | III | **Hak w wroga: abordaż** — z bronią białą przyciągasz siebie do wroga |
 | III | **Jazda na maszynie** — linka zaczepia się o drona albo mecha jak ruchoma kotwica |
