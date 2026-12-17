@@ -27,6 +27,10 @@ const KILL_MARKER_TIME: float = 0.4
 const DAMAGE_ARC_TIME: float = 1.0
 const TOAST_TIME: float = 3.5
 const MAX_TOASTS: int = 6
+## Linie prędkości: od tej prędkości się pojawiają, przy drugiej są najmocniejsze.
+const SPEED_LINES_MIN: float = 20.0
+const SPEED_LINES_MAX: float = 45.0
+const SPEED_LINE_COUNT: int = 36
 
 var _player: Player
 var _contracts: ContractManager
@@ -103,10 +107,13 @@ func _draw() -> void:
 	if _player == null:
 		return
 	var center: Vector2 = size * 0.5
+	_draw_speed_lines(center)
 	_draw_damage_vignette()
 	_draw_damage_arcs(center)
 	_draw_crosshair(center)
 	_draw_hit_markers(center)
+	if _player.is_pendulum():
+		_text(center + Vector2(-100, 80), "WAHADŁO", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, COLOR_ACTIVE)
 	for hook: GrappleHook in _player.get_hooks():
 		_draw_hook_reticle(hook)
 	_draw_gas_bar()
@@ -122,6 +129,38 @@ func _draw() -> void:
 	_draw_boss_bar()
 	_text(Vector2(24, 40), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 			COLOR_TEXT)
+
+
+## Promienie przy brzegach ekranu w szybkim locie, zbiegające się w punkcie, do którego lecimy.
+## Losowane co klatkę (migotanie = poczucie pędu), bez tekstur.
+func _draw_speed_lines(center: Vector2) -> void:
+	var strength: float = get_speed_lines_strength()
+	if strength <= 0.0:
+		return
+	var focus: Vector2 = center
+	var camera: Camera3D = _player.camera
+	var ahead: Vector3 = camera.global_position + _player.velocity.normalized() * 10.0
+	if not camera.is_position_behind(ahead):
+		focus = center.lerp(camera.unproject_position(ahead), 0.6)
+	var reach: float = size.length() * 0.6
+	var inner: float = lerpf(0.62, 0.38, strength) * size.y
+	for i: int in SPEED_LINE_COUNT:
+		if randf() > lerpf(0.35, 1.0, strength):
+			continue
+		var angle: float = randf() * TAU
+		var dir := Vector2(cos(angle), sin(angle))
+		var start: float = inner + randf() * size.y * 0.25
+		var length: float = randf_range(0.15, 0.45) * size.y * (0.6 + strength)
+		var alpha: float = strength * randf_range(0.12, 0.35)
+		draw_line(focus + dir * start, focus + dir * minf(start + length, reach), Color(1, 1, 1, alpha),
+				randf_range(1.5, 3.5) * (0.7 + strength * 0.6), true)
+
+
+## 0..1: siła linii prędkości (0 poniżej `SPEED_LINES_MIN`).
+func get_speed_lines_strength() -> float:
+	if _player == null:
+		return 0.0
+	return clampf((_player.velocity.length() - SPEED_LINES_MIN) / (SPEED_LINES_MAX - SPEED_LINES_MIN), 0.0, 1.0)
 
 
 func _text(pos: Vector2, text: String, align: HorizontalAlignment, width: float, font_size: int,

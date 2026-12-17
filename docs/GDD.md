@@ -140,10 +140,13 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 - 🧪 **Gaz + zaczepiona linka = lot po prostej do kotwicy** (40 m/s, bez grawitacji i wahadła; przy dwóch
   linkach do punktu między kotwicami). Na próbę — do oceny, jak się czuje. Gaz bez linki działa jak dotąd.
 
+- ✅ **Tryb wahadła:** kucanie (Ctrl / przycisk KUC) z zaczepioną linką w powietrzu trzyma jej długość —
+  bez zwijania i przyciągania, czyste bujanie (sterowanie „do przodu” rozbuja). Linka jaśnieje, HUD: „WAHADŁO”.
+- ✅ **Linie prędkości** od 20 m/s (najmocniejsze przy 45 m/s): białe promienie przy brzegach ekranu,
+  zbiegające się w punkcie, do którego lecimy.
+- ✅ **Kucanie ze sprawdzaniem sufitu:** pod niskim stropem gracz nie wstaje, dopóki nie wyjdzie spod niego.
+
 ### Do zrobienia (ruch) 📝
-- **Tryb wahadła:** linka trzyma stałą długość zamiast się zwijać (np. trzymany Ctrl). Czyste bujanie.
-- **Linie prędkości** przy szybkim locie (poczucie pędu).
-- **Kucanie ze sprawdzaniem sufitu**, żeby nie klinować się pod kładkami.
 - 💡 **Ulepszenie: bieg po ścianie w poziomie bez linki** (ścieżka mobilności).
 - 💡 **Ulepszenie: jetpack z gazu.** Krótkotrwały ciąg pozwalający wznieść się kawałek w górę, utrzymać
   wysokość albo wyhamować w locie. Kandydat do drzewa rozwoju linek.

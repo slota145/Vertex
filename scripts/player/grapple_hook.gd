@@ -31,6 +31,8 @@ var rope_length: float = 0.0
 var has_target: bool = false
 var target_point: Vector3 = Vector3.ZERO
 var target_distance: float = 0.0
+## Tryb wahadła: linka trzyma długość (bez zwijania i przyciągania), tylko nie daje się oddalić.
+var held: bool = false
 
 var _body: CharacterBody3D
 var _camera: Camera3D
@@ -118,13 +120,15 @@ func tick(delta: float) -> void:
 func apply_forces(velocity: Vector3, delta: float, reel_mult: float) -> Vector3:
 	if state != State.ATTACHED:
 		return velocity
-	rope_length = maxf(min_rope_length, rope_length - reel_speed * reel_mult * delta)
+	if not held:
+		rope_length = maxf(min_rope_length, rope_length - reel_speed * reel_mult * delta)
 	var to_anchor: Vector3 = anchor - get_hip_position()
 	var dist: float = to_anchor.length()
 	if dist < 0.01:
 		return velocity
 	var dir: Vector3 = to_anchor / dist
-	velocity += dir * pull_accel * reel_mult * delta
+	if not held:
+		velocity += dir * pull_accel * reel_mult * delta
 	if dist >= rope_length:
 		var radial: float = velocity.dot(dir)
 		if radial < 0.0:
@@ -201,6 +205,12 @@ func _update_visuals() -> void:
 		return
 	var shown: bool = state != State.IDLE
 	_rope.visible = shown
+	# Wahadło: linka jaśnieje (napięta, stała długość).
+	var mat := (_rope.mesh as CylinderMesh).material as StandardMaterial3D
+	var color: Color = rope_color.lerp(Color(1, 1, 1), 0.55) if held and state == State.ATTACHED else rope_color
+	if mat.albedo_color != color:
+		mat.albedo_color = color
+		mat.emission = color
 	_head.visible = shown
 	if not shown:
 		return

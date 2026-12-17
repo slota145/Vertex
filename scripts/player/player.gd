@@ -117,6 +117,7 @@ var _wall_run_cooldown: float = 0.0
 var _step_timer: float = 0.0
 var _base_gas_max: float = 0.0
 var _base_max_health: float = 0.0
+var _pendulum: bool = false
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -200,6 +201,11 @@ func _physics_process(delta: float) -> void:
 	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var wish: Vector3 = global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
 
+	# Wahadło: kucanie z zaczepioną linką w powietrzu trzyma jej długość (czyste bujanie).
+	_pendulum = attached and not on_floor and Input.is_action_pressed("crouch")
+	for hook: GrappleHook in get_hooks():
+		hook.held = _pendulum
+
 	var wall_handled: bool = _lunge_time <= 0.0 and _update_wall_run(input_dir, delta)
 	if _lunge_time > 0.0:
 		_lunge_time -= delta
@@ -255,6 +261,16 @@ func get_hooks() -> Array[GrappleHook]:
 
 func is_any_hook_attached() -> bool:
 	return hook_left.is_attached() or hook_right.is_attached()
+
+
+## Czy linki są w trybie wahadła (stała długość).
+func is_pendulum() -> bool:
+	return _pendulum
+
+
+## Czy kapsuła jest obniżona (kucanie albo brak miejsca, żeby wstać).
+func is_crouching() -> bool:
+	return _capsule.height < stand_height - 0.05
 
 
 func is_mantling() -> bool:
@@ -558,7 +574,7 @@ func _update_hook_input(hook: GrappleHook, action: StringName) -> void:
 
 func _move_ground(wish: Vector3, delta: float) -> void:
 	var target_speed: float = walk_speed * current_weapon.get_move_speed_mult()
-	if Input.is_action_pressed("crouch"):
+	if is_crouching():
 		target_speed = crouch_speed
 	elif Input.is_action_pressed("sprint"):
 		target_speed = sprint_speed
@@ -702,10 +718,19 @@ func _update_boost(on_floor: bool, delta: float, zipping: bool = false) -> void:
 
 
 func _update_crouch(delta: float) -> void:
-	var target: float = crouch_height if Input.is_action_pressed("crouch") else stand_height
-	_capsule.height = move_toward(_capsule.height, target, 6.0 * delta)
+	var wants_crouch: bool = Input.is_action_pressed("crouch") and not _pendulum
+	var target: float = crouch_height if wants_crouch else stand_height
+	var next: float = move_toward(_capsule.height, target, 6.0 * delta)
+	# Wstawanie tylko, gdy nad głową jest miejsce (nie klinujemy się pod kładką).
+	if next > _capsule.height and is_on_floor() and _blocked_above(next - _capsule.height):
+		next = _capsule.height
+	_capsule.height = next
 	collision.position.y = _capsule.height * 0.5
 	head.position.y = _capsule.height - eye_offset
+
+
+func _blocked_above(rise: float) -> bool:
+	return test_move(global_transform, Vector3.UP * (rise + 0.02))
 
 
 func _update_camera_effects(delta: float) -> void:

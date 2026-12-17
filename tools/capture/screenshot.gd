@@ -250,6 +250,17 @@ func _run() -> void:
 	await _shot(out_dir + "/shot_air_slash.png")
 	Input.action_release(&"fire")
 	player.switch_weapon(0)
+	# Linie prędkości: szybki lot nad dachem bazy.
+	Input.action_release(&"grapple_left")
+	Input.action_release(&"grapple_right")
+	await _physics_frames(10)
+	player.global_position = (level as GrayboxCity).get_base_roof_point() + Vector3.UP * 25.0
+	player.velocity = -player.global_basis.z * 42.0 + Vector3.UP * 4.0
+	await _physics_frames(3)
+	player.velocity = -player.global_basis.z * 42.0
+	await _shot(out_dir + "/shot_speed_lines.png")
+	player.respawn()
+	await _physics_frames(5)
 	Input.action_release(&"grapple_left")
 	Input.action_release(&"grapple_right")
 
