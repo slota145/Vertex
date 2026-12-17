@@ -45,7 +45,7 @@ func _drone() -> void:
 			["top", 180.0, 2.6, 0.4], ["bottom", 20.0, -1.4, 1.8], ["rear", 150.0, 0.6, 2.4]]:
 		_orbit(center, view[1] as float, view[2] as float, view[3] as float)
 		await _frames(2)
-		await _shot("drone_" + (view[0] as String))
+		await _shot("drone_view_" + (view[0] as String))
 	# Kamikaze: działko odstrzelone, oko na czerwono, drżenie przed nurkowaniem.
 	_orbit(center, 30.0, 0.6, 2.4)
 	_break(drone, &"gun")
@@ -102,7 +102,7 @@ func _turret() -> void:
 			["three_quarter", 35.0, 1.2, 3.6], ["top", 200.0, 3.6, 0.5], ["rear_quarter", 140.0, 1.0, 3.4]]:
 		_orbit(center, view[1] as float, view[2] as float, view[3] as float)
 		await _frames(2)
-		await _shot("turret_" + (view[0] as String))
+		await _shot("turret_view_" + (view[0] as String))
 	# Wychylenie lufy w górę i w dół (zakres z konceptu E9b: +40 / −20°) i obrót głowicy.
 	_orbit(center, 80.0, 0.4, 3.6)
 	for pitch: float in [40.0, -20.0]:
@@ -130,10 +130,10 @@ func _turret() -> void:
 	_orbit(center, 30.0, 0.8, 3.4)
 	_break(turret, &"shield")
 	await _frames(20)
-	await _shot("turret_damage_shield")
+	await _shot("turret_state_shield_off")
 	_break(turret, &"barrel")
 	await _frames(20)
-	await _shot("turret_damage_barrel")
+	await _shot("turret_state_barrel_off")
 	turret.queue_free()
 	var elite: Enemy = (load(TURRET_SCENE) as PackedScene).instantiate() as Enemy
 	elite.make_elite(2.0, 1.5)

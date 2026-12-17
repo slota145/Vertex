@@ -9,7 +9,7 @@ enum Mode { PATROL, COMBAT, KAMIKAZE, CRASHING }
 
 const COLOR_RED := Color(1.0, 0.25, 0.15)
 const COLOR_GRAPHITE := Color(0.2, 0.21, 0.23)
-const COLOR_SMOKE := Color(0.3, 0.3, 0.31, 0.5)
+const COLOR_SMOKE := Color(0.2, 0.2, 0.21, 0.75)
 const MODEL_PATH: String = "res://assets/models/enemies/drone.glb"
 ## Prędkość łopat (rad/s) w trybach lotu; zmienia się płynnie (`BLADE_SPIN_UP`).
 const BLADE_SPEED_PATROL: float = 42.0
@@ -387,6 +387,7 @@ func _start_crash(rotor: EnemyPart) -> void:
 	_smoke.scale_amount_min = 0.6
 	_smoke.scale_amount_max = 1.1
 	var grow := Curve.new()
+	grow.max_value = 3.0
 	grow.add_point(Vector2(0.0, 0.4))
 	grow.add_point(Vector2(1.0, 2.2))
 	_smoke.scale_amount_curve = grow
@@ -395,11 +396,13 @@ func _start_crash(rotor: EnemyPart) -> void:
 	fade.set_color(1, Color(COLOR_SMOKE, 0.0))
 	_smoke.color_ramp = fade
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.35, 0.35)
+	quad.size = Vector2(0.5, 0.5)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Bez tego nieaktywne cząstki (skala 0) rysują się czarną plamą przy emiterze.
+	material.billboard_keep_scale = true
 	material.vertex_color_use_as_albedo = true
 	material.albedo_texture = _smoke_texture()
 	quad.material = material

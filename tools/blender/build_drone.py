@@ -426,7 +426,7 @@ def build_core() -> bpy.types.Object:
 	d = math.radians
 	# wewnętrzny kadłub (grafit) — widać go w szczelinach między płytami
 	inner = [(y, hw * 0.96, hh * 0.96, zc) for y, hw, hh, zc in HULL]
-	parts.append(to_object(bm_loft(inner, 16), "hull", "dark"))
+	parts.append(to_object(bm_loft(inner, 14), "hull", "dark"))
 	# płyty pancerza grzbietu: nos, środek, ogon (z przerwami)
 	for y0, y1, a0, a1 in ((0.12, 0.30, 24, 156), (-0.12, 0.105, 18, 162), (-0.41, -0.135, 22, 158)):
 		parts.append(to_object(bm_loft(hull_slice(y0, y1, 3), 10, t0=d(a0), t1=d(a1), thick=0.025, grow=0.012),
@@ -434,10 +434,10 @@ def build_core() -> bpy.types.Object:
 	# boczne „policzki” z gniazdami ramion
 	for side in (1, -1):
 		a0, a1 = (d(-38), d(12)) if side > 0 else (d(168), d(218))
-		parts.append(to_object(bm_loft(hull_slice(-0.24, 0.20, 3), 6, t0=a0, t1=a1, thick=0.03, grow=0.03),
+		parts.append(to_object(bm_loft(hull_slice(-0.36, 0.20, 4), 6, t0=a0, t1=a1, thick=0.03, grow=0.03),
 			"cheek", "body", bevel=0.006))
 	# brzuch
-	parts.append(to_object(bm_loft(hull_slice(-0.30, 0.22, 3), 8, t0=d(222), t1=d(318), thick=0.02, grow=0.012),
+	parts.append(to_object(bm_loft(hull_slice(-0.37, 0.24, 4), 8, t0=d(222), t1=d(318), thick=0.02, grow=0.012),
 		"belly", "body", bevel=0.005))
 	# świecące paski: na nosie, na policzkach, pod spodem (dron widać z ulicy)
 	glow = []
@@ -449,6 +449,13 @@ def build_core() -> bpy.types.Object:
 	glow.append(surface_strip(HULL, 0.02, d(270), 0.2, 0.03, lift=0.034))
 	glow.append(surface_strip(HULL, -0.25, d(90), 0.05, 0.02, lift=0.04, along_y=False))
 	parts.append(to_object(join(glow), "glow", "glow"))
+	# tylna dysza: grafitowy kołnierz ze świecącym wylotem
+	nozzle = bm_lathe_z([(0.0, 0.075), (0.05, 0.06), (0.05, 0.0)], 8)
+	xform(nozzle, Matrix.Translation((0, -0.4, 0.03)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+	parts.append(to_object(nozzle, "nozzle", "dark"))
+	vent = bm_lathe_z([(0.0, 0.035), (0.004, 0.0)], 8)
+	xform(vent, Matrix.Translation((0, -0.449, 0.03)) @ Matrix.Rotation(math.pi / 2, 4, "X"))
+	parts.append(to_object(vent, "vent", "glow"))
 	# gniazdo kamery (grafitowy kołnierz z przodu)
 	ring = bm_tube_z([(0.085, 0.0), (0.125, 0.0), (0.125, 0.05), (0.085, 0.05)], 8)
 	xform(ring, Matrix.Translation((0, 0.27, -0.02)) @ Matrix.Rotation(-math.pi / 2, 4, "X")
@@ -462,7 +469,7 @@ def build_core() -> bpy.types.Object:
 		start = Vector((sx * 0.25, sy * 0.10, 0.02))
 		end = Vector((rx, ry, ROTOR_Z)) - Vector((sx, sy, 0)).normalized() * (DUCT_R + 0.02)
 		arms.append(bm_beam(start, end, 0.075, 0.055))
-		joints.append(bm_cyl(start - Vector((sx * 0.01, 0, 0)), start + Vector((sx * 0.06, 0, 0)), 0.048, 10))
+		joints.append(bm_cyl(start - Vector((sx * 0.01, 0, 0)), start + Vector((sx * 0.06, 0, 0)), 0.048, 8))
 		mid = start.lerp(end, 0.55)
 		glow_strip = bm_beam(mid - (end - start).normalized() * 0.05, mid + (end - start).normalized() * 0.05,
 			0.018, 0.008)
@@ -494,9 +501,9 @@ def build_sensor() -> bpy.types.Object:
 	# obudowa: ośmiokąt (fazowany kwadrat), zwęża się ku przodowi
 	shell = bm_lathe_z([(0.29, 0.10), (0.40, 0.125), (0.44, 0.112)], 8, phase=0.5)
 	parts.append(to_object(xform(shell, rot), "s_shell", "body", bevel=0.008))
-	bezel = bm_tube_z([(0.058, 0.437), (0.098, 0.437), (0.092, 0.452), (0.064, 0.452)], 16)
+	bezel = bm_tube_z([(0.058, 0.437), (0.098, 0.437), (0.092, 0.452), (0.064, 0.452)], 12)
 	parts.append(to_object(xform(bezel, rot), "s_bezel", "dark"))
-	lens = bm_lathe_z([(0.43, 0.06), (0.445, 0.058), (0.455, 0.04), (0.46, 0.0)], 16)
+	lens = bm_lathe_z([(0.43, 0.06), (0.445, 0.058), (0.455, 0.04), (0.46, 0.0)], 12)
 	parts.append(to_object(xform(lens, rot), "s_lens", "glow"))
 	# boczne paski
 	side = []
@@ -533,7 +540,7 @@ def build_rotor(i: int) -> list:
 	parts = []
 	# osłona: pierścień z fazowanymi krawędziami, wewnątrz grafitowa wykładzina
 	duct = bm_tube_z([(DUCT_R - 0.032, ROTOR_Z - 0.045), (DUCT_R - 0.008, ROTOR_Z - 0.05), (DUCT_R, ROTOR_Z - 0.03),
-		(DUCT_R, ROTOR_Z + 0.03), (DUCT_R - 0.01, ROTOR_Z + 0.048), (DUCT_R - 0.032, ROTOR_Z + 0.048)], 20, c,
+		(DUCT_R, ROTOR_Z + 0.03), (DUCT_R - 0.01, ROTOR_Z + 0.048), (DUCT_R - 0.032, ROTOR_Z + 0.048)], 18, c,
 		[0, 0, 0, 0, 0, 1])
 	parts.append(to_object(duct, "duct", ["body", "dark"]))
 	# piasta z silnikiem i 3 wspornikami do osłony
