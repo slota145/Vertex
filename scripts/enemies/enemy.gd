@@ -90,6 +90,8 @@ var _decoy: PsiDecoy
 var _hijack_left: float = 0.0
 var _hijack_duration: float = 0.0
 var _ally_target: Enemy
+## Jazda na maszynie: gracz wisi na lince zaczepionej o tego wroga (maszyna nie strzela, próbuje go zrzucić).
+var _ridden: bool = false
 
 
 func _ready() -> void:
@@ -319,6 +321,27 @@ func _target_velocity() -> Vector3:
 	if _has_ally_target():
 		return _ally_target.velocity
 	return Vector3.ZERO if is_targeting_decoy() else _player.velocity
+
+
+# --- jazda na maszynie (perk mobilności) --------------------------------------
+
+## Czy linka może się zaczepić o tę maszynę jak o ruchomą kotwicę (dron, mech).
+func can_be_ridden() -> bool:
+	return false
+
+
+func is_ridden() -> bool:
+	return _ridden and is_alive()
+
+
+## Gracz zaczepił linkę (true) albo linka się zerwała (false).
+func set_ridden(value: bool) -> void:
+	_ridden = value
+	if value and is_alive():
+		_alert()
+		_stop_firing()
+	elif not value and is_alive():
+		_set_eye_glow(0.0)
 
 
 # --- przejęcie (psionika) -----------------------------------------------------
@@ -603,7 +626,7 @@ func _update_sight(delta: float) -> void:
 
 ## Ostrzeżenie okiem, potem seria. Wołane co klatkę, gdy wróg walczy.
 func _update_weapon(delta: float) -> void:
-	if not is_armed:
+	if not is_armed or _ridden:
 		return
 	if _burst_left > 0:
 		_shot_timer -= delta
@@ -727,6 +750,7 @@ func _respawn() -> void:
 	_decoy = null
 	_hijack_left = 0.0
 	_ally_target = null
+	_ridden = false
 	_eye_color = COLOR_ELITE if is_elite else COLOR_CYAN
 	is_armed = true
 	is_alert = false

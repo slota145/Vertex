@@ -131,6 +131,10 @@ var _charge_sound: AudioStreamPlayer
 var _thrown: KatanaThrow
 var _throw_cooldown: float = 0.0
 var _reload_was_pressed: bool = false
+## Abordaż (hak w wroga): cel, mnożnik z perku i premia za prędkość lotu; cięcie po dolocie.
+var _board_target: Enemy
+var _board_mult: float = 1.0
+var _board_speed_mult: float = 1.0
 
 
 func _process(delta: float) -> void:
@@ -181,6 +185,8 @@ func tick(delta: float) -> void:
 	if reload_edge and can_throw():
 		_throw()
 		return
+	if _board_target != null and not _player.is_lunging():
+		_finish_board()
 	if _charge_t >= 0.0 and Input.is_action_pressed("aim"):
 		_cancel_charge()
 	is_aiming = Input.is_action_pressed("aim") and _swing_t < 0.0 and _air_t < 0.0
@@ -230,6 +236,7 @@ func unequip() -> void:
 	_parry_left = 0.0
 	_cancel_charge()
 	_chain_target = null
+	_board_target = null
 	_trail_alpha = 0.0
 	if _trail != null:
 		_trail.visible = false
@@ -329,6 +336,19 @@ func can_air_slash() -> bool:
 	if _player == null or _player.is_on_floor() or _air_cooldown > 0.0:
 		return false
 	return _player.is_any_hook_attached() or _player.velocity.length() >= data.air_slash_min_speed
+
+
+## Abordaż: gracz leci do wroga na lince, a dolot kończy się automatycznym cięciem × `mult`
+## (premia jak za prędkość `speed`).
+func board_strike(enemy: Enemy, mult: float, speed: float) -> void:
+	_cancel_charge()
+	_board_target = enemy
+	_board_mult = mult
+	_board_speed_mult = 1.0 + minf(data.max_speed_bonus, speed * data.speed_bonus_per_ms)
+
+
+func is_boarding() -> bool:
+	return _board_target != null
 
 
 ## Mnożnik obrażeń za prędkość gracza (cięcie w locie boli bardziej).
@@ -446,6 +466,35 @@ func _on_throw_caught() -> void:
 	if visible:
 		Fx.play_sound(Fx.KATANA_BLOCK, -10.0, 0.1)
 	throw_caught.emit()
+
+
+## Cięcie po dolocie abordażu: część wroga najbliższa graczowi, gdy jest w zasięgu (doskok mógł się skończyć
+## wcześniej, np. na ścianie).
+func _finish_board() -> void:
+	var enemy: Enemy = _board_target
+	_board_target = null
+	combo_index = CHARGED_SLASH
+	_swing_t = data.hit_moment
+	_swing_hit_done = true
+	_cooldown = data.attack_interval
+	_show_trail(SLASHES[combo_index])
+	Fx.play_sound(Fx.KATANA_SWING, -2.0, 0.1)
+	if enemy == null or not is_instance_valid(enemy) or not enemy.is_alive():
+		return
+	var origin: Vector3 = _camera.global_position
+	if origin.distance_to(enemy.get_aim_point()) > data.reach + 2.0:
+		return
+	var part: EnemyPart = _closest_part(enemy, origin)
+	if part == null:
+		return
+	var point: Vector3 = part.global_position
+	var dir: Vector3 = (point - origin).normalized()
+	_cut(part, data.damage * _board_speed_mult * _board_mult, point, -dir, dir, data.impact_force * CHARGE_FORCE_MULT,
+			data.part_damage_mult)
+	Fx.sparks(point, -dir, COLOR_SPARK, 40, 12.0, 0.05, 0.45)
+	Fx.play_sound(Fx.KATANA_HEAVY, 0.0, 0.08)
+	_player.add_trauma(data.shake_on_hit * 2.0)
+	Fx.hitstop(data.hitstop * 1.5, 0.05)
 
 
 func _start_air_slash() -> void:
