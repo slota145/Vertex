@@ -1,5 +1,5 @@
 class_name RifleViewmodel
-extends Node3D
+extends WeaponViewmodel
 ## Model AR-7 w dłoni (z Blendera: `tools/blender/build_ar7.py`) i jego mechanika:
 ## zamek cofa się przy każdym strzale (cykl = odstęp między strzałami), po ostatnim naboju zostaje
 ## z tyłu (zaczep zamka), pokrywa okna wyrzutowego odskakuje przy pierwszym strzale, spust się cofa,
@@ -61,21 +61,13 @@ const POUCH_L := [Vector3(-0.12, -0.5, -0.16), Vector3(0.1, -1.0, -0.25), Vector
 
 ## Zamek trzymany z tyłu po ostatnim naboju.
 var bolt_locked: bool = false
-## Prędkość gracza (świat), dodawana do zrzuconego magazynka.
-var carrier_velocity := Vector3.ZERO
 
-var _root: Node3D
 var _bolt: Node3D
 var _dust_cover: Node3D
 var _magazine: Node3D
 var _mag_round: Node3D
 var _mag_indicator: MeshInstance3D
 var _trigger: Node3D
-var _muzzle: Node3D
-var _ejector: Node3D
-var _sight: Node3D
-## Punkty chwytu dłoni (`get_hand_anchor`).
-var _anchors: Dictionary = {}
 var _bolt_rest: Vector3
 var _mag_rest: Transform3D
 ## Chwyt magazynka (nadgarstek w układzie magazynka), rączka zamka (układ modelu), ładownica (widok).
@@ -102,24 +94,18 @@ var _cover: float = 0.0
 var _cover_open: bool = false
 var _heat: float = 0.0
 var _core_flash: float = 0.0
-## Lecące łuski: [węzeł, prędkość, oś obrotu, prędkość obrotu, wiek].
-var _casings: Array[Array] = []
 static var _casing_mesh: CylinderMesh
 
 
 ## Model budowany od razu (przed wejściem do drzewa), żeby broń mogła wziąć znaczniki lufy i wyrzutu.
 func _init() -> void:
-	_root = (load(SCENE_PATH) as PackedScene).instantiate() as Node3D
-	add_child(_root)
+	_load_model(SCENE_PATH)
 	_bolt = _part("bolt")
 	_dust_cover = _part("dust_cover")
 	_magazine = _part("magazine")
 	_mag_round = _part("mag_round")
 	_mag_indicator = _part("mag_indicator") as MeshInstance3D
 	_trigger = _part("trigger")
-	_muzzle = _part("muzzle")
-	_ejector = _part("ejector")
-	_sight = _part("sight_eye")
 	_bolt_rest = _bolt.position
 	_mag_rest = _magazine.transform
 	_indicator_rest = _mag_indicator.position
@@ -144,14 +130,6 @@ func _init() -> void:
 	_pouch_hand = _frame(POUCH_L)
 
 
-func get_muzzle() -> Node3D:
-	return _muzzle
-
-
-func get_ejector() -> Node3D:
-	return _ejector
-
-
 ## Położenie zamka: 0 = z przodu (zamknięty), 1 = w pełni cofnięty.
 func get_bolt_offset() -> float:
 	return (_bolt.position.z - _bolt_rest.z) / BOLT_TRAVEL
@@ -165,11 +143,6 @@ func get_dust_cover_open() -> float:
 ## Pasek amunicji: wysokość względem pełnego (0..1).
 func get_indicator_fill() -> float:
 	return _mag_indicator.scale.y if _mag_indicator.visible else 0.0
-
-
-## Punkt chwytu dłoni (nadgarstek: -Z = palce, +Y = grzbiet).
-func get_hand_anchor(anchor_name: StringName) -> Node3D:
-	return _anchors[anchor_name]
 
 
 ## Stan magazynka w przeładowaniu: &"gun" (w gnieździe), &"hand" (w lewej dłoni), &"hidden".
@@ -199,11 +172,6 @@ func drive_arms(arms: FppArms, space: Node3D, delta: float) -> void:
 		_magazine.global_transform = arms.get_wrist_global(&"l") * _mag_hand.affine_inverse()
 
 
-## Punkt oka przy celowaniu (środek okienka kolimatora), we współrzędnych modelu.
-func get_sight_offset() -> Vector3:
-	return _sight.position
-
-
 ## Strzał: cykl zamka trwa `cycle_time` (odstęp między strzałami); `empty` = to był ostatni nabój.
 func on_fired(cycle_time: float, empty: bool) -> void:
 	_cycle = maxf(cycle_time, BOLT_MIN_CYCLE)
@@ -231,21 +199,8 @@ func eject_casing(space: Node3D) -> void:
 	# Łuska leży wzdłuż lufy (cylinder ma oś Y).
 	casing.transform = Transform3D(basis * Basis(Vector3.RIGHT, PI * 0.5), to_space.origin)
 	var axis := Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)).normalized()
-	_casings.append([casing, basis * dir * randf_range(CASING_SPEED.x, CASING_SPEED.y), basis * axis,
-			randf_range(CASING_SPIN.x, CASING_SPIN.y), 0.0])
-
-
-## Usuwa lecące łuski (np. przy chowaniu broni).
-func clear_casings() -> void:
-	for c: Array in _casings:
-		if is_instance_valid(c[0] as Node):
-			(c[0] as Node).queue_free()
-	_casings.clear()
-
-
-## Liczba łusek w powietrzu (testy).
-func get_casing_count() -> int:
-	return _casings.size()
+	_launch_casing(casing, basis * dir * randf_range(CASING_SPEED.x, CASING_SPEED.y), basis * axis,
+			randf_range(CASING_SPIN.x, CASING_SPIN.y))
 
 
 func animate(delta: float, ammo_ratio: float, trigger_held: bool, reload: float,
@@ -267,7 +222,7 @@ func animate(delta: float, ammo_ratio: float, trigger_held: bool, reload: float,
 	_trigger.rotation.x = lerpf(_trigger.rotation.x, -deg_to_rad(TRIGGER_PULL_DEG) * pull, 1.0 - exp(-40.0 * delta))
 	_update_core(delta)
 	_update_tilt(delta, reload)
-	_update_casings(delta)
+	_update_casings(delta, CASING_GRAVITY, CASING_LIFETIME)
 	_update_magazine(ammo_ratio)
 
 
@@ -294,23 +249,6 @@ func _update_bolt(delta: float, ammo_ratio: float, reload: float) -> void:
 		_release_t = minf(1.0, _release_t + delta / BOLT_RELEASE_TIME)
 		offset = _release_from * (1.0 - _ease_in(_release_t))
 	_bolt.position = _bolt_rest + Vector3(0.0, 0.0, BOLT_TRAVEL * offset)
-
-
-func _update_casings(delta: float) -> void:
-	for i: int in range(_casings.size() - 1, -1, -1):
-		var c: Array = _casings[i]
-		var node: MeshInstance3D = c[0]
-		c[4] = float(c[4]) + delta
-		if not is_instance_valid(node) or float(c[4]) >= CASING_LIFETIME:
-			if is_instance_valid(node):
-				node.queue_free()
-			_casings.remove_at(i)
-			continue
-		var velocity: Vector3 = c[1]
-		velocity.y -= CASING_GRAVITY * delta
-		c[1] = velocity
-		node.position += velocity * delta
-		node.basis = Basis(c[2] as Vector3, float(c[3]) * delta) * node.basis
 
 
 static func _get_casing_mesh() -> CylinderMesh:
@@ -443,29 +381,3 @@ func _hand_source(key: Array, to_space: Transform3D) -> Transform3D:
 			var knob := Transform3D(_knob_hand.basis, _knob_hand.origin + offset)
 			return to_space * _root.global_transform * knob
 	return to_space * (_anchors[&"handguard_l"] as Node3D).global_transform
-
-
-static func _frame(frame: Array) -> Transform3D:
-	return FppArms.wrist_from_palm(frame[0] as Vector3, frame[1] as Vector3, frame[2] as Vector3)
-
-
-func _add_anchor(anchor_name: StringName, parent: Node3D, frame: Array) -> void:
-	var anchor := Node3D.new()
-	anchor.name = anchor_name
-	anchor.transform = _frame(frame)
-	parent.add_child(anchor)
-	_anchors[anchor_name] = anchor
-
-
-func _part(part_name: String) -> Node3D:
-	var node := _root.find_child(part_name, true, false) as Node3D
-	assert(node != null, "rifle_ar7.glb: brak węzła " + part_name)
-	return node
-
-
-static func _ease_out(t: float) -> float:
-	return 1.0 - (1.0 - t) * (1.0 - t)
-
-
-static func _ease_in(t: float) -> float:
-	return t * t
