@@ -12,6 +12,9 @@ enum State { PATROL, COMBAT, STOMP }
 
 const COLOR_MARKER := Color(1.0, 0.2, 0.12)
 const HIP_HEIGHT: float = 1.5
+## Jazda na maszynie: szarpanie korpusem (rad/s) i jak często zmienia kierunek.
+const RIDE_SHAKE_SPEED: float = 2.2
+const RIDE_SHAKE_RATE: float = 2.5
 const PLATE_NAMES: Array[StringName] = [&"plate_front", &"plate_l", &"plate_r"]
 
 @export_group("Parts")
@@ -107,7 +110,9 @@ func _physics_process(delta: float) -> void:
 	_update_sight(delta)
 	_state_time += delta
 	_stomp_timer -= delta
-	if is_alert:
+	if is_ridden():
+		_shake_rider(delta)
+	elif is_alert:
 		_update_combat(delta)
 	else:
 		_update_patrol(delta)
@@ -298,6 +303,19 @@ func _update_combat(delta: float) -> void:
 		_walk(delta)
 	else:
 		_halt()
+
+
+## Jazda na maszynie: mech nie strzela i nie tupie, tylko szarpie korpusem w obie strony, żeby zrzucić gracza.
+func _shake_rider(delta: float) -> void:
+	_stop_firing()
+	_cancel_rockets()
+	_halt()
+	state = State.COMBAT
+	rotate_y(RIDE_SHAKE_SPEED * signf(sin(_state_time * RIDE_SHAKE_RATE)) * delta)
+
+
+func can_be_ridden() -> bool:
+	return is_alive()
 
 
 func _player_close() -> bool:

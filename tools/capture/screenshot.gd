@@ -27,6 +27,7 @@ func _run() -> void:
 	await _ground_pound_shot(player, out_dir)
 	await _tier3_shots(player, out_dir)
 	await _psi_tier3_shots(player, out_dir)
+	await _mobility_tier3_shots(player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -756,6 +757,84 @@ func _psi_tier3_shots(player: Player, out_dir: String) -> void:
 	player.global_transform = start
 	player.velocity = Vector3.ZERO
 	await _physics_frames(20)
+
+
+## Mobilność progu III: strażnik ściągany linką (w locie do gracza) i jazda na dronie (linka napięta, licznik).
+func _mobility_tier3_shots(player: Player, out_dir: String) -> void:
+	var guard: GuardEnemy = _nearest_guard(player)
+	var drone: DroneEnemy = _nearest_drone(player)
+	if guard == null or drone == null:
+		return
+	var guard_home: Transform3D = guard.global_transform
+	var drone_home: Transform3D = drone.global_transform
+	var start: Transform3D = player.global_transform
+	var origin: Vector3 = player.global_position
+	# W głąb hali (przed graczem na starcie jest wąska brama).
+	var forward: Vector3 = player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	player.set_view_angles(atan2(-forward.x, -forward.z), 0.0)
+	Inventory.skills["mob_hook_pull"] = 2
+	Inventory.skills["mob_ride"] = 2
+	guard.global_position = origin + forward * 14.0
+	guard.look_at(Vector3(origin.x, guard.global_position.y, origin.z))
+	guard.max_health = 100000.0
+	await _physics_frames(3)
+	_aim_hook(player, player.hook_left, guard.get_aim_point())
+	await _physics_frames(2)
+	Input.action_press(&"grapple_left")
+	for i: int in 40:
+		await get_tree().physics_frame
+		var pulled: Enemy = player.hook_combat.get_pulled()
+		if pulled != null and pulled.global_position.distance_to(origin) < 8.5:
+			break
+	_aim_at(player, guard.get_aim_point() + Vector3.DOWN * 0.2)
+	await _frames(2)
+	get_tree().paused = true
+	await _frames(1)
+	await _shot(out_dir + "/shot_hook_pull.png")
+	get_tree().paused = false
+	Input.action_release(&"grapple_left")
+	await _physics_frames(60)
+	guard.global_transform = guard_home
+
+	# Jazda na dronie: dron w hali nad graczem.
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+	player.set_view_angles(atan2(-forward.x, -forward.z), 0.0)
+	drone.global_position = origin + forward * 9.0 + Vector3.UP * 6.0
+	await _physics_frames(3)
+	_aim_hook(player, player.hook_left, drone.get_aim_point())
+	await _physics_frames(1)
+	Input.action_press(&"grapple_left")
+	await _physics_frames(22)
+	_aim_at(player, drone.get_aim_point() + Vector3.DOWN * 0.5)
+	await _frames(2)
+	get_tree().paused = true
+	await _frames(1)
+	await _shot(out_dir + "/shot_ride_drone.png")
+	get_tree().paused = false
+	Input.action_release(&"grapple_left")
+	await _physics_frames(5)
+	player.hook_combat.reset()
+	Inventory.skills.erase("mob_hook_pull")
+	Inventory.skills.erase("mob_ride")
+	drone.global_transform = drone_home
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+	await _physics_frames(30)
+
+
+## Linka `hook` celuje w punkt (patrzy o `aim_angle_deg` w bok od środka ekranu, więc kilka poprawek widoku).
+func _aim_hook(player: Player, hook: GrappleHook, point: Vector3) -> void:
+	var want: Vector3 = (point - player.camera.global_position).normalized()
+	var yaw: float = atan2(-want.x, -want.z)
+	var pitch: float = asin(want.y)
+	for i: int in 8:
+		player.set_view_angles(yaw, pitch)
+		var dir: Vector3 = hook.get_aim_direction()
+		yaw += wrapf(atan2(-want.x, -want.z) - atan2(-dir.x, -dir.z), -PI, PI)
+		pitch += asin(want.y) - asin(dir.y)
+	player.set_view_angles(yaw, pitch)
 
 
 ## Ładowany cios i Egzekucja: katana w trakcie ładowania, ledwo żywy strażnik oznaczony krzyżykiem.

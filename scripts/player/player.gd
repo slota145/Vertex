@@ -20,6 +20,8 @@ signal ground_pounded(height: float, hits: int)
 signal dead_eye_changed(active: bool)
 
 ## Martwe oko: ile sekund działa na ziemi (wg poziomu perku; poz. 1 tylko w locie).
+## Jetpack: mnożnik zużycia gazu na poziom perku.
+const JETPACK_GAS_MULT: Array[float] = [1.0, 1.0, 0.85, 0.7]
 const DEAD_EYE_GROUND_TIME: Array[float] = [0.0, 0.0, 1.5, 3.0]
 
 @export_group("Ground")
@@ -145,9 +147,16 @@ const DEAD_EYE_GROUND_TIME: Array[float] = [0.0, 0.0, 1.5, 3.0]
 @export var wall_walk_sprint_speed: float = 10.0
 @export var wall_walk_tilt_deg: float = 10.0
 @export var wall_walk_top_pop: float = 6.0
+## Jetpack (perk `mob_jetpack`): gaz w powietrzu bez linek = ciąg w górę (m/s², z grawitacją netto ok. +12)
+## i sterowanie w poziomie klawiszami ruchu; najwyższa prędkość wznoszenia (× wartość perku).
+@export var jetpack_lift: float = 34.0
+@export var jetpack_steer: float = 22.0
+@export var jetpack_max_rise: float = 10.0
 
 var gas: float = 0.0
 var is_boosting: bool = false
+## Gaz działa teraz jako jetpack (perk `mob_jetpack`, bez linek).
+var is_jetpacking: bool = false
 
 var _pitch: float = 0.0
 var _boost_armed: bool = false
@@ -197,6 +206,7 @@ var _dead_eye: bool = false
 var _dead_eye_scale: float = 1.0
 var _dead_eye_ground_left: float = 0.0
 var _wall_walking: bool = false
+var _jet_spark: float = 0.0
 var _walk_normal: Vector3 = Vector3.ZERO
 
 @onready var head: Node3D = %Head
@@ -211,6 +221,8 @@ var _walk_normal: Vector3 = Vector3.ZERO
 var shield: EnergyShield
 ## Psi-energia i aktywne zdolności psioniki (tworzone w `_ready`).
 var psi: PsiAbilities
+## Hak w wroga (perki progu III mobilności): przyciąganie, abordaż, jazda na maszynie.
+var hook_combat: HookCombat
 @onready var health: HealthComponent = %Health
 @onready var _capsule: CapsuleShape3D = collision.shape as CapsuleShape3D
 
@@ -233,6 +245,10 @@ func _ready() -> void:
 	camera.fov = base_fov
 	hook_left.setup(self, camera)
 	hook_right.setup(self, camera)
+	hook_combat = HookCombat.new()
+	hook_combat.name = "HookCombat"
+	add_child(hook_combat)
+	hook_combat.setup(self)
 	for weapon: Weapon in get_weapons():
 		weapon.setup(self, camera)
 		weapon.unequip()
@@ -288,6 +304,7 @@ func _physics_process(delta: float) -> void:
 	_update_hook_input(hook_right, &"grapple_right")
 	for hook: GrappleHook in get_hooks():
 		hook.tick(delta)
+	hook_combat.tick(delta)
 
 	var attached: bool = is_any_hook_attached()
 	var on_floor: bool = is_on_floor()
@@ -502,11 +519,22 @@ func is_lunging() -> bool:
 
 
 ## Doskok (np. cięcie katany do wroga): stała prędkość przez `duration` sekund.
-func apply_lunge(lunge_velocity: Vector3, duration: float) -> void:
+func apply_lunge(lunge_velocity: Vector3, duration: float, max_time: float = 0.4) -> void:
 	_lunge_velocity = lunge_velocity
-	_lunge_time = clampf(duration, 0.05, 0.4)
+	_lunge_time = clampf(duration, 0.05, max_time)
 	for hook: GrappleHook in get_hooks():
 		hook.release()
+
+
+## Zmiana kierunku trwającego doskoku (abordaż goni ruchomy cel).
+func set_lunge_velocity(lunge_velocity: Vector3) -> void:
+	_lunge_velocity = lunge_velocity
+
+
+## Koniec doskoku w następnej klatce (dolot do celu przed czasem).
+func end_lunge() -> void:
+	if _lunge_time > 0.0:
+		_lunge_time = minf(_lunge_time, 0.0001)
 
 
 func take_damage(amount: float, from: Vector3, source: Node3D = null) -> void:
@@ -585,6 +613,7 @@ func respawn() -> void:
 	_pounding = false
 	_parkour_left = 0.0
 	_reset_dead_eye()
+	hook_combat.reset()
 	health.reset()
 	shield.reset()
 	psi.reset()
@@ -1269,7 +1298,11 @@ func _update_boost(on_floor: bool, delta: float, zipping: bool = false) -> void:
 	if not Input.is_action_pressed("jump"):
 		_boost_armed = false
 	is_boosting = _boost_armed and gas > 0.0
-	if is_boosting:
+	var jet: float = Inventory.get_skill_value(&"mob_jetpack")
+	is_jetpacking = is_boosting and jet > 0.0 and not zipping and not is_any_hook_attached()
+	if is_jetpacking:
+		_update_jetpack(jet, delta)
+	elif is_boosting:
 		if not zipping:
 			var forward: Vector3 = -camera.global_basis.z
 			velocity += forward * boost_accel * delta
@@ -1278,6 +1311,21 @@ func _update_boost(on_floor: bool, delta: float, zipping: bool = false) -> void:
 		gas = minf(gas_max, gas + gas_regen_ground * delta)
 	else:
 		gas = minf(gas_max, gas + gas_regen_air * delta)
+
+
+## Jetpack: ciąg w górę do `jetpack_max_rise` i sterowanie WASD względem widoku (w poziomie).
+func _update_jetpack(mult: float, delta: float) -> void:
+	velocity.y = minf(velocity.y + jetpack_lift * mult * delta, maxf(velocity.y, jetpack_max_rise * mult))
+	var input_dir: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var wish: Vector3 = global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
+	velocity += wish * jetpack_steer * mult * delta
+	var level: int = Inventory.get_skill_level(&"mob_jetpack")
+	gas = maxf(0.0, gas - boost_cost * JETPACK_GAS_MULT[level] * delta)
+	_jet_spark -= delta
+	if _jet_spark <= 0.0:
+		_jet_spark = 0.05
+		Fx.sparks(global_position + Vector3.UP * 0.6 + global_basis.z * 0.25, Vector3.DOWN, Color(1.0, 0.55, 0.2),
+				6, 6.0, 0.05, 0.25)
 
 
 func _update_crouch(delta: float) -> void:

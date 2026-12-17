@@ -5,11 +5,18 @@ extends Node3D
 ## żeby kolejność obliczeń była pod jego kontrolą.
 ## Nowy strzał czeka, aż hak wróci do biodra (wciśnięcie jest zapamiętane); z perkiem Podwójne linki
 ## (`instant_refire`) nowy hak wylatuje od razu z biodra, a `flight_mult` przyspiesza jego lot.
+## Hak w wroga (perki progu III mobilności): gdy `enemy_filter` jest ustawiony, hak łapie też części wrogów,
+## których filtr dopuszcza; leci za ruchomym celem, a zaczepiony trzyma się wroga (`anchor_enemy`, ruchoma
+## kotwica) i emituje `enemy_hooked`. Śmierć wroga zrywa linkę.
+
+signal enemy_hooked(enemy: Enemy, part: EnemyPart, point: Vector3)
 
 enum State { IDLE, FLYING, ATTACHED, RETRACTING }
 
 ## Warstwa kolizji `world`: hak łapie się tylko geometrii poziomu.
 const WORLD_MASK: int = 1
+## Warstwa `hitbox`: części wrogów (Area3D).
+const HITBOX_MASK: int = 8
 
 ## -1 = lewa linka, 1 = prawa.
 @export_range(-1, 1, 2) var side: int = -1
@@ -38,6 +45,15 @@ var held: bool = false
 ## Podwójne linki: nowy hak od razu z biodra (bez czekania na powrót starego) i mnożnik prędkości lotu.
 var instant_refire: bool = false
 var flight_mult: float = 1.0
+## Hak w wroga: `func(enemy: Enemy) -> bool` — czy hak może złapać tego wroga (pusty = tylko świat).
+var enemy_filter: Callable
+## Wróg pod celownikiem linki (null = cel to świat albo brak).
+var target_enemy: Enemy
+var target_part: EnemyPart
+## Wróg, którego trzyma zaczepiony hak (ruchoma kotwica).
+var anchor_enemy: Enemy
+## Przyciąganie wroga: linka nie zwija się i nie ciągnie gracza (to wróg leci do gracza).
+var reel_locked: bool = false
 
 var _body: CharacterBody3D
 var _camera: Camera3D
@@ -46,6 +62,10 @@ var _goal: Vector3 = Vector3.ZERO
 var _will_attach: bool = false
 ## Strzał wciśnięty, gdy hak jeszcze wracał: wystrzeli po powrocie.
 var _fire_queued: bool = false
+var _goal_enemy: Enemy
+var _goal_part: EnemyPart
+## Punkt zaczepienia w układzie wroga (wróg się rusza i obraca).
+var _enemy_local: Vector3 = Vector3.ZERO
 var _rope: MeshInstance3D
 var _head: MeshInstance3D
 
@@ -89,6 +109,10 @@ func fire() -> void:
 		return
 	_fire_queued = false
 	_hook_pos = get_hip_position()
+	_goal_enemy = target_enemy if has_target else null
+	_goal_part = target_part if has_target else null
+	if _goal_enemy != null:
+		_enemy_local = _goal_enemy.global_transform.affine_inverse() * target_point
 	if has_target:
 		_goal = target_point
 		_will_attach = true
@@ -100,6 +124,9 @@ func fire() -> void:
 
 func release() -> void:
 	_fire_queued = false
+	anchor_enemy = null
+	_goal_enemy = null
+	reel_locked = false
 	if state == State.FLYING or state == State.ATTACHED:
 		state = State.RETRACTING
 
@@ -113,15 +140,31 @@ func tick(delta: float) -> void:
 	_update_targeting()
 	match state:
 		State.FLYING:
+			if _goal_enemy != null:
+				# Hak leci za ruchomym celem; martwy cel = pudło.
+				if not is_instance_valid(_goal_enemy) or not _goal_enemy.is_alive():
+					_goal_enemy = null
+					_will_attach = false
+				else:
+					_goal = _goal_enemy.global_transform * _enemy_local
 			_hook_pos = _hook_pos.move_toward(_goal, hook_speed * flight_mult * delta)
 			if _hook_pos.distance_to(_goal) < 0.01:
 				if _will_attach:
 					state = State.ATTACHED
 					anchor = _goal
 					rope_length = get_hip_position().distance_to(anchor)
+					if _goal_enemy != null:
+						anchor_enemy = _goal_enemy
+						_goal_enemy = null
+						enemy_hooked.emit(anchor_enemy, _goal_part, anchor)
 				else:
 					state = State.RETRACTING
 		State.ATTACHED:
+			if anchor_enemy != null:
+				if not is_instance_valid(anchor_enemy) or not anchor_enemy.is_alive():
+					release()
+					return
+				anchor = anchor_enemy.global_transform * _enemy_local
 			_hook_pos = anchor
 			if get_hip_position().distance_to(anchor) > max_range * 1.5:
 				release()
@@ -137,6 +180,8 @@ func tick(delta: float) -> void:
 ## Zwija linkę, przyciąga gracza i usuwa prędkość „od haka”, gdy linka jest napięta.
 func apply_forces(velocity: Vector3, delta: float, reel_mult: float) -> Vector3:
 	if state != State.ATTACHED:
+		return velocity
+	if reel_locked:
 		return velocity
 	if not held:
 		rope_length = maxf(min_rope_length, rope_length - reel_speed * reel_mult * delta)
@@ -164,7 +209,7 @@ func snap_rope() -> void:
 
 ## Przesunięcie potrzebne, żeby gracz nie był dalej od haka niż długość linki.
 func get_correction() -> Vector3:
-	if state != State.ATTACHED:
+	if state != State.ATTACHED or reel_locked:
 		return Vector3.ZERO
 	var to_anchor: Vector3 = anchor - get_hip_position()
 	var dist: float = to_anchor.length()
@@ -177,8 +222,26 @@ func _update_targeting() -> void:
 	var from: Vector3 = _camera.global_position
 	var to: Vector3 = from + get_aim_direction() * max_range
 	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK, [_body.get_rid()])
-	var hit: Dictionary = _body.get_world_3d().direct_space_state.intersect_ray(query)
+	var space: PhysicsDirectSpaceState3D = _body.get_world_3d().direct_space_state
+	var hit: Dictionary = space.intersect_ray(query)
 	has_target = not hit.is_empty()
+	target_enemy = null
+	target_part = null
+	if enemy_filter.is_valid():
+		# Część wroga bliżej niż świat i dopuszczona przez filtr (perk, broń w dłoni).
+		var end: Vector3 = hit["position"] as Vector3 if has_target else to
+		var enemy_query := PhysicsRayQueryParameters3D.create(from, end, HITBOX_MASK)
+		enemy_query.collide_with_areas = true
+		enemy_query.collide_with_bodies = false
+		var enemy_hit: Dictionary = space.intersect_ray(enemy_query)
+		var part := enemy_hit.get("collider") as EnemyPart
+		if part != null and not part.destroyed:
+			var enemy: Enemy = part.get_enemy()
+			if enemy != null and enemy.is_alive() and enemy_filter.call(enemy) as bool:
+				hit = enemy_hit
+				has_target = true
+				target_enemy = enemy
+				target_part = part
 	if has_target:
 		target_point = hit["position"] as Vector3
 		target_distance = from.distance_to(target_point)

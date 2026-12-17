@@ -104,7 +104,7 @@ func _test_hijack() -> void:
 	var data: PsiData = _psi.get_data()
 	_aim_at(Vector3(30, 1.2, 10))
 	_check(_psi.get_block_reason(PsiAbilities.HIJACK) == "brak maszyny pod celownikiem", "Przejęcie: brak celu")
-	var guard: GuardEnemy = await _spawn_guard(Vector3(-6, 0, -9))
+	var guard: GuardEnemy = await _spawn_guard(Vector3(-4, 0, -9))
 	_aim_at(guard.get_aim_point())
 	_check(_psi.get_block_reason(PsiAbilities.HIJACK) == "tylko wieżyczki i drony", "Przejęcie: strażnika nie da się")
 	var drone := DRONE_SCENE.instantiate() as DroneEnemy

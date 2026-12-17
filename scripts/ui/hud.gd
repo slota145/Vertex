@@ -676,6 +676,19 @@ func _draw_hook_reticle(hook: GrappleHook) -> void:
 	elif hook.has_target:
 		draw_circle(pos, 2.0, color)
 	var text: String = "%dm" % roundi(hook.get_display_distance()) if (hook.has_target or attached) else "--"
+	# Hak w wroga: nazwa tego, co linka zrobi (albo czas jazdy na maszynie).
+	var enemy: Enemy = hook.anchor_enemy if attached else hook.target_enemy
+	if enemy != null and is_instance_valid(enemy):
+		var combat: HookCombat = _player.hook_combat
+		var label: String = HookCombat.MODE_LABELS.get(combat.get_mode(enemy), "") as String
+		if attached and combat.get_ridden() == enemy:
+			label = "JAZDA %.1f s" % combat.get_ride_left()
+		elif attached and combat.get_pulled() == enemy:
+			label = "PRZYCIĄGANIE"
+		if label != "":
+			color = HookCombat.COLOR_HOOK.lightened(0.2)
+			draw_arc(pos, s * 0.75, 0.0, TAU, 24, color, 2.0, true)
+			_text(pos + Vector2(-90, -s - 10), label, HORIZONTAL_ALIGNMENT_CENTER, 180, 16, color)
 	_text(pos + Vector2(-40, s + 24), text, HORIZONTAL_ALIGNMENT_CENTER, 80, 20, color)
 
 

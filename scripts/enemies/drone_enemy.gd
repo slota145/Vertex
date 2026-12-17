@@ -9,6 +9,10 @@ enum Mode { PATROL, COMBAT, KAMIKAZE, CRASHING }
 
 const COLOR_RED := Color(1.0, 0.25, 0.15)
 const HUM_START_DISTANCE: float = 45.0
+## Jazda na maszynie: jak daleko i szybko dron szarpie (m, m/s) i jak szybko się kręci (rad/s).
+const THRASH_DISTANCE: float = 6.0
+const THRASH_SPEED: float = 14.0
+const THRASH_SPIN: float = 5.0
 const HUM_STOP_DISTANCE: float = 55.0
 const ROTOR_OFFSETS: Array[Vector3] = [
 	Vector3(-0.55, 0.06, -0.55), Vector3(0.55, 0.06, -0.55),
@@ -49,6 +53,8 @@ var _orbit_flip_timer: float = 4.0
 var _lost_time: float = 0.0
 var _mode_time: float = 0.0
 var _beep_timer: float = 0.0
+var _thrash_timer: float = 0.0
+var _thrash_target: Vector3 = Vector3.ZERO
 var _smoke_timer: float = 0.0
 var _time: float = 0.0
 var _blades: Array[Node3D] = []
@@ -78,6 +84,21 @@ func _physics_process(delta: float) -> void:
 	if _update_knockback(delta):
 		_update_pose(delta)
 		return
+	if is_ridden() and (mode == Mode.PATROL or mode == Mode.COMBAT):
+		_thrash(delta)
+	else:
+		_update_mode(delta)
+	if _dead:
+		return
+	move_and_slide()
+	_update_pose(delta)
+	_update_hum()
+	_hum.pitch_scale = clampf(0.9 + velocity.length() * 0.025, 0.85, 1.4)
+	if mode == Mode.CRASHING:
+		_hum.pitch_scale = 0.75 + 0.15 * sin(_time * 30.0)
+
+
+func _update_mode(delta: float) -> void:
 	match mode:
 		Mode.PATROL:
 			_update_sight(delta)
@@ -91,14 +112,24 @@ func _physics_process(delta: float) -> void:
 			_update_kamikaze(delta)
 		Mode.CRASHING:
 			_update_crash(delta)
-	if _dead:
-		return
-	move_and_slide()
-	_update_pose(delta)
-	_update_hum()
-	_hum.pitch_scale = clampf(0.9 + velocity.length() * 0.025, 0.85, 1.4)
-	if mode == Mode.CRASHING:
-		_hum.pitch_scale = 0.75 + 0.15 * sin(_time * 30.0)
+
+
+## Jazda na maszynie: dron szarpie się w losowe strony i kręci, żeby zrzucić gracza z linki.
+func _thrash(delta: float) -> void:
+	_thrash_timer -= delta
+	if _thrash_timer <= 0.0:
+		_thrash_timer = randf_range(0.25, 0.5)
+		var home: Vector3 = global_position
+		_thrash_target = home + Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized() \
+				* THRASH_DISTANCE
+		_beep_timer = 0.0
+	_steer(_thrash_target, THRASH_SPEED, acceleration * 2.0, delta)
+	rotation.y += THRASH_SPIN * delta
+	_beep_timer -= delta
+	if _beep_timer <= 0.0:
+		_beep_timer = 0.3
+		Fx.play_sound_3d(Fx.DRONE_BEEP, global_position, -6.0, 0.1, 60.0)
+	_set_eye_glow(0.8, COLOR_RED)
 
 
 func get_aim_point() -> Vector3:
@@ -122,6 +153,10 @@ func _get_eye_position() -> Vector3:
 
 func _can_fire() -> bool:
 	return mode == Mode.COMBAT and is_armed and _sees_player
+
+
+func can_be_ridden() -> bool:
+	return is_alive() and (mode == Mode.PATROL or mode == Mode.COMBAT)
 
 
 func can_be_hijacked() -> bool:

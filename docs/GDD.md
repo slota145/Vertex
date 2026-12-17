@@ -226,7 +226,8 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   ✅ etap 2d: próg II mobilności (Proca, Podwójne linki, Parkour, Uderzenie z powietrza).
   ✅ etap 3a: próg III broni palnej i walki wręcz (Martwe oko, Rzut kataną).
   ✅ etap 3b: próg III psioniki (Czarna dziura, Przejęcie maszyny, Zakrzywienie grawitacji).
-  Dalej: próg III mobilności.
+  ✅ etap 3c: próg III mobilności (Hak w wroga: przyciąganie i abordaż, Jazda na maszynie, Jetpack).
+  Dalej: ultimate (próg IV).
 - **Trzymane zdolności:** Telekineza i Bariera działają, dopóki trzymasz przycisk slotu (koszt na start
   + zużycie na sekundę, limit czasu); puszczenie = rzut / odesłanie pocisków. Wabik i reszta: jedno wciśnięcie.
 - **Martwe oko (ankieta):** zwalnia **cały świat** razem z graczem (klasyczny bullet time), celowanie myszą
@@ -236,6 +237,14 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   skok odbija od ściany, górna krawędź wybija na dach. Osobny tryb ruchu, reszta ruchu bez zmian.
 - **Przejęcie maszyny (ankieta):** po czasie przejęta maszyna **przeciąża się i wybucha** (rani wrogów obok,
   łup i XP jak za zabicie). Tylko wieżyczki i drony; przejęta nigdy nie strzela do gracza.
+- **Jetpack (ankieta):** z perkiem gaz w powietrzu bez linek **zastępuje** ciąg w kierunku wzroku: unosi w górę,
+  a klawisze ruchu sterują lotem w poziomie. Zryw do przodu daje Dash gazem, z linką gaz działa jak dotąd.
+- **Hak w wroga (ankieta):** linka łapie wroga tylko wtedy, gdy perk coś z nim zrobi (celownik linki pokazuje
+  PRZYCIĄGNIJ / ABORDAŻ / JAZDA / HAK). Kolejność: katana + Abordaż → abordaż; dron albo mech + Jazda →
+  jazda; Przyciąganie → z bronią palną lekki wróg leci pod nogi, ciężki (mech, wieżyczka, nadajnik) albo
+  z kataną **tylko obrywa**. Abordaż kończy się **automatycznym cięciem** po dolocie (doskok goni cel).
+- **Jazda na maszynie (ankieta):** maszyna **próbuje cię zrzucić** — dron szarpie i kręci się, mech obraca
+  korpusem; wisząc na niej nie strzela do ciebie, a linka zrywa się po czasie z perku.
 - **Rzut kataną (ankieta):** pod **przeładowaniem (R)** — katana nie przeładowuje; ponowne R przywołuje ostrze.
 - **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną. Kombinacja cięć zawsze powstaje
   tylko z kolejnych kliknięć (kliknięcie = cięcie); z perkiem trzymanie po cięciu ładuje cios.
@@ -264,6 +273,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   wieżyczki tylko obrywają, mech wciągany w 25%. Przejęcie: 50 psi, odnowienie 15 s, wieżyczka albo dron do
   35 m w stożku 12°, 6/9/12 s, strzały ×3 obrażeń w najbliższego widocznego wroga, wybuch 60 obrażeń w 6 m.
   Zakrzywienie grawitacji: 40 psi, odnowienie 14 s, 6/9/12 s, chód 7 m/s (sprint 10).
+  Hak w wroga: trafienie 20/35/50, przyciąganie 18 m/s do 2,4 m od gracza (najwyżej 1,5 s), potem 1,2 s
+  oszołomienia; ciężki = odporność na odrzut > 0,6. Abordaż: lot 40 m/s (do 1,4 s), cięcie ×1,5/×2/×2,5
+  z premią za prędkość lotu. Jazda: linka trzyma 4/6/8 s. Jetpack: ciąg 34 m/s² (netto ok. +12 m/s² w górę)
+  do 10 m/s wznoszenia, sterowanie 22 m/s², × 1/1,25/1,5; gaz × 1/0,85/0,7.
 
 ### Broń palna
 | Próg | Perk |
@@ -311,10 +324,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | II | ✅ **Podwójne linki** — bez perku nowy strzał czeka, aż hak wróci do biodra; z perkiem nowy hak wylatuje od razu i leci o 40/80/120% szybciej |
 | II | ✅ **Parkour** — bez linki, raz na lot: bieg w górę ściany przed sobą albo wzdłuż ściany obok (szybki lot) przez 0,5/0,75/1 s; skok = odbicie |
 | II | ✅ **Uderzenie z powietrza** — kucanie w locie bez linki (min. 2,5 m nad ziemią): pikowanie i fala przy lądowaniu w promieniu 4/5,5/7 m (obrażenia 2,5 za metr spadku, 15–80, odrzut i oszołomienie) |
-| III | **Hak w wroga: przyciąganie** — linka rani wroga; z bronią palną przyciągasz go do siebie |
-| III | **Hak w wroga: abordaż** — z bronią białą przyciągasz siebie do wroga |
-| III | **Jazda na maszynie** — linka zaczepia się o drona albo mecha jak ruchoma kotwica |
-| III | **Jetpack** — gaz bez linek unosi w górę, kierunek lotu sterowany klawiszami ruchu |
+| III | ✅ **Hak w wroga: przyciąganie** — linka rani wroga; z bronią palną przyciągasz go do siebie |
+| III | ✅ **Hak w wroga: abordaż** — z bronią białą przyciągasz siebie do wroga |
+| III | ✅ **Jazda na maszynie** — linka zaczepia się o drona albo mecha jak ruchoma kotwica |
+| III | ✅ **Jetpack** — gaz bez linek unosi w górę, kierunek lotu sterowany klawiszami ruchu |
 
 💡 Synergie między ścieżkami są najfajniejszą częścią buildów, np. telekineza i linka ciągną wroga
 w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kontra + łańcuch.

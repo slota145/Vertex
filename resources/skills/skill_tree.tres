@@ -328,9 +328,9 @@ id = &"mob_hook_pull"
 title = "Hak w wroga: przyciąganie"
 path = &"mobility"
 tier = 3
-description = "Linka rani wroga; z bronią palną przyciągasz go do siebie."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Linka zaczepia się o wroga i go rani. Z bronią palną w dłoni ściągasz lekkiego wroga (strażnik, pies, dron) pod nogi, oszołomionego; ciężkie maszyny tylko obrywają."
+level_descriptions = PackedStringArray("Hak rani za 20", "Hak rani za 35", "Hak rani za 50")
+values = PackedFloat32Array(20.0, 35.0, 50.0)
 
 [sub_resource type="Resource" id="mob_hook_board"]
 script = ExtResource("2_skill")
@@ -338,9 +338,9 @@ id = &"mob_hook_board"
 title = "Hak w wroga: abordaż"
 path = &"mobility"
 tier = 3
-description = "Z bronią białą przyciągasz siebie do wroga."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Z kataną w dłoni linka zaczepiona o wroga przyciąga ciebie do niego, a dolot kończy się automatycznym cięciem (premia za prędkość). Działa też na ciężkie maszyny."
+level_descriptions = PackedStringArray("Cięcie po dolocie ×1,5", "Cięcie po dolocie ×2", "Cięcie po dolocie ×2,5")
+values = PackedFloat32Array(1.5, 2.0, 2.5)
 
 [sub_resource type="Resource" id="mob_ride"]
 script = ExtResource("2_skill")
@@ -348,9 +348,9 @@ id = &"mob_ride"
 title = "Jazda na maszynie"
 path = &"mobility"
 tier = 3
-description = "Linka zaczepia się o drona albo mecha jak ruchoma kotwica."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Linka zaczepia się o drona albo mecha jak ruchoma kotwica. Maszyna nie strzela do ciebie, tylko szarpie, żeby cię zrzucić, aż linka się zerwie."
+level_descriptions = PackedStringArray("Linka wytrzymuje 4 s", "Linka wytrzymuje 6 s", "Linka wytrzymuje 8 s")
+values = PackedFloat32Array(4.0, 6.0, 8.0)
 
 [sub_resource type="Resource" id="mob_jetpack"]
 script = ExtResource("2_skill")
@@ -358,9 +358,9 @@ id = &"mob_jetpack"
 title = "Jetpack"
 path = &"mobility"
 tier = 3
-description = "Gaz bez linek unosi w górę, kierunek lotu sterowany klawiszami ruchu."
-values = PackedFloat32Array(1.0)
-available = false
+description = "Gaz w powietrzu bez linek unosi w górę, a klawisze ruchu sterują lotem w poziomie (zamiast ciągu w kierunku wzroku). Z linką gaz działa jak dotąd."
+level_descriptions = PackedStringArray("Ciąg 100%", "Ciąg 125%, gaz −15%", "Ciąg 150%, gaz −30%")
+values = PackedFloat32Array(1.0, 1.25, 1.5)
 
 [resource]
 script = ExtResource("1_tree")
