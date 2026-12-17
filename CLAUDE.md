@@ -23,6 +23,10 @@ godot -- --mobile                 # odpal na PC w trybie mobilnym (Platform.is_m
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --resolution 1920x1080 \
     res://tools/capture/screenshot.tscn -- --out=/katalog [--mobile]
 
+# Modele broni (Blender 4.0+; odrys profili wymaga numpy + opencv-python-headless):
+python3 tools/blender/trace_ar7.py                    # profile części AR-7 z konceptu E5b -> tools/blender/ar7_profiles.json
+xvfb-run -a blender -b -P tools/blender/build_ar7.py -- [--render katalog]   # -> assets/models/weapons/rifle_ar7.glb (+ podglądy EEVEE)
+
 # Eksport (szablony 4.7.2 muszą być zainstalowane)
 godot --headless --export-debug "Windows" build/windows/Vertex.exe
 godot --headless --export-debug "Linux"   build/linux/Vertex.x86_64
@@ -46,7 +50,7 @@ tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSE
               (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
-tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
+tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), blender/ (modele broni ze skryptów), klucz debug Androida
 build/        wyniki eksportu (gitignored)
 ```
 
