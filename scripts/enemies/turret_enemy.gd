@@ -96,6 +96,10 @@ func _shot_direction(_from: Vector3) -> Vector3:
 	return get_barrel_direction()
 
 
+func can_be_hijacked() -> bool:
+	return is_alive() and is_armed
+
+
 func _part_kills(part: EnemyPart) -> bool:
 	return part.part_name == &"sensor"
 

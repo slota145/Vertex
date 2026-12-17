@@ -224,9 +224,19 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   ✅ etap 2b: próg II walki wręcz (Ładowany cios, Egzekucja, Łańcuch).
   ✅ etap 2c: próg II psioniki (Telekineza, Wabik, Bariera kinetyczna).
   ✅ etap 2d: próg II mobilności (Proca, Podwójne linki, Parkour, Uderzenie z powietrza).
-  Dalej: próg III.
+  ✅ etap 3a: próg III broni palnej i walki wręcz (Martwe oko, Rzut kataną).
+  ✅ etap 3b: próg III psioniki (Czarna dziura, Przejęcie maszyny, Zakrzywienie grawitacji).
+  Dalej: próg III mobilności.
 - **Trzymane zdolności:** Telekineza i Bariera działają, dopóki trzymasz przycisk slotu (koszt na start
   + zużycie na sekundę, limit czasu); puszczenie = rzut / odesłanie pocisków. Wabik i reszta: jedno wciśnięcie.
+- **Martwe oko (ankieta):** zwalnia **cały świat** razem z graczem (klasyczny bullet time), celowanie myszą
+  zostaje szybkie, dźwięk lekko niższy.
+- **Zakrzywienie grawitacji (ankieta):** **przyklejenie do ściany** — przez kilka sekund dotknięta ściana
+  działa jak podłoga: WASD względem widoku (patrząc w ścianę = w górę), lekki przechył kamery, można strzelać,
+  skok odbija od ściany, górna krawędź wybija na dach. Osobny tryb ruchu, reszta ruchu bez zmian.
+- **Przejęcie maszyny (ankieta):** po czasie przejęta maszyna **przeciąża się i wybucha** (rani wrogów obok,
+  łup i XP jak za zabicie). Tylko wieżyczki i drony; przejęta nigdy nie strzela do gracza.
+- **Rzut kataną (ankieta):** pod **przeładowaniem (R)** — katana nie przeładowuje; ponowne R przywołuje ostrze.
 - **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną. Kombinacja cięć zawsze powstaje
   tylko z kolejnych kliknięć (kliknięcie = cięcie); z perkiem trzymanie po cięciu ładuje cios.
 - **Liczby (start, do strojenia):** poziom L→L+1 = 100·L^1,25 XP; strażnik 20 XP, pies 15, dron 25, wieżyczka 30,
@@ -245,6 +255,15 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   za m/s; mech, wieżyczka i nadajnik za ciężkie. Wabik: 40 psi, odnowienie 8 s, do 18 m przed graczem,
   80 zdrowia, przyciąga wrogów do 35 m, trwa 5/7/9 s. Bariera: 15 psi + 10/s (do 5 s), półkula 1,9 m, łuk 150°,
   do 24 pocisków, odesłane ×1/×1,5/×2.
+  Martwe oko: czas ×0,45/×0,35/×0,25, 14 gazu na sekundę czasu rzeczywistego (start od 10 gazu), na ziemi
+  od poz. 2 przez 1,5/3 s na jedno celowanie, przejście 0,15 s.
+  Rzut kataną: zasięg 16/20/25 m, lot 32 m/s, powrót 40 m/s (przez przeszkody), obrażenia ×1/×1,35/×1,7
+  pełnego cięcia, części ×2,5 (łatwo odpadają), każda część raz na odcinek lotu; Egzekucja i Łańcuch działają.
+  Czarna dziura: 45 psi, odnowienie 12 s, do 30 m pod celownikiem (najwyżej 3 m nad podłogą), 3 s, promień
+  7/9/11 m, wciąga do 11 m/s i trzyma w powietrzu, 14 obrażeń/s, zapadnięcie 25 obrażeń + odrzut 12 m/s;
+  wieżyczki tylko obrywają, mech wciągany w 25%. Przejęcie: 50 psi, odnowienie 15 s, wieżyczka albo dron do
+  35 m w stożku 12°, 6/9/12 s, strzały ×3 obrażeń w najbliższego widocznego wroga, wybuch 60 obrażeń w 6 m.
+  Zakrzywienie grawitacji: 40 psi, odnowienie 14 s, 6/9/12 s, chód 7 m/s (sprint 10).
 
 ### Broń palna
 | Próg | Perk |
@@ -255,7 +274,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | II | ✅ **Przebijające pociski** — kula przechodzi przez część wroga i cienką osłonę (słabnie) |
 | II | ✅ **Rykoszet** — pocisk w ścianę odbija się raz w najbliższego wroga |
 | II | ✅ **Analiza słabych punktów** — odstrzelona część odsłania wnętrze, trafienia w nie liczą się jak krytyk |
-| III | **Martwe oko** — celowanie w locie zwalnia czas (kosztem gazu); poz. 2: krótko także na ziemi |
+| III | ✅ **Martwe oko** — celowanie w locie zwalnia czas (kosztem gazu); poz. 2: krótko także na ziemi |
 
 ### Walka wręcz
 | Próg | Perk |
@@ -266,7 +285,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | II | ✅ **Ładowany cios** — trzymanie ognia ładuje potężne cięcie, które przebija płyty pancerza |
 | II | ✅ **Egzekucja** — rozbrojony albo ledwo żywy wróg ginie od jednego cięcia, zwrot gazu i tarczy |
 | II | ✅ **Łańcuch** — zabicie cięciem daje darmowy doskok do następnego wroga w zasięgu |
-| III | **Rzut kataną** — ostrze leci jak bumerang, odcina części po drodze i wraca |
+| III | ✅ **Rzut kataną** — ostrze leci jak bumerang, odcina części po drodze i wraca |
 
 ### Psionika (neuroimplant)
 | Próg | Perk |
@@ -277,9 +296,9 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | II | ✅ **Telekineza** (aktywna) — złap wroga, przenieś i rzuć w ścianę, przepaść albo w innego wroga |
 | II | ✅ **Wabik** (aktywna) — iluzja gracza ściąga ogień wrogów |
 | II | ✅ **Bariera kinetyczna** (aktywna) — zatrzymuje pociski w powietrzu, po puszczeniu lecą z powrotem |
-| III | **Czarna dziura** (aktywna) — pole grawitacyjne wsysa wrogów, rani i wytrąca z równowagi |
-| III | **Przejęcie maszyny** (aktywna) — wieżyczka albo dron walczy przez chwilę po twojej stronie |
-| III | **Zakrzywienie grawitacji** (aktywna) — ściany budynków stają się podłogą |
+| III | ✅ **Czarna dziura** (aktywna) — pole grawitacyjne wsysa wrogów, rani i wytrąca z równowagi |
+| III | ✅ **Przejęcie maszyny** (aktywna) — wieżyczka albo dron walczy przez chwilę po twojej stronie |
+| III | ✅ **Zakrzywienie grawitacji** (aktywna) — ściany budynków stają się podłogą |
 | Ult | **Spowolnienie czasu** — świat zwalnia, ty nie |
 
 ### Linki i mobilność

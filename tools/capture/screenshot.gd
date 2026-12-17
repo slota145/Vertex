@@ -25,6 +25,8 @@ func _run() -> void:
 	await _melee_perk_shot(player, out_dir)
 	await _psi_perk_shots(player, out_dir)
 	await _ground_pound_shot(player, out_dir)
+	await _tier3_shots(player, out_dir)
+	await _psi_tier3_shots(player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -573,6 +575,187 @@ func _ground_pound_shot(player: Player, out_dir: String) -> void:
 	player.global_transform = start
 	player.velocity = Vector3.ZERO
 	await _physics_frames(10)
+
+
+## Próg III: rzucona katana w locie do strażnika i Martwe oko w powietrzu (winieta, napis).
+func _tier3_shots(player: Player, out_dir: String) -> void:
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard == null:
+		return
+	var home: Transform3D = guard.global_transform
+	var start: Transform3D = player.global_transform
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	guard.global_position = player.global_position + forward * 9.0
+	guard.look_at(Vector3(player.global_position.x, guard.global_position.y, player.global_position.z))
+	await _physics_frames(3)
+	guard.set_physics_process(false)
+	Inventory.skills["melee_throw"] = 3
+	player.switch_weapon(1)
+	await _physics_frames(20)
+	_aim_at(player, guard.get_aim_point() + Vector3.UP * 0.2)
+	await _physics_frames(1)
+	player.katana.call(&"_throw")
+	for i: int in 4:
+		await get_tree().physics_frame
+	get_tree().paused = true
+	await _frames(2)
+	await _shot(out_dir + "/shot_katana_throw.png")
+	get_tree().paused = false
+	player.katana.get_thrown_blade().recall()
+	for i: int in 120:
+		if not player.katana.is_thrown():
+			break
+		await get_tree().physics_frame
+	Inventory.skills.erase("melee_throw")
+
+	Inventory.skills["gun_dead_eye"] = 3
+	player.switch_weapon(0)
+	await _physics_frames(20)
+	player.global_position = start.origin + Vector3.UP * 4.0
+	player.velocity = Vector3(0, 4, 0)
+	_aim_at(player, guard.get_aim_point())
+	Input.action_press(&"aim")
+	for i: int in 60:
+		await get_tree().physics_frame
+		if player.get_dead_eye_strength() >= 1.0:
+			break
+	# HUD rysuje się raz na klatkę obrazu (przy 1 FPS rzadziej niż fizyka): jeszcze 2 klatki przed pauzą.
+	await _frames(2)
+	get_tree().paused = true
+	await _frames(1)
+	await _shot(out_dir + "/shot_dead_eye.png")
+	get_tree().paused = false
+	Input.action_release(&"aim")
+	Inventory.skills.erase("gun_dead_eye")
+	await _physics_frames(30)
+	guard.global_transform = home
+	guard.set_physics_process(true)
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+	await _physics_frames(10)
+
+
+## Psionika progu III: czarna dziura z dwoma strażnikami w środku, przejęta wieżyczka strzelająca
+## do strażnika i chodzenie po ścianie hali (winieta, przechył, licznik).
+func _psi_tier3_shots(player: Player, out_dir: String) -> void:
+	var guards: Array[GuardEnemy] = []
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var candidate := node as GuardEnemy
+		if candidate != null:
+			guards.append(candidate)
+	if guards.size() < 2:
+		return
+	var origin: Vector3 = player.global_position
+	guards.sort_custom(func(a: GuardEnemy, b: GuardEnemy) -> bool:
+		return a.global_position.distance_to(origin) < b.global_position.distance_to(origin))
+	var pair: Array[GuardEnemy] = [guards[0], guards[1]]
+	var homes: Array[Transform3D] = [pair[0].global_transform, pair[1].global_transform]
+	var start: Transform3D = player.global_transform
+	# Odwrócony widok: w głąb hali (przed graczem na starcie jest wąska brama).
+	var forward: Vector3 = player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	player.set_view_angles(atan2(-forward.x, -forward.z), 0.0)
+	var side: Vector3 = forward.cross(Vector3.UP)
+	var center: Vector3 = origin + forward * 8.0
+	for i: int in 2:
+		pair[i].global_position = center + side * (2.2 if i == 0 else -1.8) + forward * (0.5 if i == 0 else -0.5)
+		pair[i].max_health = 100000.0
+	await _physics_frames(3)
+	Inventory.skills["psi_black_hole"] = 2
+	Inventory.skills["psi_hijack"] = 2
+	Inventory.skills["psi_gravity_walk"] = 2
+	Inventory.ability_slots = ["psi_black_hole", "psi_hijack"]
+	player.psi.reset()
+	_aim_at(player, center + Vector3.UP * 2.0)
+	player.psi.use(&"psi_black_hole")
+	var hole: PsiBlackHole = player.psi.get_black_hole()
+	if hole != null:
+		hole.global_position = center + Vector3.UP * PsiAbilities.BLACK_HOLE_HEIGHT
+		_aim_at(player, center + Vector3.UP * 2.0)
+		await _physics_frames(70)
+		await _frames(2)
+		get_tree().paused = true
+		await _frames(1)
+		await _shot(out_dir + "/shot_psi_black_hole.png")
+		get_tree().paused = false
+		hole.queue_free()
+	await _physics_frames(80)
+
+	# Przejęta wieżyczka obok strażnika.
+	var turret := (load("res://scenes/enemies/turret.tscn") as PackedScene).instantiate() as TurretEnemy
+	turret.respawn_time = 0.0
+	player.get_parent().add_child(turret)
+	turret.global_position = origin + forward * 7.0 - side * 2.5
+	pair[0].global_position = origin + forward * 12.0 + side * 3.0
+	pair[0].look_at(Vector3(turret.global_position.x, pair[0].global_position.y, turret.global_position.z))
+	pair[1].global_position = homes[1].origin
+	await _physics_frames(3)
+	pair[0].set_physics_process(false)
+	player.psi.reset()
+	_aim_at(player, turret.get_aim_point())
+	player.psi.use(&"psi_hijack")
+	_aim_at(player, (turret.get_aim_point() + pair[0].get_aim_point()) * 0.5 + Vector3.DOWN * 0.3)
+	var firing: bool = false
+	for i: int in 240:
+		await get_tree().physics_frame
+		if (turret.get("_burst_left") as int) > 0 and (turret.get("_shot_timer") as float) > turret.shot_interval * 0.6:
+			firing = true
+			break
+	await _frames(2)
+	get_tree().paused = true
+	await _frames(1)
+	await _shot(out_dir + "/shot_psi_hijack.png")
+	get_tree().paused = false
+	print("hijack shot firing=", firing)
+	turret.queue_free()
+	for i: int in 2:
+		pair[i].global_transform = homes[i]
+		pair[i].set_physics_process(true)
+	await _physics_frames(10)
+
+	# Chodzenie po ścianie: najbliższa ściana hali.
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+	await _physics_frames(5)
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var chest: Vector3 = player.global_position + Vector3.UP * 1.0
+	var best: Dictionary = {}
+	for k: int in 8:
+		var dir: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 8.0)
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + dir * 30.0, 1,
+				[player.get_rid()]))
+		if not hit.is_empty() and absf((hit["normal"] as Vector3).y) < 0.2 and (best.is_empty()
+				or chest.distance_to(hit["position"] as Vector3) < chest.distance_to(best["position"] as Vector3)):
+			best = hit
+	if not best.is_empty():
+		var normal: Vector3 = best["normal"] as Vector3
+		var foot: Vector3 = best["position"] as Vector3
+		player.global_position = Vector3(foot.x, player.global_position.y, foot.z) + normal * 0.6
+		var to_wall: Vector3 = -normal
+		player.set_view_angles(atan2(-to_wall.x, -to_wall.z), 0.0)
+		await _physics_frames(2)
+		player.psi.use(&"psi_gravity_walk")
+		Input.action_press(&"move_forward")
+		await _physics_frames(40)
+		Input.action_release(&"move_forward")
+		# Widok wzdłuż ściany, lekko w dół: podłoga hali przechylona pod nogami.
+		var along: Vector3 = normal.cross(Vector3.UP)
+		player.set_view_angles(atan2(-along.x, -along.z), deg_to_rad(-25.0))
+		await _physics_frames(30)
+		await _frames(2)
+		get_tree().paused = true
+		await _frames(1)
+		await _shot(out_dir + "/shot_psi_gravity_walk.png")
+		get_tree().paused = false
+		print("wall walking=", player.is_wall_walking())
+	player.psi.reset()
+	for id: String in ["psi_black_hole", "psi_hijack", "psi_gravity_walk"]:
+		Inventory.skills.erase(id)
+	Inventory.ability_slots = ["", ""]
+	player.global_transform = start
+	player.velocity = Vector3.ZERO
+	await _physics_frames(20)
 
 
 ## Ładowany cios i Egzekucja: katana w trakcie ładowania, ledwo żywy strażnik oznaczony krzyżykiem.

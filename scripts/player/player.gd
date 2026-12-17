@@ -16,6 +16,11 @@ signal weapon_switched(weapon: Weapon)
 signal slingshot_fired()
 ## Uderzenie z powietrza wylądowało: wysokość spadku i liczba trafionych wrogów.
 signal ground_pounded(height: float, hits: int)
+## Martwe oko włączone/wyłączone.
+signal dead_eye_changed(active: bool)
+
+## Martwe oko: ile sekund działa na ziemi (wg poziomu perku; poz. 1 tylko w locie).
+const DEAD_EYE_GROUND_TIME: Array[float] = [0.0, 0.0, 1.5, 3.0]
 
 @export_group("Ground")
 @export var walk_speed: float = 6.0
@@ -128,6 +133,18 @@ signal ground_pounded(height: float, hits: int)
 @export var pound_force: float = 12.0
 @export var pound_lift: float = 5.0
 @export var pound_stun: float = 1.0
+## Martwe oko (perk `gun_dead_eye`): celowanie z broni palnej w locie zwalnia świat do wartości perku;
+## gaz na sekundę czasu rzeczywistego i czas przejścia (s).
+@export var dead_eye_gas_drain: float = 14.0
+@export var dead_eye_blend: float = 0.15
+## Ile gazu trzeba, żeby spowolnienie wystartowało (po wyczerpaniu nie miga przy odnowie gazu w locie).
+@export var dead_eye_min_gas: float = 10.0
+## Zakrzywienie grawitacji (psionika `psi_gravity_walk`): ściana działa jak podłoga — prędkość chodu
+## (sprint), przechył kamery i wybicie z krawędzi na dach.
+@export var wall_walk_speed: float = 7.0
+@export var wall_walk_sprint_speed: float = 10.0
+@export var wall_walk_tilt_deg: float = 10.0
+@export var wall_walk_top_pop: float = 6.0
 
 var gas: float = 0.0
 var is_boosting: bool = false
@@ -176,6 +193,11 @@ var _pound_start_y: float = 0.0
 ## Stan przycisków w poprzedniej klatce (zbocza także dla dotyku i testów, które wciskają poza klatką fizyki).
 var _crouch_was_pressed: bool = false
 var _hook_was_pressed: Dictionary = {}
+var _dead_eye: bool = false
+var _dead_eye_scale: float = 1.0
+var _dead_eye_ground_left: float = 0.0
+var _wall_walking: bool = false
+var _walk_normal: Vector3 = Vector3.ZERO
 
 @onready var head: Node3D = %Head
 @onready var camera: Camera3D = %Camera
@@ -254,6 +276,7 @@ func _physics_process(delta: float) -> void:
 	psi.tick(delta)
 	current_weapon.tick(delta)
 	_update_recoil(delta)
+	_update_dead_eye(delta)
 	if _mantling:
 		_update_mantle(delta)
 		_update_camera_effects(delta)
@@ -276,7 +299,9 @@ func _physics_process(delta: float) -> void:
 	for hook: GrappleHook in get_hooks():
 		hook.held = _pendulum
 
-	var wall_handled: bool = _lunge_time <= 0.0 and _update_wall_run(input_dir, delta)
+	var wall_handled: bool = _lunge_time <= 0.0 and _update_wall_walk(input_dir, attached, delta)
+	if not wall_handled and _lunge_time <= 0.0:
+		wall_handled = _update_wall_run(input_dir, delta)
 	if not wall_handled and _lunge_time <= 0.0:
 		wall_handled = _update_parkour(input_dir, on_floor, attached, delta)
 	_update_ground_pound(on_floor, attached)
@@ -364,6 +389,28 @@ func is_mantling() -> bool:
 
 func is_wall_running() -> bool:
 	return _wall_running
+
+
+## Zakrzywienie grawitacji: gracz chodzi po ścianie (normalna ściany w `get_wall_walk_normal()`).
+func is_wall_walking() -> bool:
+	return _wall_walking
+
+
+func get_wall_walk_normal() -> Vector3:
+	return _walk_normal if _wall_walking else Vector3.ZERO
+
+
+## Martwe oko: spowolnienie czasu w toku.
+func is_dead_eye() -> bool:
+	return _dead_eye
+
+
+## Siła spowolnienia Martwego oka 0..1 (HUD).
+func get_dead_eye_strength() -> float:
+	var target: float = Inventory.get_skill_value(&"gun_dead_eye")
+	if target <= 0.0 or target >= 1.0:
+		return 0.0
+	return clampf((1.0 - _dead_eye_scale) / (1.0 - target), 0.0, 1.0)
 
 
 ## Parkour: bieg po ścianie bez linki (perk `mob_parkour`).
@@ -532,10 +579,12 @@ func respawn() -> void:
 	gas = gas_max
 	_mantling = false
 	_wall_running = false
+	_wall_walking = false
 	_lunge_time = 0.0
 	_slide_left = 0.0
 	_pounding = false
 	_parkour_left = 0.0
+	_reset_dead_eye()
 	health.reset()
 	shield.reset()
 	psi.reset()
@@ -581,6 +630,7 @@ func _start_mantle_if_ledge(dir: Vector3, reach: float) -> bool:
 	_pounding = false
 	_parkour_left = 0.0
 	_mantling = true
+	_stop_wall_walk()
 	_mantle_t = 0.0
 	_mantle_from = feet
 	_mantle_to = target
@@ -625,7 +675,12 @@ func _update_mantle(delta: float) -> void:
 		velocity = _mantle_dir * mantle_exit_speed
 
 
+func _exit_tree() -> void:
+	_reset_dead_eye()
+
+
 func _on_died() -> void:
+	_reset_dead_eye()
 	EventBus.player_died.emit()
 	respawn()
 
@@ -847,6 +902,113 @@ func _update_wall_run(input_dir: Vector2, delta: float) -> bool:
 	return true
 
 
+## Zakrzywienie grawitacji: z „do przodu” przy ścianie gracz przykleja się do niej i chodzi po niej WASD
+## względem widoku (do przodu = kierunek patrzenia rzutowany na ścianę; patrząc w ścianę = w górę).
+## Narożniki: wewnętrzny = ściana w kierunku ruchu, zewnętrzny = obejście krawędzi. Górna krawędź wybija na
+## dach, skok odbija od ściany, koniec zdolności albo linka = puszczenie. Zwraca true, gdy klatka obsłużona.
+func _update_wall_walk(input_dir: Vector2, attached: bool, delta: float) -> bool:
+	if not psi.is_gravity_walk() or attached or _pounding:
+		_stop_wall_walk()
+		return false
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var chest: Vector3 = global_position + Vector3.UP * 1.0
+	var reach: float = _capsule.radius + wall_run_reach
+	if not _wall_walking:
+		if input_dir.y > -0.5 or _wall_run_cooldown > 0.0:
+			return false
+		var start: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,
+				chest - global_basis.z * reach, 1, [get_rid()]))
+		if start.is_empty() or absf((start["normal"] as Vector3).y) > 0.3:
+			return false
+		_wall_walking = true
+		_walk_normal = start["normal"] as Vector3
+		_step_timer = 0.0
+		Fx.play_sound(Fx.WALL_STEP, -3.0, 0.1)
+		add_trauma(0.08)
+	if Input.is_action_just_pressed("jump"):
+		var push: Vector3 = _walk_normal
+		_stop_wall_walk()
+		_wall_run_cooldown = 0.4
+		velocity = push * wall_jump_push + Vector3.UP * wall_jump_up
+		add_trauma(0.1)
+		return true
+	if is_on_floor() and input_dir.y > 0.5 and _wall_walk_forward().y > 0.0:
+		_stop_wall_walk()
+		return false
+	var normal: Vector3 = _walk_normal
+	var forward: Vector3 = _wall_walk_forward()
+	var right: Vector3 = forward.cross(normal).normalized()
+	var move: Vector3 = forward * -input_dir.y + right * input_dir.x
+	var speed: float = wall_walk_sprint_speed if Input.is_action_pressed("sprint") else wall_walk_speed
+	# Narożnik wewnętrzny: ściana w kierunku ruchu po ziemi przejmuje rolę „podłogi”.
+	var flat := Vector3(move.x, 0.0, move.z)
+	if flat.length_squared() > 0.01:
+		var ahead: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(chest,
+				chest + flat.normalized() * reach, 1, [get_rid()]))
+		if not ahead.is_empty():
+			var ahead_normal: Vector3 = ahead["normal"] as Vector3
+			if absf(ahead_normal.y) < 0.3 and ahead_normal.dot(normal) < 0.7:
+				_walk_normal = ahead_normal
+				normal = ahead_normal
+	var under: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest - normal * reach, 1,
+			[get_rid()]))
+	if under.is_empty() or absf((under["normal"] as Vector3).y) > 0.3:
+		if not _wall_walk_around_corner(space, chest, normal, flat, reach):
+			_stop_wall_walk()
+			if move.y > 0.0:
+				# Ściana się skończyła u góry: wybicie nad krawędź (dalej łapie mantle albo dach).
+				velocity = Vector3.UP * wall_walk_top_pop - normal * 3.0
+				return true
+			return false
+		normal = _walk_normal
+	else:
+		_walk_normal = under["normal"] as Vector3
+		normal = _walk_normal
+	_wall_running = true
+	velocity = move.limit_length(1.0) * speed - normal * 2.0
+	if move.length_squared() > 0.04:
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = wall_step_interval * wall_walk_speed / speed
+			Fx.play_sound(Fx.WALL_STEP, -8.0, 0.15)
+	return true
+
+
+## Kierunek „do przodu” na ścianie: widok rzutowany na płaszczyznę ściany, patrząc prosto w nią — w górę.
+func _wall_walk_forward() -> Vector3:
+	var view: Vector3 = -camera.global_basis.z
+	var projected: Vector3 = view - _walk_normal * view.dot(_walk_normal)
+	var lift: float = maxf(0.0, 0.5 - projected.length()) * 2.0
+	var forward: Vector3 = projected + Vector3.UP * lift
+	return forward.normalized() if forward.length_squared() > 0.0001 else Vector3.UP
+
+
+## Narożnik zewnętrzny: ściana skończyła się w bok — szukamy lica za krawędzią i przestawiamy gracza na nie.
+func _wall_walk_around_corner(space: PhysicsDirectSpaceState3D, chest: Vector3, normal: Vector3, flat: Vector3,
+		reach: float) -> bool:
+	if flat.length_squared() < 0.01:
+		return false
+	var dir: Vector3 = flat.normalized()
+	var behind: Vector3 = chest - normal * reach
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(behind, behind - dir * reach * 1.5,
+			1, [get_rid()]))
+	if hit.is_empty():
+		return false
+	var new_normal: Vector3 = hit["normal"] as Vector3
+	if absf(new_normal.y) > 0.3 or new_normal.dot(normal) > 0.7:
+		return false
+	var point: Vector3 = (hit["position"] as Vector3) + new_normal * (_capsule.radius + 0.08)
+	global_position = Vector3(point.x, global_position.y, point.z)
+	_walk_normal = new_normal
+	return true
+
+
+func _stop_wall_walk() -> void:
+	if _wall_walking:
+		_wall_running = false
+	_wall_walking = false
+
+
 ## Parkour (raz na lot bez linki, z „do przodu”): bieg w górę ściany przed graczem albo wzdłuż ściany obok
 ## w szybkim locie. Skok = odbicie od ściany. Zwraca true, gdy ta klatka jest obsłużona.
 func _update_parkour(input_dir: Vector2, on_floor: bool, attached: bool, delta: float) -> bool:
@@ -1006,6 +1168,41 @@ func _show_pound_ring(center: Vector3, radius: float) -> void:
 	tween.chain().tween_callback(ring.queue_free)
 
 
+## Martwe oko: celowanie z broni palnej w locie (od poz. 2 krótko także na ziemi) zwalnia cały świat,
+## kosztem gazu. Czas mierzony jest w sekundach rzeczywistych (delta / tempo czasu).
+func _update_dead_eye(delta: float) -> void:
+	var real_delta: float = delta / maxf(Engine.time_scale, 0.01)
+	var level: int = Inventory.get_skill_level(&"gun_dead_eye")
+	var aiming: bool = Input.is_action_pressed("aim") and current_weapon is HitscanWeapon
+	if not aiming:
+		_dead_eye_ground_left = DEAD_EYE_GROUND_TIME[clampi(level, 0, DEAD_EYE_GROUND_TIME.size() - 1)]
+	var on_floor: bool = is_on_floor()
+	var enough_gas: bool = gas > 0.0 if _dead_eye else gas >= dead_eye_min_gas
+	var active: bool = level > 0 and aiming and enough_gas and health.is_alive() and not _mantling \
+			and (not on_floor or _dead_eye_ground_left > 0.0)
+	if active:
+		if on_floor:
+			_dead_eye_ground_left -= real_delta
+		gas = maxf(0.0, gas - dead_eye_gas_drain * real_delta)
+	if active != _dead_eye:
+		_dead_eye = active
+		Fx.play_sound(Fx.DEAD_EYE_IN if active else Fx.DEAD_EYE_OUT, -3.0 if active else -8.0, 0.03)
+		dead_eye_changed.emit(active)
+	var target: float = Inventory.get_skill_value(&"gun_dead_eye") if active else 1.0
+	var next: float = move_toward(_dead_eye_scale, target, real_delta / maxf(dead_eye_blend, 0.01))
+	if not is_equal_approx(next, _dead_eye_scale) or not is_equal_approx(Fx.get_slow_motion(), next):
+		_dead_eye_scale = next
+		Fx.set_slow_motion(next)
+
+
+func _reset_dead_eye() -> void:
+	_dead_eye = false
+	_dead_eye_scale = 1.0
+	_dead_eye_ground_left = 0.0
+	if not is_equal_approx(Fx.get_slow_motion(), 1.0):
+		Fx.set_slow_motion(1.0)
+
+
 ## Dash gazem: dwa szybkie wciśnięcia gazu (skok + gaz albo gaz + gaz w locie) = zryw w kierunku ruchu
 ## (bez kierunku — tam, gdzie patrzysz). Kosztuje gaz, ma odnowienie.
 func _update_dash(on_floor: bool, wish: Vector3, delta: float) -> void:
@@ -1109,6 +1306,9 @@ func _update_camera_effects(delta: float) -> void:
 	camera.fov = lerpf(camera.fov, target_fov, blend)
 	var lateral: float = velocity.dot(global_basis.x)
 	var tilt: float = -clampf(lateral / 30.0, -1.0, 1.0) * deg_to_rad(max_tilt_deg)
+	if _wall_walking:
+		# Zakrzywienie grawitacji: głowa przechyla się od ściany obok (ściana z przodu = bez przechyłu).
+		tilt -= _walk_normal.dot(global_basis.x) * deg_to_rad(wall_walk_tilt_deg)
 	_trauma = maxf(0.0, _trauma - trauma_decay * delta)
 	_shake_time += delta * 30.0
 	var shake: float = _trauma * _trauma * deg_to_rad(max_shake_deg)

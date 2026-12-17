@@ -64,3 +64,35 @@ extends Resource
 @export var barrier_radius: float = 1.9
 @export var barrier_arc_deg: float = 150.0
 @export var barrier_max_shots: int = 24
+
+@export_group("Black hole")
+## Czarna dziura: koszt, odnowienie, zasięg postawienia (tam, gdzie patrzy gracz), czas trwania.
+## Promień daje poziom perku. Wrogowie w promieniu lecą do środka i wiszą w powietrzu (bez AI),
+## co `bh_tick` dostają obrażenia; na koniec wybuch rozrzuca ich na zewnątrz.
+@export var bh_cost: float = 45.0
+@export var bh_cooldown: float = 12.0
+@export var bh_range: float = 30.0
+@export var bh_duration: float = 3.0
+@export var bh_pull_speed: float = 11.0
+@export var bh_dps: float = 14.0
+@export var bh_tick: float = 0.5
+@export var bh_burst_damage: float = 25.0
+@export var bh_burst_force: float = 12.0
+@export var bh_burst_stun: float = 1.2
+
+@export_group("Hijack")
+## Przejęcie maszyny (wieżyczka albo dron pod celownikiem): koszt, odnowienie, zasięg i stożek celowania.
+## Czas przejęcia daje poziom perku. Przejęta strzela do innych wrogów z mnożnikiem obrażeń, a na koniec
+## wybucha (obrażenia i promień), raniąc wrogów obok.
+@export var hijack_cost: float = 50.0
+@export var hijack_cooldown: float = 15.0
+@export var hijack_range: float = 35.0
+@export var hijack_aim_cone_deg: float = 12.0
+@export var hijack_damage_mult: float = 3.0
+@export var hijack_blast_damage: float = 60.0
+@export var hijack_blast_radius: float = 6.0
+
+@export_group("Gravity walk")
+## Zakrzywienie grawitacji: koszt i odnowienie (liczone od użycia); czas działania daje poziom perku.
+@export var gravity_cost: float = 40.0
+@export var gravity_cooldown: float = 14.0

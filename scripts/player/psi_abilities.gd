@@ -17,17 +17,26 @@ const JUMP: StringName = &"psi_antigrav_jump"
 const TELEKINESIS: StringName = &"psi_telekinesis"
 const DECOY: StringName = &"psi_decoy"
 const BARRIER: StringName = &"psi_barrier"
+const BLACK_HOLE: StringName = &"psi_black_hole"
+const HIJACK: StringName = &"psi_hijack"
+const GRAVITY: StringName = &"psi_gravity_walk"
 ## Zdolności, które już działają (reszta aktywnych jest „wkrótce”).
-const ABILITIES: Array[StringName] = [&"psi_push", &"psi_antigrav_jump", &"psi_telekinesis", &"psi_decoy", &"psi_barrier"]
+const ABILITIES: Array[StringName] = [&"psi_push", &"psi_antigrav_jump", &"psi_telekinesis", &"psi_decoy", &"psi_barrier",
+		&"psi_black_hole", &"psi_hijack", &"psi_gravity_walk"]
 ## Zdolności trzymane przyciskiem.
 const HELD: Array[StringName] = [&"psi_telekinesis", &"psi_barrier"]
 const ACTIONS: Array[StringName] = [&"ability_1", &"ability_2"]
 const SHORT_NAMES: Dictionary = {&"psi_push": "PCHNIĘCIE", &"psi_antigrav_jump": "ANTYGRAWITACJA",
-		&"psi_telekinesis": "TELEKINEZA", &"psi_decoy": "WABIK", &"psi_barrier": "BARIERA"}
+		&"psi_telekinesis": "TELEKINEZA", &"psi_decoy": "WABIK", &"psi_barrier": "BARIERA",
+		&"psi_black_hole": "CZARNA DZIURA", &"psi_hijack": "PRZEJĘCIE", &"psi_gravity_walk": "GRAWITACJA"}
 ## Telekineza: rzut lekko w górę (łuk), żeby wróg nie szorował po dachu.
 const TK_THROW_LIFT: float = 2.5
 ## Bariera: cel odsyłanego pocisku, gdy strzelec już nie żyje (najbliższy wróg w tym zasięgu).
 const BARRIER_RETARGET_RANGE: float = 40.0
+## Czarna dziura: odstęp od trafionej ściany, wysokość nad podłogą i jak daleko w dół jej szukać.
+const BLACK_HOLE_WALL_GAP: float = 1.5
+const BLACK_HOLE_HEIGHT: float = 3.0
+const BLACK_HOLE_FLOOR_PROBE: float = 12.0
 
 var energy: float = 0.0
 
@@ -48,6 +57,13 @@ var _barrier_material: StandardMaterial3D
 ## Złapane pociski: {"source": Enemy, "damage": float, "orb": Node3D}
 var _caught: Array[Dictionary] = []
 var _decoy: PsiDecoy
+var _black_hole: PsiBlackHole
+var _hijacked: Enemy
+## Przejęcie: pod celownikiem jest tylko maszyna, której nie da się przejąć.
+var _hijack_wrong: bool = false
+## Zakrzywienie grawitacji: pozostały czas (s) i pełny czas działania.
+var _gravity_left: float = 0.0
+var _gravity_time: float = 0.0
 
 
 func setup(player: Player) -> void:
@@ -65,6 +81,10 @@ func tick(delta: float) -> void:
 	for id: Variant in _cooldowns.keys():
 		_cooldowns[id] = maxf(0.0, (_cooldowns[id] as float) - delta)
 	_regen_wait -= delta
+	if _gravity_left > 0.0:
+		_gravity_left = maxf(0.0, _gravity_left - delta)
+		if _gravity_left <= 0.0 or not _player.health.is_alive():
+			_end_gravity()
 	if _regen_wait <= 0.0 and _active == &"":
 		energy = minf(get_data().max_energy, energy + get_data().regen_rate * delta)
 	# Zbocze wciśnięcia liczone z `is_action_pressed` (dotyk i testy wciskają poza klatką fizyki).
@@ -91,6 +111,7 @@ func has_abilities() -> bool:
 
 func reset() -> void:
 	_cancel_active()
+	_end_gravity()
 	energy = get_data().max_energy
 	_cooldowns.clear()
 	_regen_wait = 0.0
@@ -118,6 +139,28 @@ func get_caught_count() -> int:
 
 func get_decoy() -> PsiDecoy:
 	return _decoy if _decoy != null and is_instance_valid(_decoy) and _decoy.is_active() else null
+
+
+func get_black_hole() -> PsiBlackHole:
+	return _black_hole if _black_hole != null and is_instance_valid(_black_hole) else null
+
+
+## Przejęta maszyna (null = żadna albo już wybuchła).
+func get_hijacked() -> Enemy:
+	return _hijacked if _hijacked != null and is_instance_valid(_hijacked) and _hijacked.is_hijacked() else null
+
+
+## Zakrzywienie grawitacji działa: gracz przykleja się do ścian (`Player._update_wall_walk`).
+func is_gravity_walk() -> bool:
+	return _gravity_left > 0.0
+
+
+func get_gravity_left() -> float:
+	return _gravity_left
+
+
+func get_gravity_ratio() -> float:
+	return clampf(_gravity_left / _gravity_time, 0.0, 1.0) if _gravity_time > 0.0 else 0.0
 
 
 func use_slot(slot: int) -> bool:
@@ -148,6 +191,12 @@ func use(id: StringName) -> bool:
 			_place_decoy()
 		BARRIER:
 			_start_barrier()
+		BLACK_HOLE:
+			_place_black_hole()
+		HIJACK:
+			_start_hijack()
+		GRAVITY:
+			_start_gravity()
 	energy -= get_cost(id)
 	if HELD.has(id):
 		_active = id
@@ -219,7 +268,7 @@ func get_block_reason(id: StringName) -> String:
 		return "nie masz tej zdolności"
 	if not _player.health.is_alive():
 		return "nie żyjesz"
-	if _active == id:
+	if _active == id or (id == GRAVITY and is_gravity_walk()) or (id == HIJACK and get_hijacked() != null):
 		return "trwa"
 	if HELD.has(id) and _active != &"":
 		return "trwa inna zdolność"
@@ -229,6 +278,8 @@ func get_block_reason(id: StringName) -> String:
 		return "za mało psi-energii"
 	if id == TELEKINESIS and _find_tk_target() == null:
 		return "za ciężki" if _tk_heavy else "brak celu pod celownikiem"
+	if id == HIJACK and _find_hijack_target() == null:
+		return "tylko wieżyczki i drony" if _hijack_wrong else "brak maszyny pod celownikiem"
 	return ""
 
 
@@ -245,6 +296,12 @@ func get_cost(id: StringName) -> float:
 			return data.decoy_cost
 		BARRIER:
 			return data.barrier_cost
+		BLACK_HOLE:
+			return data.bh_cost
+		HIJACK:
+			return data.hijack_cost
+		GRAVITY:
+			return data.gravity_cost
 	return 0.0
 
 
@@ -261,6 +318,12 @@ func get_cooldown(id: StringName) -> float:
 			return data.decoy_cooldown
 		BARRIER:
 			return data.barrier_cooldown
+		BLACK_HOLE:
+			return data.bh_cooldown
+		HIJACK:
+			return data.hijack_cooldown
+		GRAVITY:
+			return data.gravity_cooldown
 	return 0.0
 
 
@@ -637,3 +700,93 @@ func _show_wave(origin: Vector3, forward: Vector3, reach: float) -> void:
 
 func _on_enemy_killed(_enemy: Node3D, _killer: Node) -> void:
 	energy = minf(get_data().max_energy, energy + get_data().kill_bonus)
+
+
+# --- czarna dziura ------------------------------------------------------------
+
+## Pole staje tam, gdzie patrzy gracz (najwyżej `bh_range` m, odsunięte od ściany); nad dachem obniżone
+## do `BLACK_HOLE_HEIGHT` nad podłogą, żeby wciągało wrogów stojących pod nim.
+func _place_black_hole() -> void:
+	var data: PsiData = get_data()
+	var camera: Camera3D = _player.camera
+	var origin: Vector3 = camera.global_position
+	var forward: Vector3 = -camera.global_basis.z
+	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
+	var point: Vector3 = origin + forward * data.bh_range
+	var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, point, 1, [_player.get_rid()]))
+	if not hit.is_empty():
+		point = (hit["position"] as Vector3) + (hit["normal"] as Vector3) * BLACK_HOLE_WALL_GAP
+	var floor_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(point,
+			point + Vector3.DOWN * BLACK_HOLE_FLOOR_PROBE, 1, [_player.get_rid()]))
+	if not floor_hit.is_empty():
+		point.y = minf(point.y, (floor_hit["position"] as Vector3).y + BLACK_HOLE_HEIGHT)
+		point.y = maxf(point.y, (floor_hit["position"] as Vector3).y + 1.2)
+	if get_black_hole() != null:
+		_black_hole.queue_free()
+	_black_hole = PsiBlackHole.new()
+	Fx.container().add_child(_black_hole)
+	_black_hole.global_position = point
+	_black_hole.setup(data, Inventory.get_skill_value(BLACK_HOLE))
+	Fx.play_sound(Fx.PSI_PUSH, -4.0, 0.05)
+	_player.add_trauma(0.1)
+
+
+# --- przejęcie maszyny --------------------------------------------------------
+
+## Maszyna najbliżej celownika w stożku i zasięgu, widoczna; `_hijack_wrong` = pod celownikiem jest
+## tylko wróg, którego nie da się przejąć.
+func _find_hijack_target() -> Enemy:
+	var data: PsiData = get_data()
+	var camera: Camera3D = _player.camera
+	var origin: Vector3 = camera.global_position
+	var forward: Vector3 = -camera.global_basis.z
+	var space: PhysicsDirectSpaceState3D = _player.get_world_3d().direct_space_state
+	var best: Enemy = null
+	var best_angle: float = INF
+	_hijack_wrong = false
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or not enemy.is_alive() or enemy.is_hijacked():
+			continue
+		var to_enemy: Vector3 = enemy.get_aim_point() - origin
+		if to_enemy.length() > data.hijack_range:
+			continue
+		var angle: float = rad_to_deg(forward.angle_to(to_enemy))
+		if angle > data.hijack_aim_cone_deg or angle >= best_angle:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(origin, enemy.get_aim_point(), 1,
+				[_player.get_rid(), enemy.get_rid()])
+		if not space.intersect_ray(query).is_empty():
+			continue
+		if not enemy.can_be_hijacked():
+			_hijack_wrong = true
+			continue
+		best = enemy
+		best_angle = angle
+	if best != null:
+		_hijack_wrong = false
+	return best
+
+
+func _start_hijack() -> void:
+	_hijacked = _find_hijack_target()
+	if _hijacked == null:
+		return
+	_hijacked.hijack(Inventory.get_skill_value(HIJACK))
+	var hand: Vector3 = _player.camera.global_position + _player.camera.global_basis * Vector3(0.25, -0.25, -0.5)
+	Fx.tracer(hand, _hijacked.get_aim_point(), COLOR_PSI, 0.03, 0.25)
+	Fx.sparks(_hijacked.get_aim_point(), Vector3.UP, COLOR_PSI, 30, 6.0, 0.05, 0.45)
+	Fx.play_sound(Fx.PSI_JUMP, -3.0, 0.05)
+
+
+# --- zakrzywienie grawitacji --------------------------------------------------
+
+func _start_gravity() -> void:
+	_gravity_time = Inventory.get_skill_value(GRAVITY)
+	_gravity_left = _gravity_time
+	Fx.sparks(_player.global_position + Vector3.UP * 0.1, Vector3.UP, COLOR_PSI, 30, 5.0, 0.05, 0.4)
+	Fx.play_sound(Fx.PSI_JUMP, -3.0, 0.05)
+
+
+func _end_gravity() -> void:
+	_gravity_left = 0.0

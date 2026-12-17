@@ -126,6 +126,8 @@ func _draw() -> void:
 	var center: Vector2 = size * 0.5
 	_draw_speed_lines(center)
 	_draw_damage_vignette()
+	_draw_dead_eye(center)
+	_draw_psi_effects(center)
 	_draw_damage_arcs(center)
 	_draw_hunter_sense()
 	_draw_execution_marks()
@@ -133,6 +135,10 @@ func _draw() -> void:
 	_draw_hit_markers(center)
 	if _player.is_pendulum():
 		_text(center + Vector2(-100, 80), "WAHADŁO", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, COLOR_ACTIVE)
+	var blade: KatanaThrow = _player.katana.get_thrown_blade()
+	if blade != null and _player.current_weapon == _player.katana:
+		_text(center + Vector2(-140, -150), "OSTRZE WRACA" if blade.is_returning() else "[R] PRZYWOŁAJ OSTRZE",
+				HORIZONTAL_ALIGNMENT_CENTER, 280, 16, MeleeWeapon.COLOR_EDGE)
 	if _player.is_slingshot_ready():
 		_text(center + Vector2(-100, 104), "PROCA", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color(1.0, 0.6, 0.25))
 	for hook: GrappleHook in _player.get_hooks():
@@ -572,6 +578,55 @@ func _draw_damage_vignette() -> void:
 	_draw_vignette(COLOR_DAMAGE, strength)
 
 
+## Martwe oko: chłodna winieta i napis, gdy czas zwalnia.
+func _draw_dead_eye(center: Vector2) -> void:
+	var strength: float = _player.get_dead_eye_strength()
+	if strength <= 0.01:
+		return
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.25, 0.45, 0.75, 0.1 * strength))
+	_draw_vignette(Color(0.35, 0.65, 1.0), strength * 2.6)
+	_text(Vector2(center.x - 150.0, 90.0), "MARTWE OKO", HORIZONTAL_ALIGNMENT_CENTER, 300, 22,
+			Color(0.55, 0.85, 1.0, strength))
+
+
+## Psionika progu III: chodzenie po ścianie (licznik, fioletowa winieta) i przejęta maszyna (znacznik z czasem).
+func _draw_psi_effects(center: Vector2) -> void:
+	var psi: PsiAbilities = _player.psi
+	if psi.is_gravity_walk():
+		if _player.is_wall_walking():
+			_draw_vignette(COLOR_PSI, 0.8)
+		_text(Vector2(center.x - 150.0, 118.0), "GRAWITACJA %.1f s" % psi.get_gravity_left(),
+				HORIZONTAL_ALIGNMENT_CENTER, 300, 18, COLOR_PSI)
+	var machine: Enemy = psi.get_hijacked()
+	if machine == null:
+		return
+	var camera: Camera3D = _player.camera
+	var point: Vector3 = machine.get_aim_point() + Vector3.UP * 0.9
+	if not camera.is_position_behind(point):
+		var pos: Vector2 = camera.unproject_position(point)
+		draw_arc(pos, 16.0, -PI * 0.5, -PI * 0.5 + TAU * machine.get_hijack_ratio(), 32, COLOR_PSI, 3.0, true)
+		_text(pos + Vector2(-100, -24), "PRZEJĘTA · %.1f s" % machine.get_hijack_left(), HORIZONTAL_ALIGNMENT_CENTER,
+				200, 15, COLOR_PSI)
+	var target: Enemy = machine.get_ally_target()
+	if target != null and not camera.is_position_behind(target.get_aim_point()):
+		var tpos: Vector2 = camera.unproject_position(target.get_aim_point())
+		draw_line(tpos + Vector2(-9, -9), tpos + Vector2(9, 9), COLOR_PSI, 2.0, true)
+		draw_line(tpos + Vector2(-9, 9), tpos + Vector2(9, -9), COLOR_PSI, 2.0, true)
+
+
+## Wypełnienie slotu zdolności działającej przez czas (0 = nie działa).
+func _timed_ratio(psi: PsiAbilities, id: StringName) -> float:
+	if id == PsiAbilities.GRAVITY:
+		return psi.get_gravity_ratio()
+	if id == PsiAbilities.HIJACK:
+		var machine: Enemy = psi.get_hijacked()
+		return machine.get_hijack_ratio() if machine != null else 0.0
+	if id == PsiAbilities.BLACK_HOLE:
+		var hole: PsiBlackHole = psi.get_black_hole()
+		return hole.get_time_left() / psi.get_data().bh_duration if hole != null else 0.0
+	return 0.0
+
+
 func _draw_vignette(base: Color, strength: float) -> void:
 	if strength <= 0.01:
 		return
@@ -652,9 +707,12 @@ func _draw_psi() -> void:
 			_text(box.position + Vector2(10, 26), "[%s] —" % SLOT_KEYS[slot], HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
 					COLOR_IDLE)
 			continue
-		if psi.get_active() == id:
-			# Trzymana zdolność: jasne wypełnienie z pozostałym czasem i liczbą złapanych pocisków.
-			draw_rect(Rect2(box.position, Vector2(box.size.x * psi.get_active_ratio(), box.size.y)), Color(COLOR_PSI, 0.45))
+		var timed: float = _timed_ratio(psi, id)
+		if psi.get_active() == id or timed > 0.0:
+			# Trzymana (albo działająca z czasem) zdolność: jasne wypełnienie z pozostałym czasem i liczbą
+			# złapanych pocisków.
+			var fill: float = timed if timed > 0.0 else psi.get_active_ratio()
+			draw_rect(Rect2(box.position, Vector2(box.size.x * fill, box.size.y)), Color(COLOR_PSI, 0.45))
 			draw_rect(box, Color.WHITE, false, 2.0)
 			var active_label: String = "[%s] %s" % [SLOT_KEYS[slot], PsiAbilities.SHORT_NAMES.get(id, String(id)) as String]
 			if id == PsiAbilities.BARRIER:

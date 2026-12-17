@@ -20,6 +20,9 @@ const HOLD_FOLLOW: float = 12.0
 const HOLD_MAX_SPEED: float = 25.0
 ## Rzucony wróg rani się (i to, w co uderzy) od tej prędkości uderzenia w górę (m/s).
 const THROW_MIN_IMPACT_SPEED: float = 6.0
+## Przejęcie (psionika): kolor oka i strzałów przejętej maszyny, odstęp szukania celu.
+const COLOR_HIJACK := Color(0.78, 0.5, 1.0)
+const HIJACK_RETARGET: float = 0.2
 
 @export_group("Stats")
 @export var max_health: float = 120.0
@@ -83,6 +86,10 @@ var _thrown: bool = false
 var _hold_target: Vector3 = Vector3.ZERO
 ## Wabik, z którym wróg teraz walczy (null = gracz).
 var _decoy: PsiDecoy
+## Przejęcie: pozostały czas (0 = własna maszyna), wróg, w którego teraz celuje.
+var _hijack_left: float = 0.0
+var _hijack_duration: float = 0.0
+var _ally_target: Enemy
 
 
 func _ready() -> void:
@@ -222,6 +229,28 @@ func apply_push(impulse: Vector3, stun: float, damage: float) -> void:
 	_set_eye_glow(1.0, Color(0.78, 0.5, 1.0))
 
 
+## Czarna dziura: wróg leci z prędkością `pull` bez AI (jak po odrzucie); wołane co klatkę, nadpisuje lot.
+## Wysokość upadku liczy się od miejsca, w którym pole go złapało. `damage` > 0 = obrażenia tej klatki.
+func apply_pull(pull: Vector3, stun: float, damage: float = 0.0) -> void:
+	if not is_alive() or _held:
+		return
+	_alert()
+	if damage > 0.0:
+		var point: Vector3 = get_aim_point()
+		Fx.damage_number(point, damage, false)
+		_health.take_damage(damage, point)
+		if not _health.is_alive():
+			_die(pull)
+			return
+	if knockback_resist >= 1.0:
+		return
+	_stop_firing()
+	if _stun_left <= 0.0:
+		_knock_start_y = global_position.y
+	_knock_velocity = pull * (1.0 - knockback_resist)
+	_stun_left = maxf(_stun_left, stun)
+
+
 func is_stunned() -> bool:
 	return _stun_left > 0.0
 
@@ -272,18 +301,153 @@ func is_targeting_decoy() -> bool:
 	return _decoy != null and is_instance_valid(_decoy) and _decoy.is_active()
 
 
-## Stopy celu: wabik albo gracz.
+## Stopy celu: przejęta maszyna celuje we wroga, inne w wabik albo gracza.
 func _target_pos() -> Vector3:
+	if _has_ally_target():
+		return _ally_target.get_aim_point() - Vector3(0, 1.1, 0)
 	return _decoy.global_position if is_targeting_decoy() else _player.global_position
 
 
-## Oko celu (linia wzroku): wabik albo kamera gracza.
+## Oko celu (linia wzroku): wróg (przejęcie), wabik albo kamera gracza.
 func _target_eye() -> Vector3:
+	if _has_ally_target():
+		return _ally_target.get_aim_point()
 	return _decoy.get_eye() if is_targeting_decoy() else _player.camera.global_position
 
 
 func _target_velocity() -> Vector3:
+	if _has_ally_target():
+		return _ally_target.velocity
 	return Vector3.ZERO if is_targeting_decoy() else _player.velocity
+
+
+# --- przejęcie (psionika) -----------------------------------------------------
+
+## Czy psionik może przejąć tę maszynę (wieżyczka, dron).
+func can_be_hijacked() -> bool:
+	return false
+
+
+func is_hijacked() -> bool:
+	return _hijack_left > 0.0 and is_alive()
+
+
+func get_hijack_left() -> float:
+	return _hijack_left if is_alive() else 0.0
+
+
+func get_hijack_ratio() -> float:
+	return clampf(_hijack_left / _hijack_duration, 0.0, 1.0) if _hijack_duration > 0.0 else 0.0
+
+
+## Wróg, w którego celuje przejęta maszyna (null = nikt).
+func get_ally_target() -> Enemy:
+	return _ally_target if _has_ally_target() else null
+
+
+## Maszyna przez `duration` s strzela do innych wrogów (nigdy do gracza), potem się przeciąża i wybucha.
+func hijack(duration: float) -> void:
+	if not is_alive():
+		return
+	_hijack_left = duration
+	_hijack_duration = duration
+	_ally_target = null
+	_decoy = null
+	_stop_firing()
+	is_alert = true
+	_unseen_time = 0.0
+	_sees_player = false
+	_sight_timer = 0.0
+	_fire_cooldown = 0.3
+	_eye_color = COLOR_HIJACK
+	_set_eye_glow(0.6)
+
+
+func _has_ally_target() -> bool:
+	return _hijack_left > 0.0 and _ally_target != null and is_instance_valid(_ally_target) \
+			and _ally_target.is_alive()
+
+
+## Co klatkę zamiast zwykłego wzroku: odliczanie do przeciążenia i najbliższy widoczny wróg jako cel.
+func _update_hijack(delta: float) -> void:
+	_hijack_left -= delta
+	if _hijack_left <= 0.0:
+		_overload()
+		return
+	_sight_timer -= delta
+	if _sight_timer > 0.0 and _has_ally_target():
+		return
+	_sight_timer = HIJACK_RETARGET
+	_ally_target = _find_ally_target()
+	_sees_player = _ally_target != null
+	_unseen_time = 0.0
+	is_alert = true
+
+
+func _find_ally_target() -> Enemy:
+	var eye: Vector3 = _get_eye_position()
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var best: Enemy = null
+	var best_dist: float = track_range
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or enemy == self or not enemy.is_alive() or enemy.is_hijacked():
+			continue
+		var dist: float = eye.distance_to(enemy.get_aim_point())
+		if dist >= best_dist:
+			continue
+		var query := PhysicsRayQueryParameters3D.create(eye, enemy.get_aim_point(), 1, [get_rid(), enemy.get_rid()])
+		if not space.intersect_ray(query).is_empty():
+			continue
+		best = enemy
+		best_dist = dist
+	return best
+
+
+## Strzał przejętej maszyny: trafia części innych wrogów (× `hijack_damage_mult`), gracza nigdy.
+func _shoot_ally() -> void:
+	var from: Vector3 = _muzzle.global_position
+	var dir: Vector3 = Fx.random_in_cone(_shot_direction(from), deg_to_rad(base_spread_deg))
+	var end: Vector3 = from + dir * 150.0
+	var exclude: Array[RID] = [get_rid()]
+	for part: EnemyPart in _parts.values():
+		exclude.append(part.get_rid())
+	var query := PhysicsRayQueryParameters3D.create(from, end, 1 | 8, exclude)
+	query.collide_with_areas = true
+	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		end = hit["position"] as Vector3
+		var part := hit["collider"] as EnemyPart
+		if part != null and part.get_enemy() != self:
+			part.apply_hit(shot_damage * Inventory.get_psi_data().hijack_damage_mult, end, -dir, dir, 2.0)
+		else:
+			Fx.sparks(end, hit["normal"] as Vector3, COLOR_HIJACK, 6, 4.0, 0.035, 0.25)
+	Fx.tracer(from, end, COLOR_HIJACK, 0.03, 0.1)
+	Fx.flash_light(from, COLOR_HIJACK, 2.5, 5.0, 0.06)
+	Fx.play_sound_3d(Fx.ENEMY_SHOT, from, -2.0, 0.06)
+
+
+## Koniec przejęcia: maszyna się przeciąża i wybucha (rani i odrzuca wrogów obok; łup jak po zabiciu).
+func _overload() -> void:
+	var data: PsiData = Inventory.get_psi_data()
+	var center: Vector3 = get_aim_point()
+	_hijack_left = 0.0
+	_ally_target = null
+	for node: Node in get_tree().get_nodes_in_group("enemies"):
+		var enemy := node as Enemy
+		if enemy == null or enemy == self or not enemy.is_alive():
+			continue
+		var offset: Vector3 = enemy.get_aim_point() - center
+		var dist: float = offset.length()
+		if dist > data.hijack_blast_radius:
+			continue
+		var falloff: float = lerpf(1.0, 0.5, dist / data.hijack_blast_radius)
+		var away := Vector3(offset.x, 0.0, offset.z)
+		away = away.normalized() if away.length_squared() > 0.01 else Vector3.FORWARD
+		enemy.apply_push(away * 9.0 + Vector3.UP * 4.0, 0.8, data.hijack_blast_damage * falloff)
+	Fx.sparks(center, Vector3.UP, COLOR_HIJACK, 50, 14.0, 0.08, 0.6)
+	Fx.flash_light(center, COLOR_HIJACK, 14.0, data.hijack_blast_radius * 3.0, 0.35)
+	_die(Vector3.UP * 4.0)
 
 
 ## Alarm z zewnątrz (np. od towarzysza ze stada).
@@ -405,6 +569,9 @@ func get_sight_range() -> float:
 
 
 func _update_sight(delta: float) -> void:
+	if _hijack_left > 0.0:
+		_update_hijack(delta)
+		return
 	_sight_timer -= delta
 	if _sight_timer > 0.0:
 		return
@@ -467,6 +634,9 @@ func _stop_firing() -> void:
 
 
 func _shoot() -> void:
+	if is_hijacked():
+		_shoot_ally()
+		return
 	var from: Vector3 = _muzzle.global_position
 	var spread: float = base_spread_deg + spread_per_speed_deg * _target_velocity().length()
 	var dir: Vector3 = Fx.random_in_cone(_shot_direction(from), deg_to_rad(spread))
@@ -555,6 +725,9 @@ func _respawn() -> void:
 	_thrown = false
 	collision_mask = 1
 	_decoy = null
+	_hijack_left = 0.0
+	_ally_target = null
+	_eye_color = COLOR_ELITE if is_elite else COLOR_CYAN
 	is_armed = true
 	is_alert = false
 	_fire_cooldown = 1.0

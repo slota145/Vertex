@@ -11,6 +11,7 @@ extends Weapon
 ## Ładowany cios (`melee_charged`: trzymanie po cięciu ładuje potężny cios),
 ## Egzekucja (`melee_execute`: rozbrojony albo ledwo żywy wróg ginie od jednego cięcia)
 ## i Łańcuch (`melee_chain`: po zabiciu następne cięcie doskakuje daleko i obraca kamerę do celu).
+## Rzut kataną (`melee_throw`): przeładowanie rzuca ostrze jak bumerang (`KatanaThrow`), ponowne przywołuje.
 ## Cięcie trafia w część wroga najbliższą celownikowi, więc da się celować w głowę
 ## albo odcinać ramiona. Model w dłoni złożony z brył (do czasu modelu z Blendera).
 
@@ -24,6 +25,9 @@ signal executed(enemy: Enemy)
 signal chain_started(target: Enemy)
 ## Ładowany cios: wypuszczony (moc = mnożnik obrażeń).
 signal charged_strike(power: float)
+## Rzut kataną: ostrze wyleciało / wróciło do dłoni.
+signal thrown()
+signal throw_caught()
 
 const HIT_MASK: int = 8
 const COLOR_STEEL := Color(0.78, 0.8, 0.83)
@@ -61,6 +65,13 @@ const CHAIN_SPEED_MULT: float = 1.3
 const CHAIN_TURN_RATE: float = 18.0
 ## Najdłuższy czas doskoku (`Player.apply_lunge` ucina dłuższe).
 const LUNGE_MAX_TIME: float = 0.38
+## Rzut kataną: zasięg wg poziomu perku, prędkość lotu i powrotu, mnożnik obrażeń części (łatwo odcina),
+## przerwa po złapaniu.
+const THROW_RANGE: Array[float] = [0.0, 16.0, 20.0, 25.0]
+const THROW_SPEED: float = 32.0
+const THROW_RETURN_SPEED: float = 40.0
+const THROW_PART_MULT: float = 2.5
+const THROW_COOLDOWN: float = 0.35
 
 ## Pozy: pozycja dłoni, kierunek ostrza, kierunek, w który patrzy krawędź tnąca.
 const IDLE_POSE: Array[Vector3] = [Vector3(0.3, -0.36, -0.5), Vector3(-0.3, 0.65, -0.7), Vector3(-0.2, 0.0, -1.0)]
@@ -117,6 +128,9 @@ var _chain_left: float = 0.0
 var _chain_target: Enemy
 var _edge_material: StandardMaterial3D
 var _charge_sound: AudioStreamPlayer
+var _thrown: KatanaThrow
+var _throw_cooldown: float = 0.0
+var _reload_was_pressed: bool = false
 
 
 func _process(delta: float) -> void:
@@ -148,10 +162,25 @@ func tick(delta: float) -> void:
 	_riposte_left -= delta
 	_chain_left -= delta
 	_fire_queue -= delta
+	_throw_cooldown -= delta
 	var fire_pressed: bool = Input.is_action_pressed("fire")
 	if fire_pressed and not _fire_was_pressed:
 		_fire_queue = FIRE_BUFFER
 	_fire_was_pressed = fire_pressed
+	# Rzut kataną pod przeładowaniem (katana nie przeładowuje); ostrze w locie: R przywołuje, reszta czeka.
+	var reload_pressed: bool = Input.is_action_pressed("reload")
+	var reload_edge: bool = reload_pressed and not _reload_was_pressed
+	_reload_was_pressed = reload_pressed
+	if is_thrown():
+		is_aiming = false
+		_parry_left = 0.0
+		_fire_queue = 0.0
+		if reload_edge:
+			_thrown.recall()
+		return
+	if reload_edge and can_throw():
+		_throw()
+		return
 	if _charge_t >= 0.0 and Input.is_action_pressed("aim"):
 		_cancel_charge()
 	is_aiming = Input.is_action_pressed("aim") and _swing_t < 0.0 and _air_t < 0.0
@@ -191,6 +220,7 @@ func equip() -> void:
 	super.equip()
 	_raise = 1.0
 	_swing_t = -1.0
+	_pivot.visible = not is_thrown()
 
 
 func unequip() -> void:
@@ -256,6 +286,33 @@ func get_execution_targets() -> Array[Enemy]:
 		if point.distance_to(_camera.global_position) <= reach and not _camera.is_position_behind(point):
 			targets.append(enemy)
 	return targets
+
+
+## Rzut kataną: ostrze jest w locie (bez cięć i bloku, dopóki nie wróci).
+func is_thrown() -> bool:
+	return _thrown != null and is_instance_valid(_thrown)
+
+
+func get_thrown_blade() -> KatanaThrow:
+	return _thrown if is_thrown() else null
+
+
+func can_throw() -> bool:
+	return Inventory.get_skill_level(&"melee_throw") > 0 and not is_thrown() and _throw_cooldown <= 0.0 \
+			and _swing_t < 0.0 and _air_t < 0.0 and _charge_t < 0.0
+
+
+## Punkt, do którego wraca rzucone ostrze (dłoń przed kamerą).
+func get_catch_point() -> Vector3:
+	return _camera.global_position + _camera.global_basis * Vector3(0.3, -0.35, -0.4)
+
+
+## Cięcie rzuconym ostrzem (woła `KatanaThrow`): pełne obrażenia × wartość perku, części odpadają łatwo.
+func throw_hit(part: EnemyPart, point: Vector3, direction: Vector3) -> void:
+	var damage: float = data.damage * maxf(1.0, Inventory.get_skill_value(&"melee_throw"))
+	_cut(part, damage, point, -direction, direction, data.impact_force, data.part_damage_mult * THROW_PART_MULT)
+	Fx.sparks(point, -direction, COLOR_SPARK, 26, 9.0, 0.05, 0.4)
+	Fx.play_sound_3d(Fx.KATANA_HIT, point, -2.0, 0.08)
 
 
 ## Czy trwa okno idealnej parady.
@@ -362,6 +419,33 @@ func _closest_part(enemy: Enemy, point: Vector3) -> EnemyPart:
 			best_dist = dist
 			best = part
 	return best
+
+
+func _throw() -> void:
+	var level: int = clampi(Inventory.get_skill_level(&"melee_throw"), 0, THROW_RANGE.size() - 1)
+	var forward: Vector3 = -_camera.global_basis.z
+	var origin: Vector3 = _camera.global_position + _camera.global_basis * Vector3(0.25, -0.2, -0.6)
+	_thrown = KatanaThrow.new()
+	Fx.container().add_child(_thrown)
+	var exclude: Array[RID] = [_player.get_rid()]
+	_thrown.setup(self, origin, forward, THROW_RANGE[level], THROW_SPEED, THROW_RETURN_SPEED, exclude)
+	_thrown.caught.connect(_on_throw_caught)
+	_pivot.visible = false
+	_cancel_charge()
+	_chain_target = null
+	Fx.play_sound(Fx.KATANA_THROW, -2.0, 0.06)
+	_player.add_trauma(0.1)
+	thrown.emit()
+
+
+func _on_throw_caught() -> void:
+	_thrown = null
+	_throw_cooldown = THROW_COOLDOWN
+	_pivot.visible = true
+	_raise = 0.6
+	if visible:
+		Fx.play_sound(Fx.KATANA_BLOCK, -10.0, 0.1)
+	throw_caught.emit()
 
 
 func _start_air_slash() -> void:

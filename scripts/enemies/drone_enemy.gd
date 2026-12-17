@@ -124,6 +124,10 @@ func _can_fire() -> bool:
 	return mode == Mode.COMBAT and is_armed and _sees_player
 
 
+func can_be_hijacked() -> bool:
+	return is_alive() and is_armed and (mode == Mode.PATROL or mode == Mode.COMBAT)
+
+
 func _part_kills(part: EnemyPart) -> bool:
 	return part.part_name == &"sensor"
 
