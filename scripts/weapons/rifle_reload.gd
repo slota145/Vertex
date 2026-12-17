@@ -17,10 +17,10 @@ const BOLT_BACK: float = 0.085
 ## Dociągnięcie zamka za zaczep (ułamek skoku) przed puszczeniem.
 const BOLT_OVERPULL: float = 1.08
 ## Przechył broni do wymiany magazynka (lewy bok i spód do gracza) i do rączki zamka.
-const TILT_POS := Vector3(-0.08, 0.13, -0.03)
-const TILT_ROT := Vector3(6.0, 12.0, -32.0)
-const TILT_KNOB_POS := Vector3(-0.07, 0.12, -0.02)
-const TILT_KNOB_ROT := Vector3(4.0, 10.0, -42.0)
+const TILT_POS := Vector3(-0.08, 0.12, -0.1)
+const TILT_ROT := Vector3(6.0, 30.0, -32.0)
+const TILT_KNOB_POS := Vector3(-0.07, 0.11, -0.09)
+const TILT_KNOB_ROT := Vector3(4.0, 28.0, -42.0)
 ## Magazynek pod gniazdem, przechylony do wsunięcia (najpierw przód).
 const MAG_BELOW := Vector3(0.0, -0.13, -0.015)
 const MAG_BELOW_ROT := Vector3(12.0, 0.0, 0.0)
