@@ -63,7 +63,6 @@ func _run() -> void:
 			hit.position = part.global_position
 			hit.damage = 0.0
 			hit.part_destroyed = true
-			part.destroyed = true
 			enemy.on_part_hit(part, hit, Vector3.UP, Vector3.ZERO)
 			await _frames(20)
 			await _shot("%s_damage_%s" % [kind, part.part_name])
