@@ -428,6 +428,15 @@ def ground_pound() -> np.ndarray:
     return boom + crack + rubble
 
 
+def bolt_release() -> np.ndarray:
+    """Zamek zwolniony z zaczepu: krótkie szurnięcie i ciężkie metaliczne kłapnięcie."""
+    d = 0.3
+    t = t_axis(d)
+    slide = highpass(lowpass(noise(d), 4000), 600) * env(t, 0.012) * 0.35
+    clang = np.concatenate([np.zeros(int(SR * 0.035)), metal_clang(d, 620, 0.05)])[: len(t)]
+    return slide + click(d, 0.035, 900) * 1.3 + clang * 0.5
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -468,3 +477,4 @@ if __name__ == "__main__":
     save("katana_execute", katana_execute(), 0.85)
     save("slingshot", slingshot(), 0.75)
     save("ground_pound", ground_pound(), 0.95)
+    save("bolt_release", bolt_release(), 0.75)

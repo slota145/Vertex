@@ -43,6 +43,7 @@ const KATANA_HEAVY: AudioStream = preload("res://assets/audio/sfx/katana_heavy.w
 const KATANA_EXECUTE: AudioStream = preload("res://assets/audio/sfx/katana_execute.wav")
 const SLINGSHOT: AudioStream = preload("res://assets/audio/sfx/slingshot.wav")
 const GROUND_POUND: AudioStream = preload("res://assets/audio/sfx/ground_pound.wav")
+const BOLT_RELEASE: AudioStream = preload("res://assets/audio/sfx/bolt_release.wav")
 
 const MAX_DECALS: int = 80
 

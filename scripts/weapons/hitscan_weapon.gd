@@ -4,7 +4,7 @@ extends Weapon
 ## Obsługuje ogień, amunicję, przeładowanie, celowanie (ADS), rozrzut i odrzut.
 ## Karabin (`kind` &"rifle") i strzelba (&"shotgun": śrut `pellets`, spadek obrażeń z odległością,
 ## przeładowanie po jednym naboju, odrzut gracza w powietrzu). Zapas amunicji wg `WeaponData.ammo_type`.
-## Model w dłoni jest na razie złożony z brył (do czasu modelu z Blendera).
+## Karabin w dłoni to model z Blendera z ruchomymi częściami (`RifleViewmodel`); strzelba jest na razie z brył.
 
 signal fired
 signal ammo_changed(in_magazine: int, reserve: int)
@@ -38,6 +38,11 @@ const COLOR_RICOCHET := Color(1.0, 0.92, 0.55)
 ## Pozycja przy celowaniu: kropka kolimatora (y = 0.1 w modelu) ląduje na środku ekranu.
 @export var ads_position: Vector3 = Vector3(0.0, -0.075, -0.3)
 @export var model_scale: float = 0.75
+## Obrót modelu przy biodrze (stopnie; y > 0 kieruje lufę w stronę środka ekranu).
+@export var hip_rotation_deg: Vector3 = Vector3.ZERO
+## Osobny pionowy FOV broni w dłoni (0 = jak kamera): model nie rozciąga się przy szerokim
+## i zmiennym FOV kamery (prędkość, celowanie). Skala x/y przestrzeni modelu = tan(fov/2) / tan(vm/2).
+@export var viewmodel_fov: float = 0.0
 
 var ammo_in_magazine: int = 0
 ## Zapas amunicji poza magazynkiem: trzyma go `Inventory` (zapisywany, kupowany u handlarza).
@@ -55,11 +60,18 @@ var _base_data: WeaponData
 var _cooldown: float = 0.0
 var _reload_left: float = 0.0
 var _base_position: Vector3 = Vector3.ZERO
+var _base_rotation: Vector3 = Vector3.ZERO
 var _kick: float = 0.0
+## Przechył i odchylenie modelu przy strzale (losowe, wygasają jak `_kick`).
+var _kick_tilt: Vector2 = Vector2.ZERO
 var _sway: Vector2 = Vector2.ZERO
 var _bob_time: float = 0.0
 var _flash_time: float = 0.0
+## Przestrzeń modelu ze skalą osobnego FOV (`viewmodel_fov`), rodzic `_model`.
+var _view_space: Node3D
 var _model: Node3D
+## Karabin: model z ruchomymi częściami (zamek, pokrywa, spust, magazynek).
+var _viewmodel: RifleViewmodel
 var _muzzle: Node3D
 var _ejector: Node3D
 var _flash: MeshInstance3D
@@ -130,6 +142,11 @@ func unequip() -> void:
 	super.unequip()
 	is_reloading = false
 	reload_progress = 0.0
+
+
+## Model karabinu z ruchomymi częściami (null dla strzelby).
+func get_viewmodel() -> RifleViewmodel:
+	return _viewmodel
 
 
 func get_display_name() -> String:
@@ -210,6 +227,8 @@ func _fire() -> void:
 	if randf() >= Inventory.get_skill_value(&"gun_thrifty"):
 		ammo_in_magazine -= 1
 	_cooldown = 60.0 / data.fire_rate_rpm
+	if _viewmodel != null:
+		_viewmodel.on_fired(_cooldown, ammo_in_magazine == 0)
 
 	var from: Vector3 = _camera.global_position
 	var forward: Vector3 = -_camera.global_basis.z
@@ -244,7 +263,9 @@ func _fire() -> void:
 	_player.apply_recoil(data.recoil_pitch_deg * recoil_mult * randf_range(0.85, 1.15),
 			data.recoil_yaw_deg * recoil_mult * randf_range(-1.0, 1.0), data.recoil_recovery)
 	_player.add_trauma(data.shake_per_shot * (0.5 if is_aiming else 1.0))
-	_kick += data.viewmodel_kick * (0.6 if is_aiming else 1.0)
+	var kick_mult: float = 0.6 if is_aiming else 1.0
+	_kick += data.viewmodel_kick * kick_mult
+	_kick_tilt += Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 1.0)) * data.viewmodel_kick * 0.5 * kick_mult
 	fired.emit()
 	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
 
@@ -424,8 +445,14 @@ func _update_viewmodel(delta: float) -> void:
 		_flash_light.light_energy = 0.0
 
 	_kick = lerpf(_kick, 0.0, 1.0 - exp(-16.0 * delta))
+	_kick_tilt = _kick_tilt.lerp(Vector2.ZERO, 1.0 - exp(-12.0 * delta))
 	var target: Vector3 = ads_position if is_aiming else hip_position
 	_base_position = _base_position.lerp(target, 1.0 - exp(-14.0 * delta))
+	var target_rotation: Vector3 = Vector3.ZERO if is_aiming else hip_rotation_deg * (PI / 180.0)
+	_base_rotation = _base_rotation.lerp(target_rotation, 1.0 - exp(-14.0 * delta))
+	if viewmodel_fov > 0.0:
+		var k: float = tan(deg_to_rad(_camera.fov) * 0.5) / tan(deg_to_rad(viewmodel_fov) * 0.5)
+		_view_space.scale = Vector3(k, k, 1.0)
 
 	var look: Vector2 = _player.consume_look_delta()
 	var sway_strength: float = 0.25 if is_aiming else 1.0
@@ -442,14 +469,30 @@ func _update_viewmodel(delta: float) -> void:
 		_pump_time = maxf(0.0, _pump_time - delta)
 		_pump_node.position.z = sin(_pump_time / 0.18 * PI) * 0.09
 	var reload_dip: float = sin(reload_progress * PI) if is_reloading else 0.0
+	# Karabin (z kolbą) przy przeładowaniu głównie się przechyla, żeby kolba nie wjechała w kadr.
+	var dip_pitch: float = 0.12 if _viewmodel != null else 0.6
 	_model.position = _base_position + bob + Vector3(_sway.x, _sway.y - reload_dip * 0.08, _kick)
-	_model.rotation = Vector3(_kick * 2.2 - reload_dip * 0.6, _sway.x * 2.0, -_sway.x * 1.5 + reload_dip * 0.5)
+	_model.rotation = _base_rotation + Vector3(_kick * 2.2 - reload_dip * dip_pitch, _sway.x * 2.0 + _kick_tilt.y,
+			-_sway.x * 1.5 + reload_dip * 0.5 + _kick_tilt.x)
+	if _viewmodel != null:
+		_viewmodel.animate(delta, _magazine_display_ratio(), visible and Input.is_action_pressed("fire"),
+				reload_progress if is_reloading else -1.0)
+
+
+## Pasek na magazynku: w trakcie przeładowania (po wsunięciu nowego) pokazuje to, co w nim będzie.
+func _magazine_display_ratio() -> float:
+	var rounds: int = ammo_in_magazine
+	if is_reloading and reload_progress >= RifleViewmodel.RELOAD_MAG_IN.x:
+		rounds = mini(data.magazine_size, ammo_in_magazine + reserve_ammo)
+	return float(rounds) / float(maxi(1, data.magazine_size))
 
 
 func _build_model() -> void:
+	_view_space = Node3D.new()
+	add_child(_view_space)
 	_model = Node3D.new()
 	_model.scale = Vector3.ONE * model_scale
-	add_child(_model)
+	_view_space.add_child(_model)
 	var graphite: StandardMaterial3D = _mat(COLOR_GRAPHITE, 0.6)
 	var dark: StandardMaterial3D = _mat(COLOR_DARK, 0.5)
 	var orange: StandardMaterial3D = _mat(COLOR_ORANGE, 0.7)
@@ -463,29 +506,10 @@ func _build_model() -> void:
 		_build_shotgun(graphite, dark, orange, core)
 		_add_flash()
 		return
-	_box(Vector3(0.07, 0.1, 0.42), Vector3(0, 0, -0.05), graphite)          # komora
-	_box(Vector3(0.075, 0.08, 0.2), Vector3(0, 0.005, -0.32), graphite)     # łoże
-	_box(Vector3(0.077, 0.014, 0.12), Vector3(0, 0.03, -0.32), orange)      # akcent
-	_box(Vector3(0.032, 0.032, 0.22), Vector3(0, 0.02, -0.5), dark)         # lufa
-	_box(Vector3(0.05, 0.05, 0.05), Vector3(0, 0.02, -0.62), dark)          # hamulec wylotowy
-	_box(Vector3(0.05, 0.16, 0.07), Vector3(0, -0.12, -0.12), dark, Vector3(0.18, 0, 0))   # magazynek
-	_box(Vector3(0.045, 0.12, 0.06), Vector3(0, -0.1, 0.08), dark, Vector3(-0.3, 0, 0))    # chwyt
-	_box(Vector3(0.05, 0.08, 0.18), Vector3(0, -0.03, 0.25), graphite)      # kolba
-	_box(Vector3(0.052, 0.015, 0.1), Vector3(0, -0.06, 0.28), orange)       # akcent kolby
-	# Kolimator: cienka ramka z kropką, przez którą widać cel.
-	_box(Vector3(0.05, 0.012, 0.07), Vector3(0, 0.056, -0.04), dark)        # podstawa
-	_box(Vector3(0.005, 0.05, 0.005), Vector3(-0.026, 0.085, -0.06), dark)  # słupki ramki
-	_box(Vector3(0.005, 0.05, 0.005), Vector3(0.026, 0.085, -0.06), dark)
-	_box(Vector3(0.057, 0.005, 0.005), Vector3(0, 0.11, -0.06), dark)       # górna belka
-	_box(Vector3(0.008, 0.008, 0.002), Vector3(0, 0.1, -0.06), core)        # kropka
-	_box(Vector3(0.074, 0.03, 0.06), Vector3(0, -0.005, 0.02), core)        # rdzeń energii
-
-	_muzzle = Node3D.new()
-	_muzzle.position = Vector3(0, 0.02, -0.66)
-	_model.add_child(_muzzle)
-	_ejector = Node3D.new()
-	_ejector.position = Vector3(0.05, 0.03, -0.06)
-	_model.add_child(_ejector)
+	_viewmodel = RifleViewmodel.new()
+	_model.add_child(_viewmodel)
+	_muzzle = _viewmodel.get_muzzle()
+	_ejector = _viewmodel.get_ejector()
 	_add_flash()
 
 
@@ -536,7 +560,7 @@ func _add_flash() -> void:
 	flash_mat.albedo_texture = Fx.get_flash_texture()
 	flash_mat.albedo_color = Color(1.0, 0.75, 0.35)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.42, 0.42) if kind == &"shotgun" else Vector2(0.28, 0.28)
+	quad.size = Vector2(0.42, 0.42) if kind == &"shotgun" else Vector2(0.24, 0.24)
 	quad.material = flash_mat
 	_flash = MeshInstance3D.new()
 	_flash.mesh = quad

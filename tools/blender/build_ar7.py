@@ -62,12 +62,13 @@ MAT = {}
 
 
 def setup_materials() -> None:
-	MAT["graphite"] = make_mat("graphite", "3b3e44", 0.45, 0.42)
-	MAT["graphite_dark"] = make_mat("graphite_dark", "2a2c31", 0.5, 0.45)
-	MAT["polymer"] = make_mat("polymer", "33363b", 0.0, 0.68)
+	# Niski metallic: w grze bez sond odbić (wnętrza) metal wychodzi czarny.
+	MAT["graphite"] = make_mat("graphite", "484c53", 0.2, 0.45)
+	MAT["graphite_dark"] = make_mat("graphite_dark", "33363c", 0.25, 0.45)
+	MAT["polymer"] = make_mat("polymer", "3b3e44", 0.0, 0.66)
 	MAT["polymer_light"] = make_mat("polymer_light", "4c4f55", 0.0, 0.62)
-	MAT["steel"] = make_mat("steel", "3a3c41", 0.8, 0.34)
-	MAT["steel_bright"] = make_mat("steel_bright", "8a8e96", 0.9, 0.28)
+	MAT["steel"] = make_mat("steel", "4a4d53", 0.55, 0.34)
+	MAT["steel_bright"] = make_mat("steel_bright", "9a9ea6", 0.6, 0.3)
 	MAT["recess"] = make_mat("recess", "17181b", 0.2, 0.7)
 	MAT["orange"] = make_mat("orange", "e8641a", 0.0, 0.5)
 	MAT["glow"] = make_mat("glow", "ff8a2a", 0.0, 0.4, emit=6.0)
@@ -526,8 +527,9 @@ def build() -> dict:
 	finish(dc_obj, 0.0006)
 	finish(rib, 0.0004)
 	dust = merge([dc_obj, rib], "dust_cover")
-	dust.location = (0.0214, 0.0, 0.0)
-	recenter(dust, Vector((0.0214, (wy0 + wy1) / 2.0, wz0 - 0.0025)))
+	# zawias na dolnej krawędzi okna; geometria zbudowana przy x = 0, więc oś w lokalnych współrzędnych
+	recenter(dust, Vector((0.0, (wy0 + wy1) / 2.0, wz0 - 0.0025)))
+	dust.location.x += 0.0214
 	dust.parent = root
 
 	# --- magazynek --------------------------------------------------------------------------

@@ -23,3 +23,4 @@ Thumbs.db
 # Wyjątek: publiczny klucz DEBUG (hasło "android") - żeby kolejne APK z CI
 # instalowały się jako aktualizacja bez odinstalowywania. Nie do releasu!
 !tools/android/debug.keystore
+__pycache__/
