@@ -41,6 +41,32 @@ Wygenerowane w Gemini z promptów z `docs/art_prompts.md`. To **referencje kieru
 | weapons/E5b_rifle_mechanism | AR-7: ruchome części | ✅ **Główna referencja modelu** (duży lewy bok): suwadło, rączka napinająca, pokrywa okna, magazynek z nabojem, spust, przyciski. |
 | weapons/E5c_rifle_fpp | AR-7 w FPP | ✅ Wzorzec kadru broni: w FPP widać **lewy bok** (rdzeń, rączkę w szczelinie) i górę. |
 | weapons/E5d_rifle_reload_storyboard | Przeładowanie na pusto | ✅ Pozy kluczowe; kadr 7 (zamek) do poprawy w animacji. |
+| weapons/B3_firearms_v2 | Zestawienie broni palnej v2 | ✅ P-4 (zwykły pistolet), AR-7, SG-12, DM-5, SR-9, HW-9 w jednej skali. |
+| weapons/E13_pistol_ortho | P-4: boki, góra, przód, tył | ✅ Główna referencja pistoletu (duży lewy bok). |
+| weapons/E13b_pistol_mechanism | P-4: ruchome części | ✅ Zamek, lufa z odchylaną komorą, sprężyna, magazynek; zamek na zaczepie po ostatnim strzale. |
+| weapons/E14_dmr_ortho | DM-5: boki, góra, przód, tył | ✅ Komora w stylu AR-7, dłuższa lufa, luneta, magazynek 10. |
+| weapons/E14b_dmr_mechanism | DM-5: ruchome części | ✅ Suwadło, rączka napinająca, pokrywa okna, magazynek; zamek zamknięty i na zaczepie. |
+| weapons/E15_sniper_ortho | SR-9: boki, góra, przód, tył | ✅ Zamek czterotaktowy z kulką, luneta z klapkami, dwójnóg. |
+| weapons/E15b_sniper_mechanism | SR-9: ruchome części | ✅ Zamek, magazynek 5, dwójnóg; **cykl repetowania w 4 klatkach**. |
+| weapons/E12_shotgun_ortho | SG-12: boki, góra, przód, tył | ✅ Główna referencja strzelby; rdzeń = mała pomarańczowa szczelina na komorze. |
+| weapons/E12b_shotgun_mechanism | SG-12: ruchome części | ✅ Czółenko z prowadnicami, rura magazynka ze sprężyną, zamek, podajnik, naboje; pompka z przodu i z tyłu. |
+| weapons/E12c_shotgun_fpp | SG-12 w FPP | ⚠️ Kadr i ułożenie broni OK; ręce białe zamiast rękawic E8 (bierzemy nasze). |
+| weapons/E12d_shotgun_storyboard | SG-12: strzał, pompka, ładowanie | ✅ Pozy kluczowe: strzał, pompka, obrót do okienka, nabój z pasa, wsunięcie. |
+| weapons/E6_katana_ortho_v2 | Katana: bok, grzbiet, tsuba, przekroje, pochwa | ✅ Główna referencja katany. |
+| weapons/E6c_katana_fpp_storyboard | Katana FPP: cięcia, blok, ładowanie, rzut, złapanie | ✅ Pozy do `MeleeWeapon` (kombinacja 3 cięć, blok, ładowany cios, rzut). |
+| enemies/E1b_guard_parts | Strażnik: części i uszkodzenia | ✅ Głowa, tułów, ramiona (prawe z bronią), nogi jako osobne bryły. |
+| enemies/E1c_guard_poses | Strażnik: pozy | ✅ Patrol, bieg, kucanie za osłoną, wychylenie, seria, zachwianie. |
+| enemies/E2b_hound_parts | Pies: części i uszkodzenia | ⚠️ Rozłożenie dobre; stany uszkodzeń pokazują dziury w tułowiu zamiast odstrzelonych nóg. |
+| enemies/E2c_hound_poses | Pies: pozy | ✅ Trucht, galop, przysiad, skok, ugryzienie, odrzut (ma ogon — ozdoba). |
+| enemies/E3_drone_ortho_v2 | Dron: przód, bok, góra, spód | ✅ 4 wirniki w narożnikach, sensor z przodu, działko pod spodem (jak w kodzie). |
+| enemies/E3b_drone_parts | Dron: części i stany | ✅ Wirnik urwany, kamikaze (czerwony sensor), zniszczony sensor. |
+| enemies/E9_turret_ortho | Wieżyczka: przód, bok, tył, góra | ⚠️ Z przodu 4 lufy, z boku 2 — modelujemy 2. Duża tarcza zasłania sensor od frontu. |
+| enemies/E9b_turret_parts | Wieżyczka: części, zakres lufy, uszkodzenia | ✅ |
+| enemies/E10_mech_ortho | Ciężki mech: przód, bok, tył | ✅ Działo obrotowe w prawej ręce, wyrzutnia na lewym barku, wywietrznik z tyłu. |
+| enemies/E10b_mech_parts | Mech: części i uszkodzenia | ✅ Płyty na rdzeniu, rdzeń, głowa, ramię, wyrzutnia, nogi; klęczenie. |
+| enemies/E10c_mech_poses | Mech: pozy | ✅ Marsz, celowanie, przysiad, tupnięcie z falą, salwa, klęczenie. |
+| enemies/E11_transmitter_ortho | Nadajnik i rdzeń danych | ✅ Podstawa, maszt z obejmami, talerz; rdzeń = kostka w ramce. |
+| enemies/E11b_transmitter_damage | Nadajnik: uszkodzenia | ✅ Nadaje, bez talerza, złamany maszt. |
 | character/E8_gloves | Rękawice i rękawy FPP | ✅ Gotowe do modelowania: nakładki na knykciach, mankiet z pomarańczowym paskiem. |
 
 Ilustracje (A) są malarskie i realistyczne, a arkusze (B–E) bardziej komiksowe, z konturem.
