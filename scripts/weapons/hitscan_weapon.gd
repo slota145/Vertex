@@ -4,7 +4,8 @@ extends Weapon
 ## Obsługuje ogień, amunicję, przeładowanie, celowanie (ADS), rozrzut i odrzut.
 ## Karabin (`kind` &"rifle") i strzelba (&"shotgun": śrut `pellets`, spadek obrażeń z odległością,
 ## przeładowanie po jednym naboju, odrzut gracza w powietrzu). Zapas amunicji wg `WeaponData.ammo_type`.
-## Karabin w dłoni to model z Blendera z ruchomymi częściami (`RifleViewmodel`); strzelba jest na razie z brył.
+## W dłoni modele z Blendera z ruchomymi częściami: karabin `RifleViewmodel`, strzelba `ShotgunViewmodel`
+## (pompka, ładowanie przez okno pod komorą); obie trzymają ręce `FppArms`.
 
 signal fired
 signal ammo_changed(in_magazine: int, reserve: int)
@@ -13,13 +14,9 @@ signal quick_reloaded
 
 ## Świat + strefy trafień wrogów.
 const SHOT_MASK: int = 1 | 8
-const COLOR_GRAPHITE := Color(0.13, 0.14, 0.15)
-const COLOR_DARK := Color(0.07, 0.07, 0.08)
-const COLOR_ORANGE := Color(1.0, 0.5, 0.12)
 const COLOR_TRACER := Color(1.0, 0.72, 0.35)
 const COLOR_METAL_SPARK := Color(1.0, 0.62, 0.2)
 const COLOR_DUST := Color(0.75, 0.72, 0.68)
-const COLOR_SHELL := Color(0.75, 0.16, 0.12)
 ## Najwyżej tyle dziur po śrucie na strzał (budżet naklejek).
 const MAX_HOLES_PER_SHOT: int = 4
 ## Szybka ręka: mnożnik obrażeń ostatnich naboi w magazynku.
@@ -75,14 +72,14 @@ var _view_space: Node3D
 var _model: Node3D
 ## Karabin: model z ruchomymi częściami (zamek, pokrywa, spust, magazynek).
 var _viewmodel: RifleViewmodel
-## Ręce w rękawicach trzymające karabin (IK w przestrzeni `_view_space`).
+## Strzelba: model z czółnem, zamkiem, klapką okna ładowania i nabojami.
+var _shotgun_vm: ShotgunViewmodel
+## Ręce w rękawicach trzymające broń (IK w przestrzeni `_view_space`).
 var _arms: FppArms
 var _muzzle: Node3D
 var _ejector: Node3D
 var _flash: MeshInstance3D
 var _flash_light: OmniLight3D
-var _pump_node: Node3D
-var _pump_time: float = 0.0
 ## Stan bieżącego strzału: dziury po kulach i czy rykoszet już był (jeden na strzał).
 var _shot_holes: int = 0
 var _shot_ricochet_done: bool = false
@@ -149,6 +146,8 @@ func unequip() -> void:
 	reload_progress = 0.0
 	if _viewmodel != null:
 		_viewmodel.clear_casings()
+	if _shotgun_vm != null:
+		_shotgun_vm.clear_casings()
 
 
 ## Model karabinu z ruchomymi częściami (null dla strzelby).
@@ -156,7 +155,12 @@ func get_viewmodel() -> RifleViewmodel:
 	return _viewmodel
 
 
-## Ręce trzymające karabin (null dla strzelby).
+## Model strzelby z ruchomymi częściami (null dla karabinu).
+func get_shotgun_viewmodel() -> ShotgunViewmodel:
+	return _shotgun_vm
+
+
+## Ręce trzymające broń.
 func get_arms() -> FppArms:
 	return _arms
 
@@ -256,6 +260,8 @@ func _fire() -> void:
 	_cooldown = 60.0 / data.fire_rate_rpm
 	if _viewmodel != null:
 		_viewmodel.on_fired(_cooldown, ammo_in_magazine == 0)
+	if _shotgun_vm != null:
+		_shotgun_vm.on_fired(_cooldown, ammo_in_magazine == 0)
 
 	var from: Vector3 = _camera.global_position
 	var forward: Vector3 = -_camera.global_basis.z
@@ -275,8 +281,8 @@ func _fire() -> void:
 		_on_hit_confirmed(best)
 
 	if kind == &"shotgun":
+		# Pompkę (dźwięk, łuska) gra model strzelby.
 		Fx.play_sound(Fx.SHOTGUN_SHOT, -1.0, 0.06)
-		get_tree().create_timer(0.32, false).timeout.connect(_pump)
 	else:
 		if _viewmodel != null:
 			_viewmodel.eject_casing(_view_space)
@@ -314,6 +320,8 @@ func mark_shot(part: EnemyPart, damage_mult: float, interval: float) -> HitResul
 	_show_muzzle_flash()
 	if _viewmodel != null:
 		_viewmodel.on_fired(interval, false)
+	if _shotgun_vm != null:
+		_shotgun_vm.on_fired(interval, false)
 	_kick += data.viewmodel_kick * 0.5
 	_player.add_trauma(data.shake_per_shot)
 	_on_hit_confirmed(result)
@@ -456,15 +464,6 @@ func _better_hit(current: HitResult, candidate: HitResult) -> HitResult:
 	return current
 
 
-## Przeładowanie pompką po strzale: dźwięk, łuska i drgnięcie modelu.
-func _pump() -> void:
-	if not visible:
-		return
-	Fx.play_sound(Fx.SHOTGUN_PUMP, -6.0, 0.05)
-	Fx.casing(_ejector.global_position, _camera.global_basis)
-	_pump_time = 0.18
-
-
 func _on_hit_confirmed(result: HitResult) -> void:
 	if result.killed and Inventory.get_skill_level(&"gun_quick_hand") > 0:
 		_quick_reload()
@@ -515,11 +514,9 @@ func _update_viewmodel(delta: float) -> void:
 		var amount: float = 0.01 * (0.25 if is_aiming else 1.0)
 		bob = Vector3(sin(_bob_time) * amount, -absf(cos(_bob_time)) * amount, 0.0)
 
-	if _pump_node != null:
-		_pump_time = maxf(0.0, _pump_time - delta)
-		_pump_node.position.z = sin(_pump_time / 0.18 * PI) * 0.09
-	# Karabin z modelem przechyla się w przeładowaniu sam (`RifleReload`); strzelba tylko się zanurza.
-	var reload_dip: float = sin(reload_progress * PI) if is_reloading and _viewmodel == null else 0.0
+	# Modele przechylają się w przeładowaniu same (`RifleReload`, `ShotgunReload`); bez modelu broń się zanurza.
+	var reload_dip: float = sin(reload_progress * PI) if is_reloading and _viewmodel == null \
+			and _shotgun_vm == null else 0.0
 	_model.position = _base_position + bob + Vector3(_sway.x, _sway.y - reload_dip * 0.08, _kick)
 	_model.rotation = _base_rotation + Vector3(_kick * 2.2 - reload_dip * 0.6, _sway.x * 2.0 + _kick_tilt.y,
 			-_sway.x * 1.5 + reload_dip * 0.5 + _kick_tilt.x)
@@ -529,6 +526,11 @@ func _update_viewmodel(delta: float) -> void:
 				reload_progress if is_reloading else -1.0, _reload_kind)
 		if _arms != null and is_inside_tree():
 			_viewmodel.drive_arms(_arms, _view_space, delta)
+	if _shotgun_vm != null:
+		_shotgun_vm.animate(delta, ammo_in_magazine, visible and Input.is_action_pressed("fire"),
+				reload_progress if is_reloading else -1.0)
+		if _arms != null and is_inside_tree():
+			_shotgun_vm.drive_arms(_arms, _view_space, delta)
 
 
 ## Pasek na magazynku: w trakcie przeładowania (po wsunięciu nowego) pokazuje to, co w nim będzie.
@@ -545,65 +547,20 @@ func _build_model() -> void:
 	_model = Node3D.new()
 	_model.scale = Vector3.ONE * model_scale
 	_view_space.add_child(_model)
-	var graphite: StandardMaterial3D = _mat(COLOR_GRAPHITE, 0.6)
-	var dark: StandardMaterial3D = _mat(COLOR_DARK, 0.5)
-	var orange: StandardMaterial3D = _mat(COLOR_ORANGE, 0.7)
-	var core := StandardMaterial3D.new()
-	core.albedo_color = COLOR_ORANGE
-	core.emission_enabled = true
-	core.emission = COLOR_ORANGE
-	core.emission_energy_multiplier = 3.0
-
 	if kind == &"shotgun":
-		_build_shotgun(graphite, dark, orange, core)
-		_add_flash()
-		return
-	_viewmodel = RifleViewmodel.new()
-	_model.add_child(_viewmodel)
+		_shotgun_vm = ShotgunViewmodel.new()
+		_shotgun_vm.casing_space = _view_space
+		_model.add_child(_shotgun_vm)
+		_muzzle = _shotgun_vm.get_muzzle()
+		_ejector = _shotgun_vm.get_ejector()
+	else:
+		_viewmodel = RifleViewmodel.new()
+		_model.add_child(_viewmodel)
+		_muzzle = _viewmodel.get_muzzle()
+		_ejector = _viewmodel.get_ejector()
 	_arms = FppArms.new()
 	_view_space.add_child(_arms)
-	_muzzle = _viewmodel.get_muzzle()
-	_ejector = _viewmodel.get_ejector()
 	_add_flash()
-
-
-## Strzelba: krótka, gruba lufa nad rurą magazynka, pompka z pomarańczowym akcentem, muszka-kulka.
-func _build_shotgun(graphite: Material, dark: Material, orange: Material, core: Material) -> void:
-	_box(Vector3(0.085, 0.11, 0.36), Vector3(0, 0, -0.02), graphite)        # komora
-	_box(Vector3(0.05, 0.05, 0.5), Vector3(0, 0.03, -0.42), dark)           # lufa
-	_box(Vector3(0.04, 0.04, 0.42), Vector3(0, -0.03, -0.38), dark)         # rura magazynka
-	_box(Vector3(0.06, 0.06, 0.05), Vector3(0, 0.03, -0.66), graphite)      # wylot
-	_pump_node = Node3D.new()
-	_pump_node.position = Vector3.ZERO
-	_model.add_child(_pump_node)
-	var pump := MeshInstance3D.new()
-	var pump_mesh := BoxMesh.new()
-	pump_mesh.size = Vector3(0.075, 0.065, 0.17)
-	pump_mesh.material = graphite
-	pump.mesh = pump_mesh
-	pump.position = Vector3(0, -0.035, -0.36)
-	pump.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pump_node.add_child(pump)
-	var pump_stripe := MeshInstance3D.new()
-	var stripe_mesh := BoxMesh.new()
-	stripe_mesh.size = Vector3(0.077, 0.014, 0.1)
-	stripe_mesh.material = orange
-	pump_stripe.mesh = stripe_mesh
-	pump_stripe.position = Vector3(0, -0.005, -0.36)
-	pump_stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pump_node.add_child(pump_stripe)
-	_box(Vector3(0.05, 0.12, 0.06), Vector3(0, -0.1, 0.1), dark, Vector3(-0.3, 0, 0))     # chwyt
-	_box(Vector3(0.06, 0.09, 0.2), Vector3(0, -0.035, 0.27), graphite)      # kolba
-	_box(Vector3(0.062, 0.016, 0.1), Vector3(0, -0.07, 0.3), orange)        # akcent kolby
-	_box(Vector3(0.086, 0.028, 0.08), Vector3(0, -0.01, 0.06), core)        # rdzeń energii
-	_box(Vector3(0.012, 0.012, 0.012), Vector3(0, 0.062, -0.64), core)      # muszka
-	_box(Vector3(0.03, 0.012, 0.03), Vector3(0, 0.06, 0.1), dark)           # szczerbinka
-	_muzzle = Node3D.new()
-	_muzzle.position = Vector3(0, 0.03, -0.7)
-	_model.add_child(_muzzle)
-	_ejector = Node3D.new()
-	_ejector.position = Vector3(0.06, 0.02, -0.02)
-	_model.add_child(_ejector)
 
 
 func _add_flash() -> void:
@@ -627,24 +584,3 @@ func _add_flash() -> void:
 	_flash_light.omni_range = 6.0
 	_flash_light.light_energy = 0.0
 	_muzzle.add_child(_flash_light)
-
-
-func _box(size: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = mat
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.position = pos
-	node.rotation = rot
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_model.add_child(node)
-
-
-func _mat(color: Color, roughness: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = roughness
-	mat.metallic = 0.3
-	return mat
-
