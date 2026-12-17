@@ -222,7 +222,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   Ultimate i jego przycisk dojdą razem ze Spowolnieniem czasu.
   ✅ etap 2a: próg II broni palnej (Przebijające pociski, Rykoszet, Analiza słabych punktów).
   ✅ etap 2b: próg II walki wręcz (Ładowany cios, Egzekucja, Łańcuch).
-  Dalej po kolei: próg II psioniki i mobilności.
+  ✅ etap 2c: próg II psioniki (Telekineza, Wabik, Bariera kinetyczna).
+  Dalej: próg II mobilności.
+- **Trzymane zdolności:** Telekineza i Bariera działają, dopóki trzymasz przycisk slotu (koszt na start
+  + zużycie na sekundę, limit czasu); puszczenie = rzut / odesłanie pocisków. Wabik i reszta: jedno wciśnięcie.
 - **Ładowany cios (ankieta):** ładuje się **trzymaniem ognia** z kataną; z perkiem kombinacja cięć powstaje
   tylko z kolejnych kliknięć (kliknięcie = cięcie, trzymanie po nim ładuje cios). Bez perku trzymanie
   dalej łączy cięcia (wygoda na telefonie).
@@ -238,6 +241,10 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   ruch ×0,7 podczas ładowania. Egzekucja: ledwo żywy = poniżej 15/22/30% zdrowia (albo rozbrojony; mech
   i nadajnik tylko ledwo żywe), zwrot 25 gazu i 30% tarczy. Łańcuch: 1,5 s po zabiciu doskok do 10/13/16 m
   w stożku 75° z obrotem kamery.
+  Telekineza: 20 psi + 12/s (do 4 s), cel do 25 m w stożku 12°, rzut 22/28/34 m/s, uderzenie 2,2 obrażeń
+  za m/s; mech, wieżyczka i nadajnik za ciężkie. Wabik: 40 psi, odnowienie 8 s, do 18 m przed graczem,
+  80 zdrowia, przyciąga wrogów do 35 m, trwa 5/7/9 s. Bariera: 15 psi + 10/s (do 5 s), półkula 1,9 m, łuk 150°,
+  do 24 pocisków, odesłane ×1/×1,5/×2.
 
 ### Broń palna
 | Próg | Perk |
@@ -267,9 +274,9 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
 | I | ⭐ **Psi-pchnięcie** (aktywna) — fala odpycha wrogów przed tobą; z krawędzi dachu prosto w przepaść |
 | I | ⭐ **Skok antygrawitacyjny** (aktywna) — wybicie bardzo wysoko w górę |
 | I | ⭐ **Zakrzywienie światła** (pasywna) — wrogowie dostrzegają cię z dużo mniejszej odległości |
-| II | **Telekineza** (aktywna) — złap wroga, przenieś i rzuć w ścianę, przepaść albo w innego wroga |
-| II | **Wabik** (aktywna) — iluzja gracza ściąga ogień wrogów |
-| II | **Bariera kinetyczna** (aktywna) — zatrzymuje pociski w powietrzu, po puszczeniu lecą z powrotem |
+| II | ✅ **Telekineza** (aktywna) — złap wroga, przenieś i rzuć w ścianę, przepaść albo w innego wroga |
+| II | ✅ **Wabik** (aktywna) — iluzja gracza ściąga ogień wrogów |
+| II | ✅ **Bariera kinetyczna** (aktywna) — zatrzymuje pociski w powietrzu, po puszczeniu lecą z powrotem |
 | III | **Czarna dziura** (aktywna) — pole grawitacyjne wsysa wrogów, rani i wytrąca z równowagi |
 | III | **Przejęcie maszyny** (aktywna) — wieżyczka albo dron walczy przez chwilę po twojej stronie |
 | III | **Zakrzywienie grawitacji** (aktywna) — ściany budynków stają się podłogą |

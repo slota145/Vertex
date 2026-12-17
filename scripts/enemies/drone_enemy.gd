@@ -169,7 +169,7 @@ func _set_mode(next: Mode) -> void:
 
 func _enter_combat() -> void:
 	_set_mode(Mode.COMBAT)
-	var rel: Vector3 = global_position - _player.global_position
+	var rel: Vector3 = global_position - _target_pos()
 	_orbit_angle = atan2(rel.x, rel.z)
 	_orbit_dir = 1.0 if randf() < 0.5 else -1.0
 	_lost_time = 0.0
@@ -197,14 +197,14 @@ func _update_combat(delta: float) -> void:
 	_orbit_angle += _orbit_dir * orbit_speed / orbit_radius * delta
 	var offset := Vector3(sin(_orbit_angle), 0.0, cos(_orbit_angle)) * orbit_radius
 	var bob: float = sin(_time * 1.3) * 1.2
-	var target: Vector3 = _player.global_position + offset + Vector3.UP * (hover_height + bob)
+	var target: Vector3 = _target_pos() + offset + Vector3.UP * (hover_height + bob)
 	_steer(target, max_speed, acceleration, delta)
-	_face(_player.global_position, delta, 7.0)
+	_face(_target_pos(), delta, 7.0)
 	_update_weapon(delta)
 
 
 func _update_kamikaze(delta: float) -> void:
-	var target: Vector3 = _player.global_position + Vector3(0, 1.0, 0)
+	var target: Vector3 = _target_pos() + Vector3(0, 1.0, 0)
 	var dist: float = global_position.distance_to(target)
 	var urgency: float = clampf(_mode_time / 3.0, 0.0, 1.0)
 	_beep_timer -= delta
@@ -311,6 +311,7 @@ func _explode(radius: float, damage: float) -> void:
 	if dist < radius:
 		_player.take_damage(damage * (1.0 - 0.5 * dist / radius), center)
 		_player.add_trauma(0.6)
+	PsiDecoy.damage_near(get_tree(), center, radius, damage)
 	_die(Vector3.ZERO)
 
 

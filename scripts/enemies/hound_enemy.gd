@@ -71,7 +71,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if is_alert:
-			_face_point(_player.global_position, delta)
+			_face_point(_target_pos(), delta)
 	elif is_alert:
 		_update_hunt(delta)
 	else:
@@ -192,7 +192,7 @@ func _update_patrol(delta: float) -> void:
 # --- polowanie --------------------------------------------------------------
 
 func _update_hunt(delta: float) -> void:
-	var target: Vector3 = _player.global_position
+	var target: Vector3 = _target_pos()
 	match state:
 		State.PATROL, State.CHASE, State.WAIT:
 			if _can_leap():
@@ -255,7 +255,7 @@ func _enter(next: State) -> void:
 ## Ścieżka do punktu sieci pod graczem; gdy gracz jest poza siecią, do najbliższego punktu, z którego go widać.
 func _plan_chase() -> void:
 	var here: int = network.nearest(global_position)
-	var player_pos: Vector3 = _player.global_position
+	var player_pos: Vector3 = _target_pos()
 	var goal: int = network.nearest(player_pos, 3.0, 2.5)
 	if goal < 0:
 		goal = network.nearest(player_pos, 14.0, 60.0)
@@ -280,14 +280,14 @@ func _plan_chase() -> void:
 func _can_leap() -> bool:
 	if legs_lost >= 2 or not _sees_player or not is_on_floor():
 		return false
-	var to_player: Vector3 = _player.global_position - global_position
+	var to_player: Vector3 = _target_pos() - global_position
 	if absf(to_player.y) > 1.6 or Vector2(to_player.x, to_player.z).length() > leap_range:
 		return false
-	return network.nearest(_player.global_position, 2.0, 1.6) >= 0
+	return network.nearest(_target_pos(), 2.0, 1.6) >= 0
 
 
 func _leap() -> void:
-	var to_player: Vector3 = _player.global_position - global_position
+	var to_player: Vector3 = _target_pos() - global_position
 	var flat := Vector3(to_player.x, 0.0, to_player.z)
 	var up_speed: float = sqrt(2.0 * gravity * leap_peak)
 	var air_time: float = 2.0 * up_speed / gravity
@@ -301,12 +301,15 @@ func _leap() -> void:
 func _check_bite() -> void:
 	if _bitten:
 		return
-	var center: Vector3 = _player.global_position + Vector3(0, 0.9, 0)
+	var center: Vector3 = _target_pos() + Vector3(0, 0.9, 0)
 	if (global_position + Vector3(0, 0.7, 0)).distance_to(center) > bite_radius:
 		return
 	_bitten = true
-	_player.take_damage(bite_damage, global_position, self)
-	_player.add_trauma(0.35)
+	if is_targeting_decoy():
+		_decoy.take_hit(bite_damage)
+	else:
+		_player.take_damage(bite_damage, global_position, self)
+		_player.add_trauma(0.35)
 	Fx.sparks(center, (global_position - center).normalized(), COLOR_FIRE, 10, 4.0, 0.04, 0.3)
 	# Odbicie od gracza (nie przelatuje przez niego).
 	velocity.x *= -0.25

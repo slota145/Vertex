@@ -15,6 +15,11 @@ const COLOR_FIRE := Color(1.0, 0.6, 0.2)
 const KNOCKBACK_GRAVITY: float = 22.0
 ## Odrzucony wróg, który spadnie tyle metrów poniżej miejsca odrzutu, rozbija się.
 const KNOCKBACK_FALL_DEATH: float = 8.0
+## Telekineza: jak szybko trzymany wróg dąży do punktu przed graczem i najwyższa prędkość.
+const HOLD_FOLLOW: float = 12.0
+const HOLD_MAX_SPEED: float = 25.0
+## Rzucony wróg rani się (i to, w co uderzy) od tej prędkości uderzenia w górę (m/s).
+const THROW_MIN_IMPACT_SPEED: float = 6.0
 
 @export_group("Stats")
 @export var max_health: float = 120.0
@@ -72,6 +77,12 @@ var _eye_color: Color = COLOR_CYAN
 var _stun_left: float = 0.0
 var _knock_velocity: Vector3 = Vector3.ZERO
 var _knock_start_y: float = 0.0
+## Telekineza: trzymany przez gracza (bez AI) albo rzucony (uderzenie rani).
+var _held: bool = false
+var _thrown: bool = false
+var _hold_target: Vector3 = Vector3.ZERO
+## Wabik, z którym wróg teraz walczy (null = gracz).
+var _decoy: PsiDecoy
 
 
 func _ready() -> void:
@@ -174,7 +185,7 @@ func _can_fire() -> bool:
 
 ## Kierunek strzału przed rozrzutem: domyślnie prosto w gracza (wieżyczka: wzdłuż lufy).
 func _shot_direction(from: Vector3) -> Vector3:
-	return (_player.global_position + Vector3(0, 1.1, 0) - from).normalized()
+	return (_target_pos() + Vector3(0, 1.1, 0) - from).normalized()
 
 
 ## Czy parada odbija ten atak z powrotem (strzał); pies gryzie, więc nie.
@@ -213,6 +224,66 @@ func apply_push(impulse: Vector3, stun: float, damage: float) -> void:
 
 func is_stunned() -> bool:
 	return _stun_left > 0.0
+
+
+## Telekineza: chwyt (wróg wisi bez AI, aż `throw`).
+func grab() -> void:
+	if not is_alive():
+		return
+	_alert()
+	_stop_firing()
+	_held = true
+	_thrown = false
+	_stun_left = maxf(_stun_left, 0.1)
+	_knock_velocity = Vector3.ZERO
+	_hold_target = global_position
+	_set_eye_glow(1.0, PsiAbilities.COLOR_PSI)
+
+
+func is_held() -> bool:
+	return _held
+
+
+func is_thrown() -> bool:
+	return _thrown
+
+
+## Punkt, w którym ma wisieć środek trzymanego wroga (`get_aim_point`).
+func set_hold_point(point: Vector3) -> void:
+	_hold_target = point - (get_aim_point() - global_position)
+
+
+## Rzut z telekinezy: lot jak po odrzucie, uderzenie w ścianę albo wroga rani (`_on_throw_impact`).
+func throw(launch: Vector3, stun: float) -> void:
+	if not _held:
+		return
+	_held = false
+	if not is_alive():
+		return
+	_thrown = true
+	_knock_velocity = launch
+	_stun_left = maxf(stun, 0.2)
+	_knock_start_y = global_position.y
+	collision_mask = 1 | 4
+
+
+## Wabik: czy wróg walczy teraz z iluzją.
+func is_targeting_decoy() -> bool:
+	return _decoy != null and is_instance_valid(_decoy) and _decoy.is_active()
+
+
+## Stopy celu: wabik albo gracz.
+func _target_pos() -> Vector3:
+	return _decoy.global_position if is_targeting_decoy() else _player.global_position
+
+
+## Oko celu (linia wzroku): wabik albo kamera gracza.
+func _target_eye() -> Vector3:
+	return _decoy.get_eye() if is_targeting_decoy() else _player.camera.global_position
+
+
+func _target_velocity() -> Vector3:
+	return Vector3.ZERO if is_targeting_decoy() else _player.velocity
 
 
 ## Alarm z zewnątrz (np. od towarzysza ze stada).
@@ -257,6 +328,11 @@ func _on_calm() -> void:
 
 ## Lot po odrzucie: podklasy wołają na początku `_physics_process` i kończą klatkę, gdy zwraca true.
 func _update_knockback(delta: float) -> bool:
+	if _held:
+		var follow: Vector3 = (_hold_target - global_position) * HOLD_FOLLOW
+		velocity = follow.limit_length(HOLD_MAX_SPEED)
+		move_and_slide()
+		return true
 	if _stun_left <= 0.0:
 		return false
 	_stun_left -= delta
@@ -271,7 +347,10 @@ func _update_knockback(delta: float) -> bool:
 	else:
 		_knock_velocity.y -= KNOCKBACK_GRAVITY * delta
 	velocity = _knock_velocity
+	var launch: Vector3 = _knock_velocity
 	move_and_slide()
+	if _thrown and _check_throw_impact(launch):
+		return true
 	if not floating:
 		_knock_velocity.x = velocity.x
 		_knock_velocity.z = velocity.z
@@ -281,8 +360,43 @@ func _update_knockback(delta: float) -> bool:
 		return true
 	if _stun_left <= 0.0:
 		velocity = Vector3.ZERO
+		_end_throw()
 		_set_eye_glow(0.0)
 	return true
+
+
+## Rzucony wróg uderzył w coś: obrażenia z prędkości uderzenia (podłoga liczy się tylko pionowo).
+func _check_throw_impact(launch: Vector3) -> bool:
+	for i: int in get_slide_collision_count():
+		var collision: KinematicCollision3D = get_slide_collision(i)
+		var normal: Vector3 = collision.get_normal()
+		var speed: float = -launch.y if normal.y > 0.7 else launch.dot(-normal)
+		if speed < THROW_MIN_IMPACT_SPEED:
+			continue
+		var damage: float = speed * Inventory.get_psi_data().tk_impact_per_speed
+		var point: Vector3 = collision.get_position()
+		Fx.sparks(point, normal, PsiAbilities.COLOR_PSI, 24, 8.0, 0.05, 0.4)
+		Fx.play_sound_3d(Fx.PART_BREAK, point, 2.0, 0.1)
+		var other := collision.get_collider() as Enemy
+		if other != null and other.is_alive():
+			# Rzut we wroga: obaj obrywają, trafiony leci dalej.
+			other.apply_push(launch * 0.6 + Vector3.UP * 3.0, 1.0, damage)
+		_end_throw()
+		_knock_velocity = launch * 0.15
+		var center: Vector3 = get_aim_point()
+		Fx.damage_number(center, damage, false)
+		_health.take_damage(damage, center)
+		if not _health.is_alive():
+			_stun_left = 0.0
+			_die(launch * 0.3)
+			return true
+		return false
+	return false
+
+
+func _end_throw() -> void:
+	_thrown = false
+	collision_mask = 1
 
 
 ## Zasięg wykrycia spokojnego wroga (Zakrzywienie światła gracza go skraca).
@@ -301,6 +415,12 @@ func _update_sight(delta: float) -> void:
 		_sees_player = false
 		return
 	var eye: Vector3 = _get_eye_position()
+	# Wabik w zasięgu i w polu widzenia ma pierwszeństwo przed graczem (`_sees_player` = widzi cel).
+	_decoy = PsiDecoy.find_for(self, eye)
+	if _decoy != null:
+		_sees_player = true
+		_alert()
+		return
 	var target: Vector3 = _player.camera.global_position
 	_sees_player = false
 	if eye.distance_to(target) <= (track_range if is_alert else get_sight_range()):
@@ -348,18 +468,34 @@ func _stop_firing() -> void:
 
 func _shoot() -> void:
 	var from: Vector3 = _muzzle.global_position
-	var spread: float = base_spread_deg + spread_per_speed_deg * _player.velocity.length()
+	var spread: float = base_spread_deg + spread_per_speed_deg * _target_velocity().length()
 	var dir: Vector3 = Fx.random_in_cone(_shot_direction(from), deg_to_rad(spread))
 	var end: Vector3 = from + dir * 150.0
 	var query := PhysicsRayQueryParameters3D.create(from, end, 1 | 2, [get_rid()])
 	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	var victim: Player = null
+	var normal: Vector3 = -dir
 	if not hit.is_empty():
 		end = hit["position"] as Vector3
-		var victim := hit["collider"] as Player
-		if victim != null:
-			victim.take_damage(shot_damage, from, self)
-		else:
-			Fx.sparks(end, hit["normal"] as Vector3, COLOR_CYAN, 6, 4.0, 0.035, 0.25)
+		victim = hit["collider"] as Player
+		normal = hit["normal"] as Vector3
+	# Wabik po drodze przyjmuje strzał; bariera kinetyczna gracza go zatrzymuje.
+	var decoy_hit: Dictionary = PsiDecoy.segment_hit(get_tree(), from, end)
+	var caught: Vector3 = Vector3.INF
+	if not decoy_hit.is_empty():
+		end = decoy_hit["point"] as Vector3
+		(decoy_hit["decoy"] as PsiDecoy).take_hit(shot_damage)
+		Fx.sparks(end, -dir, PsiDecoy.COLOR, 8, 4.0, 0.035, 0.25)
+	else:
+		caught = _player.psi.catch_shot(self, from, end, shot_damage)
+	if caught.is_finite():
+		end = caught
+	elif not decoy_hit.is_empty():
+		pass
+	elif victim != null:
+		victim.take_damage(shot_damage, from, self)
+	elif not hit.is_empty():
+		Fx.sparks(end, normal, COLOR_CYAN, 6, 4.0, 0.035, 0.25)
 	Fx.tracer(from, end, COLOR_CYAN, 0.025, 0.09)
 	Fx.flash_light(from, COLOR_CYAN, 2.5, 5.0, 0.06)
 	Fx.play_sound_3d(Fx.ENEMY_SHOT, from, -2.0, 0.06)
@@ -386,6 +522,8 @@ func _die(impulse: Vector3) -> void:
 	if _dead:
 		return
 	_dead = true
+	_held = false
+	_thrown = false
 	_stop_firing()
 	var center: Vector3 = get_aim_point()
 	for part: EnemyPart in _parts.values():
@@ -413,6 +551,10 @@ func _respawn() -> void:
 	_health.reset()
 	_dead = false
 	_stun_left = 0.0
+	_held = false
+	_thrown = false
+	collision_mask = 1
+	_decoy = null
 	is_armed = true
 	is_alert = false
 	_fire_cooldown = 1.0

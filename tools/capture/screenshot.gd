@@ -23,6 +23,7 @@ func _run() -> void:
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
 	await _weak_point_shot(player, out_dir)
 	await _melee_perk_shot(player, out_dir)
+	await _psi_perk_shots(player, out_dir)
 	await _turret_hound_shots(level as GrayboxCity, player, out_dir)
 	await _interior_guard_shot(level as GrayboxCity, player, out_dir)
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
@@ -480,6 +481,49 @@ func _guard_cover_shots(city: GrayboxCity, player: Player, out_dir: String) -> v
 	player.health.max_health = 100.0
 	player.respawn()
 	await _physics_frames(2)
+
+
+## Telekineza (strażnik wisi przed graczem na fioletowej nici) i Bariera kinetyczna (złapane pociski).
+func _psi_perk_shots(player: Player, out_dir: String) -> void:
+	var guard: GuardEnemy = _nearest_guard(player)
+	if guard == null:
+		return
+	var home: Transform3D = guard.global_transform
+	Inventory.skills["psi_telekinesis"] = 2
+	Inventory.skills["psi_barrier"] = 2
+	var forward: Vector3 = -player.camera.global_basis.z
+	forward = Vector3(forward.x, 0.0, forward.z).normalized()
+	guard.global_position = player.global_position + forward * 6.0
+	guard.look_at(Vector3(player.global_position.x, guard.global_position.y, player.global_position.z))
+	await _physics_frames(3)
+	_aim_at(player, guard.get_aim_point())
+	player.psi.reset()
+	player.psi.use(&"psi_telekinesis")
+	for i: int in 40:
+		await get_tree().physics_frame
+	_aim_at(player, guard.get_aim_point() + Vector3.UP * 0.3)
+	await _physics_frames(10)
+	await _shot(out_dir + "/shot_psi_telekinesis.png")
+	player.psi.reset()
+	await _physics_frames(30)
+	guard.set_physics_process(false)
+	guard.global_position = player.global_position + forward * 8.0
+	guard.look_at(Vector3(player.global_position.x, guard.global_position.y, player.global_position.z))
+	guard.set("_player", player)
+	_aim_at(player, guard.get_aim_point() + Vector3.UP * 0.4)
+	player.psi.use(&"psi_barrier")
+	await _physics_frames(2)
+	for i: int in 7:
+		guard.call(&"_shoot")
+		await _physics_frames(2)
+	await _frames(2)
+	await _shot(out_dir + "/shot_psi_barrier.png")
+	player.psi.reset()
+	Inventory.skills.erase("psi_telekinesis")
+	Inventory.skills.erase("psi_barrier")
+	guard.global_transform = home
+	guard.set_physics_process(true)
+	await _physics_frames(10)
 
 
 ## Ładowany cios i Egzekucja: katana w trakcie ładowania, ledwo żywy strażnik oznaczony krzyżykiem.

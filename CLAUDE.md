@@ -43,7 +43,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu), audio/ (synteza SFX), klucz debug Androida
@@ -55,7 +55,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II broni palnej i walki wręcz)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II broni palnej, walki wręcz i psioniki)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -286,6 +286,20 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   wołane na początku `_physics_process` podklas), spadek > `KNOCKBACK_FALL_DEATH` = śmierć; `knockback_resist`
   (wieżyczka i nadajnik 1, mech 0,75). `psi_antigrav_jump` = prędkość w górę. `psi_light_bend` = `Enemy.get_sight_range()`.
   HUD: pasek psi i sloty (`_draw_psi`), dotyk: przyciski PSI 1/2, okno ROZWÓJ: przyciski slotów przy zdolności.
+  Przyciski slotów: zbocze z `is_action_pressed` (`_prev_pressed`). **Trzymane zdolności** (`PsiAbilities.HELD`):
+  `_active`/`_active_slot`, koszt na start + `*_drain`/s, koniec po puszczeniu, braku energii albo `*_max_time`
+  → `release_active()` (efekt, odnowienie, sygnał `ability_released`); `reset()` przerywa bez efektu.
+  Próg II: `psi_telekinesis` (`_find_tk_target`: najbliżej celownika w `tk_aim_cone_deg`, widoczny, odporność
+  na odrzut ≤ `tk_max_resist`, inaczej „za ciężki”) → `Enemy.grab()`/`set_hold_point()`/`throw()`: trzymany wróg
+  w `_update_knockback` dąży do punktu przed kamerą; rzucony ma maskę 1|4, uderzenie (`_check_throw_impact`,
+  podłoga liczy się pionowo) rani o prędkość × `tk_impact_per_speed`, trafiony wróg dostaje `apply_push`.
+  `psi_decoy` = `PsiDecoy` (`scripts/player/psi_decoy.gd`, grupa `psi_decoy`): `Enemy._update_sight` najpierw
+  szuka wabika (`PsiDecoy.find_for`, `_decoy`), a podklasy celują/gonią przez `_target_pos()`/`_target_eye()`/
+  `_target_velocity()` (obrażenia od wybuchów, tupnięcia i ugryzienia bez wabika dalej liczą gracza);
+  `Enemy._shoot` sprawdza `PsiDecoy.segment_hit`, wybuchy `PsiDecoy.damage_near`. `psi_barrier`: półkula
+  przy kamerze; `Enemy._shoot` → `PsiAbilities.catch_shot()` (przecięcie odcinka strzału ze sferą
+  `barrier_radius` w łuku `barrier_arc_deg`) zawiesza pocisk jako kulkę, puszczenie odsyła je `_return_shot`
+  (strzelec albo najbliższy wróg) × wartość perku.
   **Mobilność** (w `Player`, grupa eksportów „Skill moves”): `mob_long_rope` (`_apply_skills()`: `max_range` linek
   na `skills_changed`), `mob_gas_dash` (`_update_dash`: drugie wciśnięcie gazu w `dash_window` w powietrzu),
   `mob_slide` (`_update_slide`, `is_sliding()`: kucanie przy `slide_min_speed` albo lądowanie z kucaniem).
@@ -358,6 +372,9 @@ Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEven
 Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.
 
 ## Mobile (Android — tylko testy)
+
+- **Telefon służy autorowi wyłącznie do szybkich testów** — nie projektuj mechanik pod wygodę dotyku
+  i nie odrzucaj rozwiązań dlatego, że są niewygodne na telefonie (wystarczy, że da się je uruchomić).
 
 - Renderer: PC `forward_plus`, mobile `mobile` (ustawione w `project.godot`). Kompresja ETC2/ASTC włączona.
 - Sterowanie dotykowe (wirtualny joystick, przyciski strzału/skoku, swipe do celowania) jako

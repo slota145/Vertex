@@ -167,7 +167,7 @@ func _get_eye_position() -> Vector3:
 func _can_fire() -> bool:
 	if not super._can_fire() or state == State.STOMP or _rocket_charge > 0.0:
 		return false
-	return _facing_error(_player.global_position) < deg_to_rad(gun_cone_deg)
+	return _facing_error(_target_pos()) < deg_to_rad(gun_cone_deg)
 
 
 func _part_kills(part: EnemyPart) -> bool:
@@ -255,7 +255,7 @@ func _update_patrol(delta: float) -> void:
 # --- walka ------------------------------------------------------------------
 
 func _update_combat(delta: float) -> void:
-	var target: Vector3 = _player.global_position
+	var target: Vector3 = _target_pos()
 	if state == State.STOMP:
 		_halt()
 		if _state_time >= stomp_windup:
@@ -336,7 +336,7 @@ func _update_rockets(delta: float) -> void:
 	_rocket_timer -= delta
 	if _rocket_timer > 0.0 or not _sees_player:
 		return
-	var dist: float = global_position.distance_to(_player.global_position)
+	var dist: float = global_position.distance_to(_target_pos())
 	if dist < rocket_min_range or dist > rocket_max_range:
 		return
 	_rocket_charge = rocket_charge_time
@@ -347,8 +347,8 @@ func _update_rockets(delta: float) -> void:
 
 ## Kręgi celu: przed graczem (wyprzedzenie ruchu) i po bokach, położone na ziemi pod tym punktem.
 func _aim_rockets() -> void:
-	var flat_velocity := Vector3(_player.velocity.x, 0.0, _player.velocity.z)
-	var aim: Vector3 = _player.global_position + flat_velocity.limit_length(10.0) * 0.4
+	var flat_velocity := Vector3(_target_velocity().x, 0.0, _target_velocity().z)
+	var aim: Vector3 = _target_pos() + flat_velocity.limit_length(10.0) * 0.4
 	var side: Vector3 = (aim - global_position).cross(Vector3.UP)
 	side = side.normalized() if side.length_squared() > 0.01 else Vector3.RIGHT
 	_rocket_targets.clear()

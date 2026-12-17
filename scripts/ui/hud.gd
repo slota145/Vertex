@@ -650,6 +650,15 @@ func _draw_psi() -> void:
 			_text(box.position + Vector2(10, 26), "[%s] —" % SLOT_KEYS[slot], HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
 					COLOR_IDLE)
 			continue
+		if psi.get_active() == id:
+			# Trzymana zdolność: jasne wypełnienie z pozostałym czasem i liczbą złapanych pocisków.
+			draw_rect(Rect2(box.position, Vector2(box.size.x * psi.get_active_ratio(), box.size.y)), Color(COLOR_PSI, 0.45))
+			draw_rect(box, Color.WHITE, false, 2.0)
+			var active_label: String = "[%s] %s" % [SLOT_KEYS[slot], PsiAbilities.SHORT_NAMES.get(id, String(id)) as String]
+			if id == PsiAbilities.BARRIER:
+				active_label += " · %d" % psi.get_caught_count()
+			_text(box.position + Vector2(10, 26), active_label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14, 16, Color.WHITE)
+			continue
 		var cooldown: float = psi.get_cooldown_left(id)
 		if cooldown > 0.0:
 			var t: float = cooldown / psi.get_cooldown(id)

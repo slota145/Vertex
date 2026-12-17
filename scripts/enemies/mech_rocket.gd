@@ -71,6 +71,7 @@ func _explode(at: Vector3) -> void:
 			player.take_damage(damage * falloff, at)
 			var push: Vector3 = (center - at).normalized()
 			player.velocity += push * 7.0 * falloff + Vector3.UP * 3.0 * falloff
+	PsiDecoy.damage_near(get_tree(), at, radius, damage)
 	if is_instance_valid(marker):
 		marker.queue_free()
 	queue_free()

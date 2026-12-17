@@ -229,7 +229,7 @@ func _follow_path(speed: float, delta: float) -> bool:
 
 func _update_combat(delta: float) -> void:
 	_face_player(delta)
-	var to_player: Vector3 = _player.global_position - global_position
+	var to_player: Vector3 = _target_pos() - global_position
 	to_player.y = 0.0
 	match state:
 		State.PATROL:
@@ -283,7 +283,7 @@ func _enter(next: State) -> void:
 func _seek_cover() -> void:
 	_leave_cover()
 	var here: int = network.nearest(global_position)
-	var player_pos: Vector3 = _player.global_position
+	var player_pos: Vector3 = _target_pos()
 	var best_path := PackedVector3Array()
 	var best_score: float = INF
 	var best_id: int = -1
@@ -343,7 +343,7 @@ func _start_peek() -> void:
 			var p: Vector3 = network.get_point(other)
 			if network.is_link(other) or not _can_see_player_from(p + Vector3.UP * 1.66):
 				continue
-			var d: float = p.distance_to(_player.global_position)
+			var d: float = p.distance_to(_target_pos())
 			if d < best:
 				best = d
 				_peek_pos = p
@@ -384,7 +384,7 @@ func _is_firing() -> bool:
 
 
 func _can_see_player_from(eye: Vector3) -> bool:
-	var query := PhysicsRayQueryParameters3D.create(eye, _player.camera.global_position, 1, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(eye, _target_eye(), 1, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
@@ -410,7 +410,7 @@ func _face_direction(dir: Vector3, delta: float) -> void:
 
 
 func _face_player(delta: float) -> void:
-	var to_player: Vector3 = _player.global_position - global_position
+	var to_player: Vector3 = _target_pos() - global_position
 	to_player.y = 0.0
 	if to_player.length_squared() < 0.01:
 		return

@@ -49,7 +49,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_sight(delta)
 	if is_alert and _sees_player:
-		_track(_player.global_position + Vector3(0, 1.1, 0), delta)
+		_track(_target_pos() + Vector3(0, 1.1, 0), delta)
 	elif not is_alert:
 		_scan_time += delta
 		_turn_to(_yaw + scan_speed * delta * signf(sin(_scan_time * 0.3)), 0.0, delta)
@@ -88,7 +88,7 @@ func _get_eye_position() -> Vector3:
 func _can_fire() -> bool:
 	if not super._can_fire():
 		return false
-	var to_player: Vector3 = (_player.global_position + Vector3(0, 1.1, 0) - _muzzle.global_position).normalized()
+	var to_player: Vector3 = (_target_pos() + Vector3(0, 1.1, 0) - _muzzle.global_position).normalized()
 	return get_barrel_direction().angle_to(to_player) < deg_to_rad(fire_cone_deg)
 
 

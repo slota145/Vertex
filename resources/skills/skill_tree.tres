@@ -181,10 +181,10 @@ id = &"psi_telekinesis"
 title = "Telekineza"
 path = &"psi"
 tier = 2
-description = "Złap wroga, przenieś i rzuć w ścianę, przepaść albo w innego wroga."
-values = PackedFloat32Array(1.0)
+description = "Trzymaj przycisk: wróg pod celownikiem (do 25 m) wisi przed tobą, puszczenie rzuca go w kierunku wzroku. Uderzenie w ścianę albo wroga rani, z dachu — w przepaść. Mech i wieżyczka są za ciężkie. Koszt 20 psi + 12/s."
+level_descriptions = PackedStringArray("Rzut 22 m/s", "Rzut 28 m/s", "Rzut 34 m/s")
+values = PackedFloat32Array(22.0, 28.0, 34.0)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_decoy"]
 script = ExtResource("2_skill")
@@ -192,10 +192,10 @@ id = &"psi_decoy"
 title = "Wabik"
 path = &"psi"
 tier = 2
-description = "Iluzja gracza ściąga ogień wrogów."
-values = PackedFloat32Array(1.0)
+description = "Iluzja gracza staje tam, gdzie patrzysz. Wrogowie, którzy ją widzą, walczą z nią zamiast z tobą (80 pkt zdrowia). Koszt 40 psi."
+level_descriptions = PackedStringArray("Iluzja trwa 5 s", "Iluzja trwa 7 s", "Iluzja trwa 9 s")
+values = PackedFloat32Array(5.0, 7.0, 9.0)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_barrier"]
 script = ExtResource("2_skill")
@@ -203,10 +203,10 @@ id = &"psi_barrier"
 title = "Bariera kinetyczna"
 path = &"psi"
 tier = 2
-description = "Zatrzymuje pociski w powietrzu, po puszczeniu lecą z powrotem."
-values = PackedFloat32Array(1.0)
+description = "Trzymaj przycisk: półkula przed tobą zatrzymuje pociski z przodu, po puszczeniu lecą z powrotem do strzelców. Koszt 15 psi + 10/s, do 5 s."
+level_descriptions = PackedStringArray("Odesłane pociski ×1 obrażeń", "Odesłane pociski ×1,5 obrażeń", "Odesłane pociski ×2 obrażeń")
+values = PackedFloat32Array(1.0, 1.5, 2.0)
 active = true
-available = false
 
 [sub_resource type="Resource" id="psi_black_hole"]
 script = ExtResource("2_skill")
