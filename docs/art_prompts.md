@@ -339,6 +339,46 @@ E6c: pozy FPP
 Eight-panel storyboard of first-person video game katana animations, 2 rows of 4 panels, the same camera in every panel. The gloved right hand of the hero from the attached character images holds the katana from the attached weapon image: 1) idle ready, blade angled up and to the left at the right side of the frame; 2) first slash, horizontal from right to left; 3) second slash, diagonal from upper left to lower right; 4) third slash, rising from lower right to upper left; 5) block, blade held horizontally across the view with the left hand bracing the spine; 6) charged heavy attack, blade raised behind the right shoulder with the orange edge glowing bright; 7) throw, the katana spinning away from the open hand; 8) catch, the hand snapping shut around the returning handle. Clear readable poses, motion lines, flat color blocking, near-future hard-surface style, dark graphite with orange accents, plain light gray background, no text, no numbers.
 ```
 
+### H9. Nowe zestawienie broni palnej i nowe bronie: pistolet P-4, karabin wyborowy DM-5, snajperka SR-9
+
+Kolejność: najpierw **B3 v2** (zestawienie), potem z jego wycinków ortho i mechanizmy każdej broni.
+Do B3 v2 dołącz `weapons/B3_firearms.jpg` i `weapons/E5_rifle_ortho.jpg`.
+
+B3 v2: zestawienie
+```
+Weapon lineup concept sheet for a near-future first-person looter shooter, in the exact design language of the attached images: dark graphite metal and polymer, chunky readable hard-surface shapes, orange accent panels and small glowing orange energy core modules. Six firearms in exact left side view at a consistent real-world scale, arranged in two rows on a plain light gray background: top row: 1) P-4 sidearm, a conventional modern semi-automatic pistol with a reciprocating slide, the magazine inserted in the grip, a short accessory rail, small orange accents; 2) the AR-7 assault rifle from the attached image, unchanged; 3) the SG-12 pump shotgun from the attached image, unchanged. Bottom row: 4) DM-5 designated marksman rifle, a semi-automatic rifle longer and heavier than the AR-7, a longer free-floating barrel with a muzzle brake, a 10-round box magazine, a medium magnified scope, an adjustable stock; 5) SR-9 bolt-action sniper rifle, the longest weapon, a heavy fluted barrel with a large muzzle brake, a big bolt handle on the right side, a 5-round box magazine, a large high-power scope, a bipod folded under the forend, a stock with an adjustable cheek rest; 6) the HW-9 heavy weapon from the attached image, unchanged. Neutral flat even lighting, no shadows, flat colors, crisp clean edges, game asset concept sheet, no text, no labels.
+```
+
+E13: ortho pistoletu (dołącz wycinek P-4 z B3 v2)
+```
+Orthographic modeling reference sheet of the P-4 pistol from the attached image. Keep its exact design, proportions and colors: a conventional modern semi-automatic pistol in dark graphite metal and polymer with small orange accents, a reciprocating slide with grip serrations, the magazine inserted in the grip with a visible baseplate, a short accessory rail under the barrel, simple three-dot iron sights. Top half: one large left side view filling the full width of the image. Bottom half, smaller and aligned on a common horizontal axis: right side view with the ejection port, top view, front view and rear view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E13b: mechanizm pistoletu
+```
+Technical exploded-view sheet of the P-4 pistol from the attached image, showing its moving parts separated from the frame: the slide, the barrel with its tilting chamber, the recoil spring and guide rod, the magazine pulled out of the grip with visible rounds at the top, the trigger, the slide stop lever and the magazine release button. Below it, two small left side views of the same pistol: slide forward, and slide locked back after the last shot with the barrel visible and the magazine well empty. Same design language: dark graphite with small orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+E14: ortho karabinu wyborowego (dołącz wycinek DM-5 z B3 v2 + `weapons/E5_rifle_ortho.jpg`)
+```
+Orthographic modeling reference sheet of the DM-5 semi-automatic designated marksman rifle from the attached image, sharing its receiver design language with the attached AR-7 rifle. Keep its exact design, proportions and colors: dark graphite metal and polymer, orange accent panels, a small glowing orange energy core on the receiver, a long free-floating barrel with a muzzle brake, a 10-round box magazine, a medium magnified scope, an adjustable stock, a charging handle on the right side. Top half: one large left side view filling the full width of the image. Bottom half, smaller and aligned on a common horizontal axis: right side view with the ejection port, top view, front view and rear view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E14b: mechanizm karabinu wyborowego
+```
+Technical exploded-view sheet of the DM-5 marksman rifle from the attached image, showing its moving parts separated from the receiver: the bolt carrier with the bolt, the charging handle, the dust cover over the ejection port, the 10-round magazine pulled out with visible rounds, the trigger, the safety selector, and the scope with its mount. Below it, two small right side views of the same rifle: bolt forward and closed, and bolt locked back after the last shot with the ejection port open. Same design language: dark graphite with orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
+E15: ortho snajperki (dołącz wycinek SR-9 z B3 v2)
+```
+Orthographic modeling reference sheet of the SR-9 bolt-action sniper rifle from the attached image. Keep its exact design, proportions and colors: dark graphite metal and polymer, orange accent panels, a small glowing orange energy core on the receiver, a heavy fluted barrel with a large muzzle brake, a big bolt handle with a round knob on the right side, a 5-round box magazine, a large high-power scope with big lens caps, a bipod folded under the forend, a stock with an adjustable cheek rest and butt pad. Top half: one large left side view filling the full width of the image. Bottom half, smaller and aligned on a common horizontal axis: right side view with the bolt handle, top view, front view and rear view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E15b: mechanizm snajperki
+```
+Technical exploded-view sheet of the SR-9 bolt-action sniper rifle from the attached image, showing its moving parts separated from the receiver: the bolt with its handle, locking lugs and firing pin, the 5-round magazine pulled out with visible large rounds, the trigger, the safety, the scope with its rings, and the bipod with its legs unfolded. Below it, four small right side views of the same rifle showing the bolt cycle: bolt closed and locked; bolt handle lifted up; bolt pulled fully back with a spent casing flying out of the open receiver; bolt pushed forward chambering a new round. Same design language: dark graphite with orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
 ## Wskazówki
 - Jeśli widoki ortograficzne wyjdą niespójne, wygeneruj sam widok z przodu, a potem w tej samej
   rozmowie napisz: `Now show exactly the same design from the side view, same scale, same style.`
