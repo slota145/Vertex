@@ -37,6 +37,11 @@ Wygenerowane w Gemini z promptów z `docs/art_prompts.md`. To **referencje kieru
 | city/G2_base_interior | Hala bazy | ✅ **Wzorzec wnętrza bazy:** punkt kontrolny, antresola z pryczami, warsztat, klatka na łup, kontener handlarza, girlandy świateł. |
 | city/G3_base_cutaway | Przekrój budynku bazy | ✅ Hala na jednym poziomie, punkt obserwacyjny na dachu, wyjście awaryjne z drabiną. |
 | environment_kit/D2_trim_sheet | Trim sheet | ✅ Może posłużyć jako wstępna tekstura trim sheet. |
+| weapons/E5_rifle_ortho | AR-7: lewy i prawy bok, góra, przód, tył | ✅ Boki dobre; widok z góry niedokładny (pokazuje bok). |
+| weapons/E5b_rifle_mechanism | AR-7: ruchome części | ✅ **Główna referencja modelu** (duży lewy bok): suwadło, rączka napinająca, pokrywa okna, magazynek z nabojem, spust, przyciski. |
+| weapons/E5c_rifle_fpp | AR-7 w FPP | ✅ Wzorzec kadru broni: w FPP widać **lewy bok** (rdzeń, rączkę w szczelinie) i górę. |
+| weapons/E5d_rifle_reload_storyboard | Przeładowanie na pusto | ✅ Pozy kluczowe; kadr 7 (zamek) do poprawy w animacji. |
+| character/E8_gloves | Rękawice i rękawy FPP | ✅ Gotowe do modelowania: nakładki na knykciach, mankiet z pomarańczowym paskiem. |
 
 Ilustracje (A) są malarskie i realistyczne, a arkusze (B–E) bardziej komiksowe, z konturem.
 W grze celujemy w **bryły i światło z A**, a **kształty i kolory z arkuszy B–E**.
