@@ -102,6 +102,7 @@ func _ready() -> void:
 	_health = HealthComponent.new()
 	_health.max_health = max_health
 	add_child(_health)
+	_health.damaged.connect(func(amount: float, _from: Vector3) -> void: EventBus.enemy_damaged.emit(self, amount))
 	_spawn_transform = global_transform
 	_rebuild()
 

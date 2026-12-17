@@ -34,6 +34,7 @@ const SPEED_LINE_COUNT: int = 36
 const COLOR_XP := Color(0.55, 0.85, 1.0)
 const COLOR_HUNTER := Color(1.0, 0.35, 0.25)
 const COLOR_PSI := PsiAbilities.COLOR_PSI
+const COLOR_ULT := Ultimate.COLOR_ULT
 const SLOT_KEYS: Array[String] = ["Z", "X"]
 ## Ile sekund po zdobyciu XP pasek pokazuje przyrost.
 const XP_FLASH_TIME: float = 2.5
@@ -75,6 +76,9 @@ func _ready() -> void:
 	Inventory.influence_gained.connect(_on_influence_gained)
 	Inventory.collector_returned.connect(_on_collector_returned)
 	Inventory.xp_gained.connect(_on_xp_gained)
+	Inventory.ultimate_charged.connect(func(ready: bool) -> void:
+		if ready:
+			_toast("ULTIMATE GOTOWY · %s" % _ult_name(Inventory.get_ultimate()), COLOR_ULT))
 	EventBus.contract_started.connect(_on_contract_started)
 	EventBus.contract_completed.connect(_on_contract_completed)
 	EventBus.contract_failed.connect(_on_contract_failed)
@@ -94,6 +98,14 @@ func _process(delta: float) -> void:
 				_toast("EGZEKUCJA · +%d gazu, +%d%% tarczy" % [roundi(MeleeWeapon.EXECUTE_GAS),
 						roundi(MeleeWeapon.EXECUTE_SHIELD_FRACTION * 100.0)], MeleeWeapon.COLOR_EXECUTE))
 			_player.psi.ability_failed.connect(_on_ability_failed)
+			_player.ultimate.ultimate_failed.connect(func(id: StringName, reason: String) -> void:
+				_toast("%s: %s" % [_ult_name(id), reason], COLOR_ULT))
+			_player.ultimate.marks_fired.connect(func(shots: int, kills: int) -> void:
+				_toast("ZNAKOWANIE · strzały: %d, zniszczone: %d" % [shots, kills], COLOR_ULT))
+			_player.ultimate.cuts_finished.connect(func(cuts: int, kills: int) -> void:
+				_toast("TYSIĄC CIĘĆ · cięcia: %d, zniszczone: %d" % [cuts, kills], COLOR_ULT))
+			_player.ultimate.meteor_landed.connect(func(hits: int) -> void:
+				_toast("METEOR · trafieni: %d" % hits, COLOR_ULT))
 	if _contracts == null or not is_instance_valid(_contracts):
 		_contracts = get_tree().get_first_node_in_group("contracts") as ContractManager
 	if _base == null or not is_instance_valid(_base):
@@ -128,6 +140,7 @@ func _draw() -> void:
 	_draw_damage_vignette()
 	_draw_dead_eye(center)
 	_draw_psi_effects(center)
+	_draw_ultimate_effects(center)
 	_draw_damage_arcs(center)
 	_draw_hunter_sense()
 	_draw_execution_marks()
@@ -145,6 +158,7 @@ func _draw() -> void:
 		_draw_hook_reticle(hook)
 	_draw_gas_bar()
 	_draw_psi()
+	_draw_ultimate()
 	_draw_xp_bar()
 	_draw_health_bar()
 	_draw_speed()
@@ -612,6 +626,104 @@ func _draw_psi_effects(center: Vector2) -> void:
 		var tpos: Vector2 = camera.unproject_position(target.get_aim_point())
 		draw_line(tpos + Vector2(-9, -9), tpos + Vector2(9, 9), COLOR_PSI, 2.0, true)
 		draw_line(tpos + Vector2(-9, 9), tpos + Vector2(9, -9), COLOR_PSI, 2.0, true)
+
+
+## Ultimate w toku: winieta, napis z czasem, znaczniki celów.
+func _draw_ultimate_effects(center: Vector2) -> void:
+	var ult: Ultimate = _player.ultimate
+	var phase: Ultimate.Phase = ult.get_phase()
+	if phase == Ultimate.Phase.NONE:
+		return
+	var title: String = ""
+	match phase:
+		Ultimate.Phase.TIME_SLOW:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(COLOR_ULT, 0.05))
+			_draw_vignette(COLOR_ULT, 1.6)
+			title = "SPOWOLNIENIE CZASU"
+		Ultimate.Phase.MARKING:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.6, 0.1, 0.05, 0.12))
+			_draw_vignette(Ultimate.COLOR_MARK, 2.4)
+			title = "ZNAKOWANIE %d/%d" % [ult.get_marks().size(), ult.get_max_marks()]
+			_text(Vector2(center.x - 250.0, 146.0), "puść [V] = seria · ogień = kolejny znacznik",
+					HORIZONTAL_ALIGNMENT_CENTER, 500, 16, COLOR_TEXT)
+		Ultimate.Phase.FIRING:
+			_draw_vignette(Ultimate.COLOR_MARK, 1.2)
+		Ultimate.Phase.CUTTING, Ultimate.Phase.RETURNING:
+			_draw_vignette(MeleeWeapon.COLOR_EDGE, 2.0)
+			title = "TYSIĄC CIĘĆ"
+		Ultimate.Phase.METEOR_LAUNCH, Ultimate.Phase.METEOR_AIM:
+			_draw_vignette(COLOR_ULT, 1.4)
+			title = "METEOR"
+			if phase == Ultimate.Phase.METEOR_AIM:
+				_text(Vector2(center.x - 250.0, 146.0), "wskaż cel · ogień albo [V] = uderzenie",
+						HORIZONTAL_ALIGNMENT_CENTER, 500, 16, COLOR_TEXT)
+	if title != "":
+		_text(Vector2(center.x - 200.0, 96.0), title, HORIZONTAL_ALIGNMENT_CENTER, 400, 24, COLOR_ULT)
+		if phase == Ultimate.Phase.TIME_SLOW or phase == Ultimate.Phase.MARKING or phase == Ultimate.Phase.METEOR_AIM:
+			var bar := Rect2(Vector2(center.x - 120.0, 108.0), Vector2(240, 5))
+			draw_rect(bar, COLOR_BAR_BG)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * ult.get_time_ratio(), bar.size.y)), COLOR_ULT)
+	_draw_marks()
+
+
+## Znaczniki Znakowania celów: romb na części, liczba, gdy na jednej części jest kilka.
+func _draw_marks() -> void:
+	var camera: Camera3D = _player.camera
+	var counts: Dictionary = {}
+	for mark: Dictionary in _player.ultimate.get_marks():
+		var part := mark["part"] as EnemyPart
+		if part == null or not is_instance_valid(part):
+			continue
+		counts[part] = int(counts.get(part, 0)) + 1
+	for key: Variant in counts.keys():
+		var part := key as EnemyPart
+		var point: Vector3 = part.global_position
+		if camera.is_position_behind(point):
+			continue
+		var pos: Vector2 = camera.unproject_position(point)
+		var r: float = 11.0
+		var diamond := PackedVector2Array([pos + Vector2(0, -r), pos + Vector2(r, 0), pos + Vector2(0, r),
+				pos + Vector2(-r, 0), pos + Vector2(0, -r)])
+		draw_polyline(diamond, COLOR_OUTLINE, 5.0, true)
+		draw_polyline(diamond, Ultimate.COLOR_MARK, 2.5, true)
+		draw_circle(pos, 2.5, Ultimate.COLOR_MARK)
+		var count: int = int(counts[key])
+		if count > 1:
+			_text(pos + Vector2(r + 2, -r), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ultimate.COLOR_MARK)
+
+
+## Pasek ultimate (wspólny ładunek z walki) z nazwą wybranego; świeci, gdy gotowy.
+func _draw_ultimate() -> void:
+	var id: StringName = Inventory.get_ultimate()
+	if id == &"":
+		return
+	var ult: Ultimate = _player.ultimate
+	var ready: bool = Inventory.is_ultimate_ready()
+	var active: bool = ult.is_active()
+	var fill: float = ult.get_time_ratio() if active else Inventory.get_ultimate_ratio()
+	if Platform.is_mobile:
+		var rect := Rect2(Vector2(40, 124.0), Vector2(320, 7))
+		draw_rect(rect, COLOR_BAR_BG)
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x * fill, rect.size.y)), COLOR_ULT)
+		draw_rect(rect, Color.WHITE if ready else COLOR_IDLE, false, 2.0 if ready else 1.0)
+		_text(rect.position + Vector2(rect.size.x + 12, 8), "ULT" if not ready else "ULT ✔",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 16, COLOR_ULT)
+		return
+	var box := Rect2(Vector2(830, size.y - 78.0), Vector2(230, 40))
+	draw_rect(box, COLOR_BAR_BG)
+	draw_rect(Rect2(box.position, Vector2(box.size.x * fill, box.size.y)), Color(COLOR_ULT, 0.45 if ready or active else 0.25))
+	var pulse: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+	var border: Color = COLOR_ULT.lerp(Color.WHITE, pulse * 0.6) if ready else COLOR_IDLE
+	draw_rect(box, border, false, 3.0 if ready else 1.0)
+	var label: String = "[V] %s" % _ult_name(id)
+	if not ready and not active:
+		label += " %d%%" % floori(Inventory.get_ultimate_ratio() * 100.0)
+	_text(box.position + Vector2(10, 26), label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14, 16,
+			Color.WHITE if ready or active else COLOR_TEXT)
+
+
+func _ult_name(id: StringName) -> String:
+	return Ultimate.SHORT_NAMES.get(id, "ULTIMATE") as String
 
 
 ## Wypełnienie slotu zdolności działającej przez czas (0 = nie działa).

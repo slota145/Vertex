@@ -90,7 +90,7 @@ func _test_points_and_tiers() -> void:
 	_check(is_equal_approx(Inventory.get_skill_value(&"gun_thrifty"), 0.3), "wartość poziomu 3")
 	Inventory.add_xp(tree.get_total_for(8) - Inventory.xp)
 	_check(Inventory.skill_block_reason(&"gun_thrifty") == "maksymalny poziom", "limit poziomu perku")
-	_check(Inventory.skill_block_reason(&"psi_time_slow") == "wkrótce", "perki z kolejnych etapów: wkrótce")
+	_check(Inventory.skill_block_reason(&"psi_time_slow") == "wymaga 15 pkt w ścieżce", "ultimate wymaga 15 pkt w ścieżce")
 	# Próg II ścieżki wymaga 5 wydanych w niej punktów.
 	_check(Inventory.get_path_points(&"gun") == 3 and Inventory.skill_block_reason(&"gun_piercing") == "wymaga 5 pkt w ścieżce",
 			"próg II zamknięty przy 3 punktach w ścieżce")

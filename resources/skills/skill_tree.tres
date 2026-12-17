@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SkillTreeData" load_steps=38 format=3]
+[gd_resource type="Resource" script_class="SkillTreeData" load_steps=41 format=3]
 
 [ext_resource type="Script" path="res://scripts/skills/skill_tree_data.gd" id="1_tree"]
 [ext_resource type="Script" path="res://scripts/skills/skill_data.gd" id="2_skill"]
@@ -73,6 +73,16 @@ description = "Celowanie z broni palnej w locie zwalnia cały świat, a celowani
 level_descriptions = PackedStringArray("Celowanie w locie: czas ×0,45", "Czas ×0,35; na ziemi do 1,5 s", "Czas ×0,25; na ziemi do 3 s")
 values = PackedFloat32Array(0.45, 0.35, 0.25)
 
+[sub_resource type="Resource" id="gun_mark_targets"]
+script = ExtResource("2_skill")
+id = &"gun_mark_targets"
+title = "Znakowanie celów"
+path = &"gun"
+tier = 4
+description = "Ultimate z bronią palną: czas niemal staje, a celownik znakuje części wrogów, nad którymi przejdzie (ogień dodaje kolejny znacznik). Puszczenie przycisku (albo koniec czasu) = seria w każdy znacznik naraz (×4 obrażeń strzału, bez zużycia naboi)."
+level_descriptions = PackedStringArray("Do 6 znaczników", "Do 9 znaczników", "Do 12 znaczników")
+values = PackedFloat32Array(6.0, 9.0, 12.0)
+
 [sub_resource type="Resource" id="melee_long_lunge"]
 script = ExtResource("2_skill")
 id = &"melee_long_lunge"
@@ -142,6 +152,16 @@ tier = 3
 description = "Przeładowanie (R) z kataną rzuca ostrze jak bumerang: tnie wszystko po drodze (łatwo odcina części) i wraca do ręki. Ponowne R przywołuje je od razu."
 level_descriptions = PackedStringArray("Zasięg 16 m, obrażenia ×1", "Zasięg 20 m, obrażenia ×1,35", "Zasięg 25 m, obrażenia ×1,7")
 values = PackedFloat32Array(1.0, 1.35, 1.7)
+
+[sub_resource type="Resource" id="melee_thousand_cuts"]
+script = ExtResource("2_skill")
+id = &"melee_thousand_cuts"
+title = "Tysiąc cięć"
+path = &"melee"
+tier = 4
+description = "Ultimate z kataną: znikasz i przeskakujesz między widocznymi wrogami do 22 m, tnąc każdego (×4 obrażeń cięcia), a potem wracasz na miejsce. W trakcie nic cię nie rani."
+level_descriptions = PackedStringArray("Do 6 celów", "Do 8 celów", "Do 10 celów")
+values = PackedFloat32Array(6.0, 8.0, 10.0)
 
 [sub_resource type="Resource" id="psi_push"]
 script = ExtResource("2_skill")
@@ -247,10 +267,9 @@ id = &"psi_time_slow"
 title = "Spowolnienie czasu"
 path = &"psi"
 tier = 4
-description = "Świat zwalnia, ty nie."
-values = PackedFloat32Array(1.0)
-active = true
-available = false
+description = "Ultimate: świat zwalnia do 30% tempa, a ty poruszasz się, strzelasz i tniesz normalnie."
+level_descriptions = PackedStringArray("Działa 5 s", "Działa 6,5 s", "Działa 8 s")
+values = PackedFloat32Array(5.0, 6.5, 8.0)
 
 [sub_resource type="Resource" id="mob_long_rope"]
 script = ExtResource("2_skill")
@@ -362,6 +381,16 @@ description = "Gaz w powietrzu bez linek unosi w górę, a klawisze ruchu steruj
 level_descriptions = PackedStringArray("Ciąg 100%", "Ciąg 125%, gaz −15%", "Ciąg 150%, gaz −30%")
 values = PackedFloat32Array(1.0, 1.25, 1.5)
 
+[sub_resource type="Resource" id="mob_meteor"]
+script = ExtResource("2_skill")
+id = &"mob_meteor"
+title = "Meteor"
+path = &"mobility"
+tier = 4
+description = "Ultimate: wystrzeliwujesz się w górę, czas zwalnia, a ty wskazujesz punkt (ogień albo ponownie przycisk) i spadasz w niego. Fala w promieniu 10 m rani, odrzuca i zrzuca wrogów z dachów."
+level_descriptions = PackedStringArray("Uderzenie 90", "Uderzenie 120", "Uderzenie 150")
+values = PackedFloat32Array(90.0, 120.0, 150.0)
+
 [resource]
 script = ExtResource("1_tree")
-skills = Array[ExtResource("2_skill")]([SubResource("gun_thrifty"), SubResource("gun_quick_hand"), SubResource("gun_hunter_sense"), SubResource("gun_piercing"), SubResource("gun_ricochet"), SubResource("gun_weak_points"), SubResource("gun_dead_eye"), SubResource("melee_long_lunge"), SubResource("melee_steel_wall"), SubResource("melee_riposte"), SubResource("melee_charged"), SubResource("melee_execute"), SubResource("melee_chain"), SubResource("melee_throw"), SubResource("psi_push"), SubResource("psi_antigrav_jump"), SubResource("psi_light_bend"), SubResource("psi_telekinesis"), SubResource("psi_decoy"), SubResource("psi_barrier"), SubResource("psi_black_hole"), SubResource("psi_hijack"), SubResource("psi_gravity_walk"), SubResource("psi_time_slow"), SubResource("mob_long_rope"), SubResource("mob_gas_dash"), SubResource("mob_slide"), SubResource("mob_slingshot"), SubResource("mob_double_hooks"), SubResource("mob_parkour"), SubResource("mob_ground_pound"), SubResource("mob_hook_pull"), SubResource("mob_hook_board"), SubResource("mob_ride"), SubResource("mob_jetpack")])
+skills = Array[ExtResource("2_skill")]([SubResource("gun_thrifty"), SubResource("gun_quick_hand"), SubResource("gun_hunter_sense"), SubResource("gun_piercing"), SubResource("gun_ricochet"), SubResource("gun_weak_points"), SubResource("gun_dead_eye"), SubResource("gun_mark_targets"), SubResource("melee_long_lunge"), SubResource("melee_steel_wall"), SubResource("melee_riposte"), SubResource("melee_charged"), SubResource("melee_execute"), SubResource("melee_chain"), SubResource("melee_throw"), SubResource("melee_thousand_cuts"), SubResource("psi_push"), SubResource("psi_antigrav_jump"), SubResource("psi_light_bend"), SubResource("psi_telekinesis"), SubResource("psi_decoy"), SubResource("psi_barrier"), SubResource("psi_black_hole"), SubResource("psi_hijack"), SubResource("psi_gravity_walk"), SubResource("psi_time_slow"), SubResource("mob_long_rope"), SubResource("mob_gas_dash"), SubResource("mob_slide"), SubResource("mob_slingshot"), SubResource("mob_double_hooks"), SubResource("mob_parkour"), SubResource("mob_ground_pound"), SubResource("mob_hook_pull"), SubResource("mob_hook_board"), SubResource("mob_ride"), SubResource("mob_jetpack"), SubResource("mob_meteor")])

@@ -223,6 +223,7 @@ var shield: EnergyShield
 var psi: PsiAbilities
 ## Hak w wroga (perki progu III mobilności): przyciąganie, abordaż, jazda na maszynie.
 var hook_combat: HookCombat
+var ultimate: Ultimate
 @onready var health: HealthComponent = %Health
 @onready var _capsule: CapsuleShape3D = collision.shape as CapsuleShape3D
 
@@ -249,6 +250,10 @@ func _ready() -> void:
 	hook_combat.name = "HookCombat"
 	add_child(hook_combat)
 	hook_combat.setup(self)
+	ultimate = Ultimate.new()
+	ultimate.name = "Ultimate"
+	add_child(ultimate)
+	ultimate.setup(self)
 	for weapon: Weapon in get_weapons():
 		weapon.setup(self, camera)
 		weapon.unequip()
@@ -280,6 +285,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	ultimate.tick(delta)
+	# Spowolnienie czasu (ultimate): świat zwalnia, gracz żyje w tempie rzeczywistym.
+	var time_mult: float = ultimate.get_player_time_mult()
+	delta *= time_mult
 	var look: Vector2 = Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look != Vector2.ZERO:
 		add_look_input(look * gamepad_look_speed * _sensitivity_mult() * delta)
@@ -290,9 +299,14 @@ func _physics_process(delta: float) -> void:
 		use_gas_can()
 	_clock += delta
 	psi.tick(delta)
-	current_weapon.tick(delta)
+	if not ultimate.blocks_weapon():
+		current_weapon.tick(delta)
 	_update_recoil(delta)
 	_update_dead_eye(delta)
+	if ultimate.controls_player():
+		velocity = Vector3.ZERO
+		_update_camera_effects(delta)
+		return
 	if _mantling:
 		_update_mantle(delta)
 		_update_camera_effects(delta)
@@ -359,7 +373,9 @@ func _physics_process(delta: float) -> void:
 		velocity *= 1.0 - air_drag * delta
 	velocity = velocity.limit_length(max_speed)
 
+	velocity *= time_mult
 	move_and_slide()
+	velocity /= time_mult
 	for hook: GrappleHook in get_hooks():
 		var correction: Vector3 = hook.get_correction()
 		if correction != Vector3.ZERO:
@@ -465,6 +481,21 @@ func add_look_input(delta_radians: Vector2) -> void:
 	_rotate_view(delta_radians)
 
 
+func get_pitch() -> float:
+	return _pitch
+
+
+## Czy kapsuła gracza zmieści się ze stopami w `feet` (świat i wrogowie).
+func fits_at(feet: Vector3) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = collision.shape
+	query.transform = Transform3D(collision.global_basis,
+			feet + Vector3.UP * 0.05 + (collision.global_position - global_position))
+	query.collision_mask = 1 | 4
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 ## Ustawia kierunek patrzenia wprost (radiany). Kasuje zaległy powrót odrzutu.
 func set_view_angles(yaw: float, pitch: float) -> void:
 	rotation.y = yaw
@@ -538,7 +569,7 @@ func end_lunge() -> void:
 
 
 func take_damage(amount: float, from: Vector3, source: Node3D = null) -> void:
-	if not health.is_alive():
+	if not health.is_alive() or ultimate.is_invulnerable():
 		return
 	var original: float = amount
 	amount = current_weapon.filter_damage(amount, from, source)
@@ -613,6 +644,7 @@ func respawn() -> void:
 	_pounding = false
 	_parkour_left = 0.0
 	_reset_dead_eye()
+	ultimate.reset()
 	hook_combat.reset()
 	health.reset()
 	shield.reset()
@@ -705,6 +737,7 @@ func _update_mantle(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	ultimate.reset()
 	_reset_dead_eye()
 
 
@@ -1200,6 +1233,13 @@ func _show_pound_ring(center: Vector3, radius: float) -> void:
 ## Martwe oko: celowanie z broni palnej w locie (od poz. 2 krótko także na ziemi) zwalnia cały świat,
 ## kosztem gazu. Czas mierzony jest w sekundach rzeczywistych (delta / tempo czasu).
 func _update_dead_eye(delta: float) -> void:
+	# Tempo świata należy teraz do ultimate (Spowolnienie czasu, Znakowanie celów, Meteor).
+	if ultimate.controls_time():
+		if _dead_eye:
+			_dead_eye = false
+			dead_eye_changed.emit(false)
+		_dead_eye_scale = 1.0
+		return
 	var real_delta: float = delta / maxf(Engine.time_scale, 0.01)
 	var level: int = Inventory.get_skill_level(&"gun_dead_eye")
 	var aiming: bool = Input.is_action_pressed("aim") and current_weapon is HitscanWeapon

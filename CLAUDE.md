@@ -54,7 +54,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), klucz debug Androida
@@ -66,7 +66,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -390,6 +390,25 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   → `_finish_board()` (cięcie najbliższej części × wartość). `mob_ride`: `Enemy.can_be_ridden()` (dron w
   PATROL/COMBAT, mech), `set_ridden()`/`is_ridden()` (bez `_update_weapon`; dron `_thrash`, mech `_shake_rider`),
   linka zrywa się po wartości perku (`ride_ended(enemy, snapped)`). HUD: etykieta trybu przy celowniku linki.
+  **Ultimate (próg IV)** = `Ultimate` (`scripts/player/ultimate.gd`, `Player.ultimate`, `tick()` na samym początku
+  `Player._physics_process`), liczby `UltimateData` (`resources/skills/ultimate.tres`), `SkillData.is_ultimate()`
+  (tier 4). Stan w `Inventory`: `ultimate` (wybrany, `get_ultimate`/`set_ultimate`, pierwszy wykupiony wybiera się
+  w `buy_skill`), `ultimate_charge` (`add_ultimate_charge`, `is_ultimate_ready`, `consume_ultimate`, sygnał
+  `ultimate_charged(ready)`; zapis „ultimate”, „ultimate_charge”; respec czyści wybór, nie ładunek). Ładowanie:
+  `EventBus.enemy_damaged` (z `HealthComponent.damaged` wroga) × `charge_per_damage` i `enemy_killed` ×
+  `get_kill_xp` × `charge_per_kill_xp`, tylko poza ultimate. Akcja `ultimate` (V / pad View), `use()` →
+  `get_block_reason`, sygnały `ultimate_used/failed/ended`. Fazy `Ultimate.Phase`. **Tempo świata w czasie
+  ultimate ustawia tylko `Ultimate`** (`controls_time()`; `Player._update_dead_eye` wtedy czeka).
+  `psi_time_slow`: `get_player_time_mult()` = 1/tempo → `Player` mnoży deltę fizyki i prędkość na czas
+  `move_and_slide`, broń animacje (`Weapon.get_time_mult()`). `gun_mark_targets`: MARKING (`_part_under_crosshair`,
+  zbocze ognia dodaje znacznik, `get_marks()`), FIRING → `HitscanWeapon.mark_shot()` co `mark_shot_interval`
+  (znacznik martwego wroga → inny oznaczony), sygnał `marks_fired`. `melee_thousand_cuts`: CUTTING/RETURNING
+  (`controls_player()`: `Player` bez ruchu i broni), `_stand_point` (`Player.fits_at`), `MeleeWeapon.ult_cut()`,
+  powrót na start, sygnał `cuts_finished`. `mob_meteor`: METEOR_LAUNCH/AIM/DIVE przez `Player.apply_lunge`
+  (zawis = doskok z zerową prędkością), pierścień celu, `_meteor_impact` (`apply_push`), sygnał `meteor_landed`.
+  Cięcia i meteor: `is_invulnerable()` (`Player.take_damage`). `blocks_weapon()` = broń bez `tick`.
+  HUD: `_draw_ultimate` (pasek/slot), `_draw_ultimate_effects`, `_draw_marks`; dotyk: przycisk ULT; ROZWÓJ:
+  przycisk „WYBIERZ JAKO ULTIMATE”.
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
   `get_reserve(ammo_type)`/`set_reserve`; `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka.
@@ -453,7 +472,7 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
 `fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3` (3 = strzelba), `inventory`, `pause`,
 `use_medkit` (H / krzyżak góra), `use_gas_can` (G / krzyżak dół), `ability_1` (Z / prawa gałka),
-`ability_2` (X / przycisk „share”/misc).
+`ability_2` (X / przycisk „share”/misc), `ultimate` (V / View-Back; `inventory` ma już tylko Tab/I).
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).
 `jump` w powietrzu = doładowanie gazem (w kierunku patrzenia, przyspiesza zwijanie linek).
 Zawsze odwołuj się do akcji, nigdy do konkretnych klawiszy.

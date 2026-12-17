@@ -11,6 +11,8 @@ signal player_spawned(player: Node3D)
 signal player_died
 
 signal enemy_killed(enemy: Node3D, killer: Node)
+## Maszyna straciła zdrowie (ładuje pasek ultimate).
+signal enemy_damaged(enemy: Node3D, amount: float)
 
 ## Zlecenia (`Contract`): przyjęte, wykonane, nieudane; sygnał w mieście pojawił się / zniknął.
 signal contract_started(contract: RefCounted)

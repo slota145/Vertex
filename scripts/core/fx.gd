@@ -52,6 +52,8 @@ const MAG_OUT: AudioStream = preload("res://assets/audio/sfx/mag_out.wav")
 const MAG_IN: AudioStream = preload("res://assets/audio/sfx/mag_in.wav")
 const MAG_DROP: AudioStream = preload("res://assets/audio/sfx/mag_drop.wav")
 const BLACK_HOLE: AudioStream = preload("res://assets/audio/sfx/black_hole.wav")
+const ULT_READY: AudioStream = preload("res://assets/audio/sfx/ult_ready.wav")
+const ULT_ACTIVATE: AudioStream = preload("res://assets/audio/sfx/ult_activate.wav")
 
 const MAX_DECALS: int = 80
 

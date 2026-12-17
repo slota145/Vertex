@@ -76,6 +76,9 @@ func _ready() -> void:
 	ability_1.enabled_check = func() -> bool: return Inventory.get_ability(0) != &""
 	var ability_2: TouchButton = _add_button(&"ability_2", "PSI 2", Vector2(1, 1), Vector2(-400, -510), 55.0, false)
 	ability_2.enabled_check = func() -> bool: return Inventory.get_ability(1) != &""
+	# Ultimate: widoczny, gdy jakiś jest wybrany.
+	var ult: TouchButton = _add_button(&"ultimate", "ULT", Vector2(1, 1), Vector2(-400, -720), 55.0, false)
+	ult.enabled_check = func() -> bool: return Inventory.get_ultimate() != &""
 	Inventory.skills_changed.connect(queue_redraw)
 
 
