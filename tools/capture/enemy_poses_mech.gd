@@ -56,8 +56,10 @@ func _mech() -> void:
 	var mech: MechEnemy = _spawn_mech(Vector3.ZERO, network, arena)
 	mech.set("_rocket_timer", 100.0)
 	await _frames(20)
-	_view(mech, 35.0, 1.6, 9.0)
+	_view(mech, -30.0, 1.8, 7.5)
 	await _shot("mech_idle")
+	_view(mech, 150.0, 2.0, 7.5)
+	await _shot("mech_idle_back")
 	# Chód: patrol do punktu na wschód (widok z boku).
 	mech.set("_wait", 0.0)
 	mech.set("_mover", PathFollower.new())

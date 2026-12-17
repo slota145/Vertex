@@ -565,8 +565,6 @@ func _facing_error(point: Vector3) -> float:
 	return Vector3(forward.x, 0.0, forward.z).angle_to(dir)
 
 
-
-
 # --- animacja ---------------------------------------------------------------
 
 ## Proceduralna animacja (E10c): ciężki chód z IK nóg (stopy stoją na ziemi, korpus opada przy każdym

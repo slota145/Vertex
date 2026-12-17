@@ -339,7 +339,7 @@ def build_pelvis() -> bpy.types.Object:
 def build_hull() -> bpy.types.Object:
 	h = Part("hull", (0.0, 0.0, 1.75))
 	# Back block (behind the chest cavity) + upper chest yoke under the head.
-	h.add(cube((0.0, -0.32, 2.26), (1.16, 0.86, 1.0), 0.13, top=(1.14, 0.95)), "body")
+	h.add(cube((0.0, -0.32, 2.26), (1.02, 0.86, 1.0), 0.13, top=(1.22, 0.95)), "body")
 	h.add(cube((0.0, 0.16, 2.74), (1.12, 0.84, 0.2), 0.07, top=(0.82, 0.78), top_shift=(0.0, -0.06)), "body")
 	for s in (-1.0, 1.0):
 		h.add(cube((s * 0.66, -0.36, 2.18), (0.04, 0.46, 0.42), 0.012), "dark")
@@ -360,7 +360,8 @@ def build_hull() -> bpy.types.Object:
 	# Shoulder sockets, left shoulder pad, pod strut.
 	for s in (-1.0, 1.0):
 		h.add(cyl((s * 0.76, -0.05, 2.55), "x", 0.2, 0.12, 14, 0.015), "dark")
-	h.add(cube((-1.04, -0.05, 2.7), (0.48, 0.64, 0.4), 0.09, top=(0.78, 0.82), top_shift=(0.04, 0.0)), "body")
+	h.add(cube((-1.06, -0.05, 2.7), (0.56, 0.7, 0.44), 0.1, top=(0.76, 0.8), top_shift=(0.05, 0.0)), "body")
+	h.add(cube((-1.06, -0.05, 2.5), (0.5, 0.56, 0.08), 0.02), "dark")
 	h.add(cube((-1.25, 0.08, 2.64), (0.03, 0.1, 0.1), 0.0), "glow")
 	h.add(cube((-0.95, -0.38, 2.86), (0.16, 0.16, 0.12), 0.02), "dark")
 	# Backpack: frame, side grilles, exhaust nozzles (the centre radiator is the vent part).
@@ -438,14 +439,14 @@ def build_vent() -> bpy.types.Object:
 
 def build_sensor() -> bpy.types.Object:
 	s = Part("sensor", (0.0, 0.18, 2.86))
-	s.add(cube((0.0, 0.18, 2.99), (0.44, 0.48, 0.32), 0.09, top=(0.82, 0.8), top_shift=(0.0, -0.03)), "body")
-	s.add(cube((0.0, 0.41, 2.95), (0.34, 0.08, 0.2), 0.03, top=(0.9, 1.0)), "dark")
-	s.add(cube((0.0, 0.452, 2.985), (0.26, 0.02, 0.045), 0.0), "glow")
+	s.add(cube((0.0, 0.18, 3.0), (0.48, 0.5, 0.34), 0.1, top=(0.8, 0.8), top_shift=(0.0, -0.03)), "body")
+	s.add(cube((0.0, 0.42, 2.96), (0.38, 0.08, 0.22), 0.03, top=(0.9, 1.0)), "dark")
+	s.add(cube((0.0, 0.462, 2.995), (0.3, 0.02, 0.05), 0.0), "glow")
 	for k in (-1.0, 1.0):
-		s.add(cube((k * 0.1, 0.452, 2.955), (0.1, 0.02, 0.03), 0.0, rot=(0.0, k * 28.0, 0.0)), "glow")
-		s.add(cyl((k * 0.22, 0.14, 2.98), "x", 0.085, 0.06, 12, 0.008), "dark")
-		s.add(cyl((k * 0.255, 0.14, 2.98), "x", 0.04, 0.02, 10), "joint")
-	s.add(cube((0.0, 0.16, 3.15), (0.08, 0.34, 0.05), 0.015), "body")
+		s.add(cube((k * 0.12, 0.462, 2.962), (0.12, 0.02, 0.035), 0.0, rot=(0.0, k * 28.0, 0.0)), "glow")
+		s.add(cyl((k * 0.24, 0.14, 2.99), "x", 0.09, 0.06, 12, 0.008), "dark")
+		s.add(cyl((k * 0.275, 0.14, 2.99), "x", 0.04, 0.02, 10), "joint")
+	s.add(cube((0.0, 0.16, 3.17), (0.09, 0.36, 0.06), 0.02), "body")
 	s.add(cube((0.0, -0.06, 2.93), (0.3, 0.06, 0.16), 0.02), "dark")
 	return s.make()
 
@@ -454,7 +455,8 @@ def build_arm_r() -> bpy.types.Object:
 	sx, sy, sz = SHOULDER_R
 	a = Part("arm_r", SHOULDER_R)
 	joint(a, (sx + 0.06, sy, sz), 0.16, 0.18, 1.0, ring=False)
-	a.add(cube((sx + 0.2, sy, 2.71), (0.5, 0.66, 0.42), 0.09, top=(0.76, 0.82), top_shift=(-0.04, 0.0)), "body")
+	a.add(cube((sx + 0.2, sy, 2.71), (0.56, 0.7, 0.44), 0.1, top=(0.76, 0.8), top_shift=(-0.05, 0.0)), "body")
+	a.add(cube((sx + 0.2, sy, 2.5), (0.5, 0.56, 0.08), 0.02), "dark")
 	a.add(cube((sx + 0.42, 0.06, 2.64), (0.03, 0.1, 0.1), 0.0), "glow")
 	a.add(cube((sx + 0.18, -0.08, 2.34), (0.2, 0.22, 0.36), 0.03), "dark")
 	joint(a, (sx + 0.17, -0.1, 2.12), 0.13, 0.3, 1.0)
