@@ -1,4 +1,4 @@
-# Prompty do Gemini: concept arty i referencje 3D
+# Prompty do Gemini: concept arty, referencje 3D i tekstury
 
 Każdy prompt jest kompletny: kopiujesz cały blok i wklejasz, niczego nie trzeba doklejać.
 Wygenerowane obrazy zapisuj w `docs/concepts/<kategoria>/` (np. `docs/concepts/city/A1.png`).
@@ -379,8 +379,341 @@ E15b: mechanizm snajperki
 Technical exploded-view sheet of the SR-9 bolt-action sniper rifle from the attached image, showing its moving parts separated from the receiver: the bolt with its handle, locking lugs and firing pin, the 5-round magazine pulled out with visible large rounds, the trigger, the safety, the scope with its rings, and the bipod with its legs unfolded. Below it, four small right side views of the same rifle showing the bolt cycle: bolt closed and locked; bolt handle lifted up; bolt pulled fully back with a spent casing flying out of the open receiver; bolt pushed forward chambering a new round. Same design language: dark graphite with orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
 ```
 
+## I. Tekstury i paczki tekstur
+
+Kierunek z GDD (rozdz. 5): **prawie bez tekstur**. Płaskie kolory z palety, trim sheety na detal, a klimat
+robi światło i mgła. Tekstury mają być **spokojne, o dużych plamach i małym szumie**. Mają dodać skali
+(szwy płyt, okna, kratki), a nie realistycznego brudu.
+
+Jak to trafi do gry (robię to ja, po wrzuceniu obrazów):
+- Miasto mapuje teksturę **triplanarnie w przestrzeni świata, jedna kafla = 4 × 4 m** (`uv1_scale` 0,25).
+  Kolor ściany nadaje kod (`albedo_color`), więc kafle betonu i metalu mają być **neutralnie szare**,
+  bez koloru. Kod je zabarwi na szarość, ochrę itd.
+- Gemini daje tylko kolor (albedo). Mapy normalnych i chropowatości wyliczę skryptem z jasności.
+  Szwy kafla też wyrównam skryptem, gdy obraz nie będzie idealnie bezszwowy.
+- Rozdzielczość końcowa: kafle **1024 px** (bliskie i ważne 2048), ikony 256 px, klatki efektów 256 px.
+  Kompresja ETC2/ASTC (telefon), więc drobny szum i tak by zniknął.
+- **Gemini nie robi przezroczystości.** Dlatego tło jest umowne i kluczuję je skryptem:
+  - **czysta magenta `#FF00FF`** dla decali i wycinków z ostrymi krawędziami (graffiti, siatka, ikony);
+  - **czysta czerń** dla efektów świetlnych (ogień, iskry, energia: mieszanie addytywne);
+  - **czysta biel** dla masek brudu (zacieki są ciemne na białym, mnożone).
+- Siatki (atlasy, klatki animacji) proś zawsze o **równe pola z odstępem**. Gemini lubi przesuwać
+  elementy, a ja tnę po siatce. Jeśli pole wyjdzie krzywe, wygeneruj ten element osobno.
+- Gemini psuje napisy, więc wszędzie jest „no text”. Napisy i cyfry, jeśli będą potrzebne, dorobię w kodzie.
+- Każda paczka (I1, I2…) = **osobna rozmowa** w Gemini. Pierwszy prompt ustala styl, kolejne
+  w tej samej rozmowie trzymają się go. Do pierwszego promptu dołącz wskazany koncept.
+- Zapis: `docs/concepts/textures/<kod>_<nazwa>.png` (np. `I1a_concrete_wall.png`) i wiersz
+  w `docs/concepts/README.md`. Gotowe pliki do gry przeniosę do `assets/textures/`.
+- **Paleta kolorów (palette texture) nie wymaga promptu.** Złożę ją skryptem z kolorów z kodu i konceptów.
+
+Kolejność, od której najwięcej widać w grze: **I1 (beton) → I2 (fasady) → I3 (metal) → I4 (trim sheety)
+→ I10 (niebo) → I11 (efekty)**, potem reszta.
+
+### I1. Beton i nawierzchnie (dołącz: `city/A3_rooftops_midlevel.jpg`)
+
+I1a: beton ścian (płyty z szalunku)
+```
+Seamless tileable texture of a brutalist cast concrete wall made of large formwork panels, for a stylized near-future video game. The square tile shows exactly 4 by 4 meters of wall: two rows of two rectangular formwork panels separated by thin straight recessed seams, a regular grid of small round form-tie holes in each panel, very soft broad tonal variation and a few faint vertical water stains. Neutral light gray only, no color tint, so it can be tinted in the game engine. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low-frequency detail only, low noise, crisp clean edges, no baked lighting, no shadows, no specular highlights, no perspective, viewed straight on orthographically, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I1b: dach (papa i płyty)
+```
+Seamless tileable texture of a flat building rooftop surface seen straight from above, for a stylized near-future video game. The square tile shows exactly 4 by 4 meters of roof: dark gray bitumen roofing membrane laid in wide overlapping strips with slightly raised seams, a few rectangular patch repairs in a slightly different gray, faint dried puddle marks and one small square drain grate. Neutral gray only, no color tint. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low-frequency detail only, low noise, crisp clean edges, no baked lighting, no shadows, no specular highlights, no perspective, viewed straight on orthographically, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I1c: płyty chodnikowe na tarasach i kładkach
+```
+Seamless tileable texture of square concrete paving slabs on a rooftop terrace seen straight from above, for a stylized near-future video game. The square tile shows exactly 4 by 4 meters: a grid of four by four square slabs, each 1 meter wide, separated by thin dark gaps, each slab with a slightly different light gray tone and very soft wear at the corners. Neutral gray only, no color tint. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low-frequency detail only, low noise, crisp clean edges, no baked lighting, no shadows, no specular highlights, no perspective, viewed straight on orthographically, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I1d: ulica daleko w dole (asfalt)
+```
+Seamless tileable texture of an old asphalt city street seen straight from above, for a stylized near-future video game, meant to be seen from very high above through fog. The square tile shows a 16 by 16 meter area: dark gray asphalt with large soft patches of repair, a few long cracks filled with tar, and faded white lane markings: one straight dashed line running vertically through the middle of the tile. Stylized hand-painted game texture, flat color blocking with soft subtle variation, large shapes only, low noise, no baked lighting, no shadows, no perspective, viewed straight on orthographically, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+### I2. Fasady z oknami (dołącz: `city/A1_city_panorama.jpg` + `city/A2_street_night_rain.jpg`)
+
+Fasada to kafel jednego piętra: **4 m szerokości × 4 m wysokości** (2 przęsła okien). Na ścianach brył
+da to piętra i skalę bez żadnej geometrii. Do każdej fasady w tej samej rozmowie poproś o mapę świecenia
+(prompt I2d), żeby nocą paliły się okna.
+
+I2a: blok mieszkalny
+```
+Seamless tileable facade texture of one storey of a brutalist concrete apartment megablock, for a stylized near-future video game. The square tile shows exactly 4 meters wide and 4 meters high, viewed straight on: two identical bays side by side, each with one rectangular window with a dark glass pane and a thin metal frame, a concrete sill below, a small air conditioning unit under one of the windows, and a thin horizontal concrete band at the floor line at the bottom of the tile. Windows show varied interiors as simple flat shapes: one with a curtain half closed, one dark. Neutral light gray concrete, no color tint on the concrete. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable horizontally and vertically, square 1:1, no text, no logos, no watermark.
+```
+
+I2b: biurowiec / opuszczony budynek
+```
+Seamless tileable facade texture of one storey of a brutalist concrete office building, for a stylized near-future video game. The square tile shows exactly 4 meters wide and 4 meters high, viewed straight on: a continuous horizontal ribbon window across the middle of the tile divided by thin vertical mullions into four panes, deep concrete spandrel bands above and below it, and a faint vertical stain under each mullion. Two of the panes are covered from inside with plywood boards, the others are dark glass. Neutral light gray concrete, no color tint on the concrete. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable horizontally and vertically, square 1:1, no text, no logos, no watermark.
+```
+
+I2c: wieża korporacji (dołącz też `city/A4_corporate_top_v2.jpg`)
+```
+Seamless tileable facade texture of one storey of a sleek corporate skyscraper, for a stylized near-future video game. The square tile shows exactly 4 meters wide and 4 meters high, viewed straight on: a curtain wall of tall dark blue-gray reflective glass panels in a regular grid of white composite panel frames, and a thin continuous horizontal cyan light strip along the floor line at the bottom of the tile. Clean, cold and pristine, no dirt. Stylized hand-painted game texture, flat color blocking, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable horizontally and vertically, square 1:1, no text, no logos, no watermark.
+```
+
+I2d: mapa świecenia okien (w tej samej rozmowie, po każdej fasadzie)
+```
+Now make the night emission mask for exactly the same facade texture, with the same layout and size: everything pure black, except the window panes. About half of the windows glow with warm orange-yellow interior light in soft flat shapes, a few glow cool white, the rest stay pure black. Any cyan light strips glow bright cyan. Same framing, no other changes, square 1:1, no text.
+```
+
+### I3. Metal (dołącz: `city/F3_connections.jpg` + `environment_kit/D2_trim_sheet.jpg`)
+
+I3a: krata pomostu (podłoga kładek)
+```
+Seamless tileable texture of an industrial steel bar grating walkway floor seen straight from above, for a stylized near-future video game. The square tile shows exactly 2 by 2 meters: a dense regular grid of flat steel bars with rectangular openings, each opening shown as solid dark near-black (the deep gap below), and two thicker support beams crossing the tile horizontally. Neutral mid gray steel, slightly worn edges, no color tint. Stylized hand-painted game texture, flat color blocking, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, viewed straight on orthographically, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I3b: blacha falista (kontenery, obudowy, nadbudówki)
+```
+Seamless tileable texture of corrugated steel sheet cladding viewed straight on, for a stylized near-future video game. The square tile shows exactly 4 by 4 meters: vertical trapezoidal corrugation ribs with flat painted faces, one horizontal overlap seam with a row of small rivets across the middle, soft paint wear on the rib edges and a few faint rust streaks running down. Neutral light gray paint, no color tint, so it can be tinted in the game engine. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I3c: stal konstrukcyjna (belki, kratownice, dźwigi)
+```
+Seamless tileable texture of painted structural steel for beams, trusses and crane booms, viewed straight on, for a stylized near-future video game. The square tile shows exactly 2 by 2 meters of a flat steel plate surface: a few bolted splice plates with rows of round bolt heads, thin weld seams, chipped paint at the edges revealing darker metal and soft rust spots. Neutral light gray paint, no color tint, so it can be tinted in the game engine. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I3d: panele maszynowe (klimatyzatory, chłodnie, szafy techniczne)
+```
+Seamless tileable texture of a modular industrial machinery housing viewed straight on, for a stylized near-future video game. The square tile shows exactly 2 by 2 meters: four square bolted access panels with thin seams, one panel with a horizontal louvered ventilation grille, one with a small round fan grille, and small flat warning label shapes without readable text. Neutral light gray paint, no color tint. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+### I4. Trim sheety (dołącz: `environment_kit/D2_trim_sheet.jpg`)
+
+Trim sheet = pasy poziome, każdy bezszwowy w poziomie. Model w Blenderze kładzie na pas tylko wąską
+ścianę (krawędź attyki, stopień, rama drzwi). D2 już jest; te dwa uzupełniają go o to, czego używa miasto
+i czego użyją modele wrogów.
+
+I4a: trim sheet miasta v2
+```
+Square game art trim sheet texture made of twelve horizontal strips of different heights stacked from top to bottom, each strip seamless horizontally, separated by thin plain gaps: 1) concrete parapet cap with a drip edge; 2) concrete stair tread nosing with a worn orange anti-slip line; 3) steel handrail tube seen from the side; 4) orange and black diagonal hazard stripes; 5) yellow and black diagonal hazard stripes; 6) thin cyan glowing light strip in a graphite channel; 7) thin warm orange glowing light strip in a graphite channel; 8) heavy steel door frame with bolts; 9) rubber cable bundle seen from the side; 10) insulated pipe with metal bands; 11) louvered ventilation grille; 12) concrete expansion joint with sealant. Matching the attached trim sheet style, muted concrete grays, warm ochre, dark graphite metal, small orange and cyan accents. Flat stylized textures with minimal noise and clean edges, lit evenly from the front, no perspective, no shadows, no text, no logos.
+```
+
+I4b: trim sheet maszyn (wrogowie, cele zleceń; dołącz też `enemies/C1_parts_kit.jpg`)
+```
+Square game art trim sheet texture for hard-surface combat robots, made of ten horizontal strips of different heights stacked from top to bottom, each strip seamless horizontally, separated by thin plain gaps: 1) clean white armor plate with a thin panel seam; 2) white armor plate with a row of small recessed bolts; 3) graphite armor plate with a thin panel seam; 4) graphite ribbed rubber joint cover; 5) bright cyan glowing light strip in a dark channel; 6) dark mechanical joint with exposed pistons and cables; 7) white plate with small flat warning label shapes without readable text; 8) graphite heat sink fins; 9) scuffed and scratched white armor edge with chipped paint; 10) black and white diagonal caution stripes. Matching the design language of the attached robot parts kit: white and graphite panels, cyan glow. Flat stylized textures with minimal noise and clean edges, lit evenly from the front, no perspective, no shadows, no text, no logos.
+```
+
+I4c: drobny detal broni (dołącz: `weapons/B3_firearms_v2.jpg`)
+```
+Square game art detail sheet for near-future firearms, arranged as a neat 4 by 4 grid of square tiles separated by thin plain gaps, each tile a flat straight-on texture swatch seamless on its edges: dark graphite polymer with fine stipple grip texture, dark graphite metal with diamond knurling, matte orange painted panel, orange panel with worn edges showing dark metal, rubber butt pad ribs, picatinny rail seen from above, cooling holes in a barrel shroud, brushed dark steel, glowing orange energy core glass with inner hexagonal pattern, dark glass lens with a cyan coating reflection, slotted screw heads on graphite, small embossed abstract pictograms without letters, ribbed magazine side, fabric sling webbing, scratched black oxide finish, and plain graphite. Flat stylized textures with minimal noise and clean edges, lit evenly from the front, no perspective, no shadows, no text, no logos.
+```
+
+### I5. Wnętrza: pomieszczenia i tunele (dołącz: `city/F5_annex_tunnels.jpg`)
+
+I5a: podłoga pomieszczeń
+```
+Seamless tileable texture of an abandoned office floor seen straight from above, for a stylized near-future video game. The square tile shows exactly 4 by 4 meters: a grid of large square gray vinyl floor tiles, 0.5 meter each, a few tiles missing and showing bare concrete, soft dust patches and a few scattered small paper sheets as flat shapes. Muted cool gray. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, viewed straight on orthographically, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I5b: ściana pomieszczeń
+```
+Seamless tileable texture of an interior wall of an abandoned brutalist office, viewed straight on, for a stylized near-future video game. The square tile shows exactly 4 meters wide and 4 meters high: smooth painted plaster in pale gray-beige in the upper part, a darker graphite painted band about 1 meter high along the bottom with a thin skirting board, a few rectangular lighter marks where furniture and frames used to hang, and soft scuffs. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable horizontally and vertically, square 1:1, no text, no logos, no watermark.
+```
+
+I5c: sufit z panelami
+```
+Seamless tileable texture of a suspended office ceiling seen straight from below, for a stylized near-future video game. The square tile shows exactly 4 by 4 meters: a grid of square acoustic ceiling panels in thin metal frames, 0.6 meter each, one long rectangular fluorescent light panel shown as a flat pale white rectangle, two panels missing and showing dark ducts and cables above. Neutral light gray. Stylized hand-painted game texture, flat color blocking, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, viewed straight on orthographically, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I5d: ściana tunelu technicznego
+```
+Seamless tileable texture of a concrete service tunnel wall running through a building, viewed straight on, for a stylized near-future video game. The square tile shows exactly 4 meters wide and 4 meters high: rough gray concrete with horizontal formwork lines, a metal cable tray with bundled black cables running horizontally across the upper third, a thin yellow-and-black hazard band painted at knee height, and dark damp stains near the floor. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable horizontally and vertically, square 1:1, no text, no logos, no watermark.
+```
+
+I5e: skrzynie (atlas ścian skrzyń)
+```
+Texture atlas for low-poly cargo crates in a stylized near-future video game, arranged as an exact 2 by 2 grid of four square tiles separated by thin plain gaps, each tile one flat crate face seen straight on: 1) corporate cargo crate side, white composite panels with a graphite frame and small cyan light dots; 2) the same crate top with a recessed handle; 3) old military-style crate side, olive-gray painted metal with ribs and stenciled abstract pictograms without letters; 4) resistance supply crate side, scuffed wooden planks with an orange painted band and a simple orange spray-painted fist-and-lightning resistance symbol. Flat stylized textures with minimal noise and clean edges, lit evenly from the front, no perspective, no shadows, no text, no logos.
+```
+
+### I6. Baza oporu (dołącz: `city/G2_base_interior.jpg` + `city/G1_base_approach.jpg`)
+
+I6a: sklejka i deski (zabite okna, brama, lady)
+```
+Seamless tileable texture of weathered plywood boards nailed together, viewed straight on, for a stylized near-future video game. The square tile shows exactly 2 by 2 meters: four plywood sheets of slightly different warm tan tones with visible edge seams, rows of nail heads, soft water stains and a few faded orange spray paint marks. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I6b: plandeka
+```
+Seamless tileable texture of a heavy canvas tarp viewed straight on, for a stylized near-future video game. The square tile shows exactly 2 by 2 meters: olive-khaki waterproof canvas with a coarse weave visible only as very soft pattern, a reinforced hem with a metal grommet, a sewn patch and soft broad fold shading. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable on all four edges, square 1:1, no text, no logos, no watermark.
+```
+
+I6c: worki z piaskiem
+```
+Seamless tileable texture of a stacked sandbag wall viewed straight on, for a stylized near-future video game. The square tile shows exactly 2 meters wide and 1 meter high: staggered rows of plump beige-khaki burlap sandbags like bricks, folded ends visible, soft creases. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, soft flat shading only, no cast shadows, no perspective, orthographic front view, flat even lighting, seamless tileable horizontally and vertically, square 1:1, no text, no logos, no watermark.
+```
+
+I6d: kontener handlarza
+```
+Seamless tileable texture of the side of an old shipping container viewed straight on, for a stylized near-future video game. The square tile shows exactly 4 by 4 meters: deep vertical corrugation, faded rust-orange paint with large patches of darker rust and repainted rectangles, a horizontal top rail at the top edge of the tile, and a small resistance fist-and-lightning symbol spray-painted in bright orange. Stylized hand-painted game texture, flat color blocking with soft subtle variation, low noise, crisp clean edges, no baked lighting, no shadows, no perspective, orthographic front view, flat even lighting, seamless tileable horizontally, square 1:1, no text, no logos, no watermark.
+```
+
+I6e: siatka ogrodzeniowa (klatka na łup)
+```
+Seamless tileable texture of a chain-link wire mesh fence viewed straight on, for a stylized near-future video game: thin dark galvanized steel wires forming a regular diamond mesh pattern, about 6 diamonds across the tile, on a solid pure flat magenta background (#FF00FF) filling every opening, so the background can be keyed out. No other background, no shadows, no perspective, orthographic front view, flat even lighting, crisp clean edges, seamless tileable on all four edges, square 1:1, no text.
+```
+
+I6f: tablica misji i mapa
+```
+A large resistance mission board seen straight on, for a stylized near-future video game: a cork and plywood board filled with a paper city map drawn as a simple stylized top-down plan of rooftops and streets, pinned photos of robots and buildings as flat shapes, handwritten notes as squiggles without readable text, red and orange strings connecting pins, and a few orange circles marking targets. Flat stylized illustration, flat color blocking, clean edges, flat even lighting, no shadows, no perspective, orthographic front view, landscape 16:9, no readable text, no logos, no watermark.
+```
+
+### I7. Szyldy, reklamy i propaganda (dołącz: `city/A2_street_night_rain.jpg` + `city/A4_corporate_top_v2.jpg`)
+
+Billboardy na dachach (`RoofModules`) i ekrany świecą. Napisów nie ma, czytelność dają piktogramy.
+Emblemat korporacji = pierścień, w nim trójkąt ostrzem do góry i kropka (jak w A4 v2). Symbol oporu =
+pomarańczowa pięść z błyskawicą, malowana sprayem.
+
+I7a: atlas reklam na billboardy (świecące)
+```
+Texture atlas of four glowing advertising billboard screens for a stylized near-future dystopian video game, arranged as an exact 2 by 2 grid of landscape panels separated by thin black gaps, each panel seen straight on and filling its cell: 1) a corporate propaganda screen with a large abstract emblem: a ring enclosing an upward-pointing triangle with a dot inside, cyan on deep navy, a calm smiling stylized face silhouette; 2) an advertisement for a fictional energy drink, a glowing can shape with bold geometric shapes in magenta and yellow; 3) an advertisement for fictional neural implants, a stylized head profile with glowing cyan circuitry; 4) a public safety announcement with a stylized patrol robot pictogram and a large cyan eye symbol. Bright saturated emissive colors suitable for neon screens, flat graphic design style, clean shapes, no readable text, no letters, no numbers, no real brands, no real logos.
+```
+
+I7b: plakaty propagandy i ogłoszenia (papier na ścianach)
+```
+Texture atlas of six paper posters glued to a concrete wall in a stylized near-future dystopian city, arranged as an exact 3 by 2 grid of portrait posters separated by thin plain gaps, each poster seen straight on: three corporate propaganda posters in clean white, navy and cyan with the abstract ring-triangle-dot emblem and heroic stylized robot silhouettes, and three resistance posters crudely printed in black and orange with a fist-and-lightning symbol, one of them torn and partly painted over. Slightly weathered paper with soft creases and peeling corners. Flat graphic poster design, flat color blocking, clean edges, flat even lighting, no shadows, no perspective, no readable text, no letters, no numbers, no real logos.
+```
+
+I7c: piktogramy i oznaczenia (szyldy, lądowisko, drzwi)
+```
+Sheet of sixteen simple flat signage pictograms for a stylized near-future video game, arranged as an exact 4 by 4 grid of square tiles separated by thin gaps, each pictogram centered on its own solid tile: a helipad landing circle with a cross, high voltage warning, falling hazard, no entry, stairs, emergency exit door with a running figure, fire extinguisher, ladder, elevator, ventilation fan, toxic liquid hazard drop, camera surveillance eye, corporate ring-triangle-dot emblem, resistance fist-and-lightning symbol, a direction arrow, and a hard hat safety sign. Industrial signage style: white, yellow and cyan symbols on graphite or black tiles, bold clean shapes, flat colors, no gradients, no readable text, no letters, no numbers, no real logos.
+```
+
+### I8. Decale: brud, graffiti, ślady walki
+
+I8a: zacieki i brud (maska na ściany)
+```
+Texture atlas of eight grime decals for concrete building walls in a stylized video game, arranged as an exact 4 by 2 grid of square cells separated by thin white gaps, each decal shown as dark gray-brown stains on a pure solid white background: long vertical water streaks running down from a window sill, rust streaks under a bolt, a wide soot stain above a vent, a damp stain at the base of a wall, dripping streaks from a roof edge, a splash of dried mud, a circular stain under an air conditioner, and moss-dark patches in a corner. Soft edges, stylized flat painted shapes, no texture noise, pure white background everywhere else, no shadows, no perspective, no text.
+```
+
+I8b: graffiti oporu
+```
+Texture atlas of eight spray-painted graffiti decals of an underground resistance movement for a stylized near-future video game, arranged as an exact 4 by 2 grid of square cells separated by thin gaps, on a solid pure flat magenta background (#FF00FF) everywhere outside the paint: a fist with a lightning bolt symbol, the corporate ring-triangle-dot emblem crossed out with a big X, an upward arrow with three chevrons as a route marker, a simple stencil of a grappling hook, a stencil of a hooded masked figure, a tag made of abstract shapes, a target circle, and a row of tally marks. Mostly bright orange spray paint with some black and white, soft overspray edges and a few drips. Flat graphic style, no shadows, no perspective, no readable text, no letters.
+```
+
+I8c: dziury po kulach i ślady wybuchów
+```
+Texture atlas of impact decals for a stylized near-future video game, arranged as an exact 4 by 2 grid of square cells separated by thin gaps, on a solid pure flat magenta background (#FF00FF) everywhere outside the marks, each mark centered in its cell and seen straight on: bullet hole in concrete with a chipped crater and dust ring, bullet hole in painted metal with a bent rim and bare steel ring, bullet hole in glass with radial cracks, shotgun pellet spread of small holes in concrete, large black scorch mark of an explosion with soot rays, a smaller scorch mark, a splatter of dark robot oil, and a melted glowing orange slash mark left by an energy blade. Stylized flat painted shapes, clean edges, no shadows outside the marks, no perspective, no text.
+```
+
+### I9. Wrogowie i bohater: tekstury na modele (gdy będą modele z Blendera)
+
+Modele mają płaskie kolory z palety i trim sheet I4b. Te dwa obrazy to tylko detal na całe ciało,
+gdy będzie potrzeba.
+
+I9a: oznaczenia jednostek korporacji (naklejki na pancerz)
+```
+Sheet of sixteen small decals for the armor of corporate security robots in a stylized near-future video game, arranged as an exact 4 by 4 grid of square tiles separated by thin gaps, on a solid pure flat magenta background (#FF00FF) outside the decals: the corporate ring-triangle-dot emblem in cyan, the same emblem in graphite, unit stripes in cyan and white, chevron rank marks, a barcode-like strip of bars, a caution triangle, a lifting point arrow, a small grid of dots, a battery cell symbol, a sensor warning eye, a hexagonal serial plate shape, a no-step mark, a high voltage bolt, a crosshair targeting reticle, a circular service port mark, and a diagonal caution corner. Clean vector-like flat shapes, flat colors, crisp edges, no shadows, no perspective, no readable text, no letters, no numbers.
+```
+
+I9b: materiał stroju bohatera (dołącz: `character/B1_hero_v2_hip.jpg` + `character/E8_gloves.jpg`)
+```
+Square game art material sheet for a hooded resistance fighter's tactical outfit, arranged as an exact 3 by 3 grid of square tiles separated by thin gaps, each tile a flat straight-on texture swatch seamless on its edges: dark graphite ripstop fabric, dark graphite quilted padding, black tactical webbing with stitching, matte graphite armor plate with soft scuffs, orange accent fabric band, black rubberized glove palm grip pads, segmented armored knuckle plates, dark leather with worn edges, and a dark hood fabric with soft folds. Matching the attached character design. Stylized hand-painted game textures, flat color blocking with soft subtle variation, low noise, clean edges, lit evenly from the front, no perspective, no shadows, no text, no logos.
+```
+
+### I10. Niebo i tło miasta (dołącz: `city/A1_city_panorama.jpg` + `city/A8_time_of_day_weather.jpg`)
+
+Teraz niebo to gradient z kodu, a dalekie miasto znika w mgle. Panorama 360° doda dalekie wieże.
+Lewa i prawa krawędź muszą się zejść, a szew i tak wyrównam skryptem.
+
+I10a: panorama nieba (złota godzina)
+```
+360 degree equirectangular panorama skybox of a vertical dystopian megacity at golden hour, for a video game, exact 2:1 aspect ratio, horizon exactly at the vertical middle of the image. The upper half is a warm hazy sky with soft layered clouds, the sun low near the horizon on one side. Along the horizon all around: distant silhouettes of brutalist megablocks and slender corporate towers fading into thick fog, a few towers with thin cyan light strips, faint orange smog glow. The lower half is a sea of dense brown-gray fog with no ground visible. Stylized near-future neo-brutalist aesthetic, flat color blocking, soft gradients, minimal detail, no foreground objects, the left and right edges must connect seamlessly, no text, no logos.
+```
+
+I10b: panorama nieba (noc, w tej samej rozmowie)
+```
+Now make exactly the same 360 degree equirectangular panorama with the same skyline silhouettes and the same 2:1 framing, but at night: dark navy sky with heavy clouds lit from below by the city, thousands of tiny warm window lights and glowing cyan strips on the distant towers, a few cyan searchlight beams cutting through the fog, and the fog sea below glowing faint orange from street lights. The left and right edges must connect seamlessly, no text, no logos.
+```
+
+I10c: dalekie wieże (karty sylwetek)
+```
+Texture atlas of six distant skyscraper silhouettes for background billboards in a video game, arranged in one row as six tall narrow vertical panels of equal width separated by gaps, each tower seen straight on from the front and touching the bottom edge of the image, on a solid pure flat magenta background (#FF00FF): three massive brutalist concrete megablocks with stepped tops and tiny window grids, two slender corporate towers with cyan light strips and antenna spires, one tower with a giant billboard and cranes on top. Desaturated blue-gray colors as seen through thick atmospheric haze, flat color blocking, minimal detail, no perspective, orthographic front view, no shadows, no text, no logos.
+```
+
+### I11. Efekty (sprite'y i klatki animacji, na czarnym tle)
+
+Wszystko na **czystej czerni**, bo te efekty się dodaje (świecą). Klatki animacji w równej siatce
+4 × 4, kolejność od lewej do prawej i z góry na dół.
+
+I11a: błysk wylotowy
+```
+Sprite sheet of muzzle flash effects for a first-person shooter video game, arranged as an exact 4 by 2 grid of square cells separated by black gaps, on a solid pure black background: top row, four different front-view muzzle flashes, star-shaped bursts with four to six short spikes and a bright white-yellow core fading to orange; bottom row, four different side-view muzzle flashes, elongated cones of flame with a bright core and orange tips. Stylized game VFX, clean shapes, soft glow, high contrast, no smoke, no gun, nothing else in the image, no text.
+```
+
+I11b: iskry, odpryski i trafienia
+```
+Sprite sheet of small impact effects for a stylized near-future video game, arranged as an exact 4 by 2 grid of square cells separated by black gaps, on a solid pure black background, each sprite centered in its cell: a burst of bright orange sparks with streaks, a burst of cyan electric sparks from a robot, a radial star-shaped hit flash, a small electric arc lightning zigzag, a round soft glow orb, a ring of tiny concrete debris chips in gray, a single long spark streak, and a short horizontal bullet tracer streak fading at one end. Stylized game VFX, clean shapes, soft glow, high contrast, nothing else in the image, no text.
+```
+
+I11c: dym (klatki animacji)
+```
+Flipbook sprite sheet of a puff of smoke for a video game, exactly 16 frames in an exact 4 by 4 grid of square cells, read left to right and top to bottom, on a solid pure black background: the puff starts as a small dense round cloud in the first frame, grows and billows outward, and fades out and thins to nothing in the last frame. Light gray-white smoke with soft stylized shapes and gentle internal shading, centered in every cell, consistent size growth, nothing else in the image, no text.
+```
+
+I11d: wybuch (klatki animacji)
+```
+Flipbook sprite sheet of an explosion fireball for a stylized near-future video game, exactly 16 frames in an exact 4 by 4 grid of square cells, read left to right and top to bottom, on a solid pure black background: a bright white-yellow flash in the first frame, an expanding orange fireball with stylized billowing shapes, turning into dark red and then dark smoke that fades to nothing in the last frame. Stylized game VFX with clean shapes and soft glow, centered in every cell, nothing else in the image, no text.
+```
+
+I11e: fale i pierścienie (tupnięcie mecha, uderzenie z powietrza, meteor, fala psi)
+```
+Sprite sheet of ring and shockwave effects for a stylized near-future video game, arranged as an exact 2 by 2 grid of square cells separated by black gaps, on a solid pure black background, each effect seen straight from above and centered in its cell: 1) a thin bright orange shockwave ring with a soft inner fade; 2) a dusty ground impact ring with radiating cracks in orange-white; 3) a violet psychic energy wave ring with soft wavy distortions; 4) a cyan targeting circle with four tick marks, like a missile target marker on the ground. Stylized game VFX, clean shapes, soft glow, high contrast, nothing else in the image, no text.
+```
+
+I11f: psionika (fiolet)
+```
+Sprite sheet of psychic power effects for a stylized near-future video game, all in glowing violet and lavender with white hot cores, arranged as an exact 2 by 2 grid of square cells separated by black gaps, on a solid pure black background, each effect centered in its cell: 1) a swirling black hole vortex with a dark center, a bright violet accretion ring and spiral arms; 2) a shimmering hexagonal energy barrier pattern on a dome segment; 3) a ghostly glowing humanoid silhouette made of violet light used as a decoy hologram; 4) a cone-shaped psychic push blast with wavy lines. Stylized game VFX, clean shapes, soft glow, high contrast, nothing else in the image, no text.
+```
+
+I11g: smugi (cięcie katany, linka, smuga kuli)
+```
+Sprite sheet of trail textures for a stylized near-future video game, arranged as four long horizontal strips stacked from top to bottom with black gaps, each strip seamless horizontally, on a solid pure black background: 1) a katana slash trail, a sharp bright white-orange arc edge fading softly to transparent black on one side; 2) a glowing orange grappling cable with a subtle twisted rope pattern; 3) a bullet tracer streak, a thin bright yellow-white core with a soft orange glow; 4) a cyan energy beam with a pulsing core. Stylized game VFX, clean shapes, soft glow, high contrast, nothing else in the image, no text.
+```
+
+I11h: tarcza energetyczna (heksy na całym ekranie)
+```
+Seamless tileable texture of an energy shield surface pattern for a video game: a regular honeycomb grid of thin glowing orange hexagon outlines with soft glow, a few hexagons filled with a brighter faint orange, on a solid pure black background. Stylized game VFX, clean shapes, high contrast, flat, no perspective, seamless tileable on all four edges, square 1:1, no text.
+```
+
+### I12. Ikony interfejsu
+
+Ikony na **jednolitym tle magenta**. Wszystkie arkusze I12a–I12e rób **w jednej rozmowie, po kolei**,
+żeby styl odznak był wspólny. Gotowe trafią do okna ROZWÓJ,
+warsztatu (sloty modułów) i HUD (sloty zdolności). Ikony ścieżek mają kolor ścieżki: broń = pomarańcz,
+walka wręcz = czerwień, psionika = fiolet, mobilność = cyjan.
+
+I12a: perki broni palnej (pomarańcz)
+```
+Sheet of eight game UI skill icons for a stylized near-future shooter, arranged as an exact 4 by 2 grid of square cells separated by thin gaps, on a solid pure flat magenta background (#FF00FF) outside the icons. Each icon is a bold simple white and orange symbol inside a dark graphite rounded square badge with a thin orange border, in a consistent flat vector style: 1) a bullet with a small recycling arrow (ammo saving); 2) a hand snapping a magazine in fast (quick reload); 3) an eye with sound waves seeing through a wall (hunter sense); 4) a bullet piercing through two plates (piercing); 5) a bullet bouncing off a wall at an angle (ricochet); 6) a cracked armor plate with a glowing weak point (weak points); 7) an eye inside a slow clock (dead eye slow motion); 8) three crosshair marks over targets (target marking ultimate, with a golden glow border). Clean bold readable shapes at small sizes, flat colors, no gradients, no readable text, no letters, no numbers.
+```
+
+I12b: perki walki wręcz (czerwień)
+```
+Sheet of eight game UI skill icons for a stylized near-future action game, arranged as an exact 4 by 2 grid of square cells separated by thin gaps, on a solid pure flat magenta background (#FF00FF) outside the icons. Each icon is a bold simple white and red symbol inside a dark graphite rounded square badge with a thin red border, in exactly the same flat vector style as before: 1) a katana with a forward dash arrow (long lunge); 2) a katana held as a wall blocking arrows (steel wall block); 3) a sword clash spark with a returning arrow (riposte); 4) a katana with charging glow rings (charged strike); 5) a skull split by a slash (execution); 6) a chain of three linked slash arcs (chain kills); 7) a spinning thrown katana with a return arrow (blade throw); 8) many crossing slash lines around a silhouette (thousand cuts ultimate, with a golden glow border). Clean bold readable shapes at small sizes, flat colors, no gradients, no readable text, no letters, no numbers.
+```
+
+I12c: psionika (fiolet)
+```
+Sheet of ten game UI skill icons for a stylized near-future action game, arranged as an exact 5 by 2 grid of square cells separated by thin gaps, on a solid pure flat magenta background (#FF00FF) outside the icons. Each icon is a bold simple white and violet symbol inside a dark graphite rounded square badge with a thin violet border, in exactly the same flat vector style as before: 1) an open palm sending a cone wave (psychic push); 2) a figure leaping upward with gravity rings (antigravity jump); 3) a half-faded eye silhouette (light bending stealth); 4) a hand lifting a robot with glow lines (telekinesis); 5) a hologram figure next to a real one (decoy); 6) a hexagonal dome shield catching bullets (barrier); 7) a swirling vortex (black hole); 8) a robot head with a violet puppet string (machine hijack); 9) a figure walking up a wall (gravity walk); 10) an hourglass with violet glow (time slow ultimate, with a golden glow border). Clean bold readable shapes at small sizes, flat colors, no gradients, no readable text, no letters, no numbers.
+```
+
+I12d: mobilność (cyjan)
+```
+Sheet of twelve game UI skill icons for a stylized near-future action game, arranged as an exact 4 by 3 grid of square cells separated by thin gaps, on a solid pure flat magenta background (#FF00FF) outside the icons. Each icon is a bold simple white and cyan symbol inside a dark graphite rounded square badge with a thin cyan border, in exactly the same flat vector style as before: 1) a long grappling line with a hook (long rope); 2) a figure with a gas burst dash (gas dash); 3) a figure sliding low with speed lines (slide); 4) a figure flung from a rope like a slingshot (slingshot); 5) two hooks firing at once (double hooks); 6) a figure running up a wall (parkour); 7) a figure smashing down with an impact ring (ground pound); 8) a hook pulling a robot toward the player (hook pull); 9) a figure leaping onto a robot along a rope (boarding); 10) a figure riding a drone (machine riding); 11) a jetpack with flames (jetpack); 12) a figure diving down as a flaming meteor (meteor ultimate, with a golden glow border). Clean bold readable shapes at small sizes, flat colors, no gradients, no readable text, no letters, no numbers.
+```
+
+I12e: sloty modułów i przedmioty
+```
+Sheet of twenty game UI item and slot icons for a stylized near-future looter shooter, arranged as an exact 5 by 4 grid of square cells separated by thin gaps, on a solid pure flat magenta background (#FF00FF) outside the icons. Each icon is a bold simple white and light gray symbol with small orange details, without a badge, in a consistent flat vector style. Weapon module slots: rifle barrel, energy core, optical sensor, katana blade, katana hilt, shotgun chamber, shotgun choke, shield emitter, shield capacitor, shield regulator. Items: a pile of scrap metal parts, a credit chip, a resistance keycard, a medkit, a gas canister, a box of rifle ammo, a row of orange shotgun shells, a glowing data core cube, a skill point star, and a resistance influence fist-and-lightning symbol. Clean bold readable shapes at small sizes, flat colors, no gradients, no readable text, no letters, no numbers.
+```
+
 ## Wskazówki
 - Jeśli widoki ortograficzne wyjdą niespójne, wygeneruj sam widok z przodu, a potem w tej samej
   rozmowie napisz: `Now show exactly the same design from the side view, same scale, same style.`
 - Gdy jakiś obraz ci się spodoba, w tej samej rozmowie proś o warianty, np.
   `Same scene, but at night with heavy rain.`
+- Tekstury (I): gdy kafel wyjdzie zbyt szczegółowy, dopisz w tej samej rozmowie
+  `Simplify it: fewer, larger shapes, less noise, same layout.`; gdy dostaniesz perspektywę zamiast
+  płaskiego kafla: `Show it perfectly flat, straight on, filling the whole square, no perspective.`
