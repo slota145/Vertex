@@ -47,6 +47,19 @@ const POSES: Dictionary = {
 	## Kciuk wpycha nabój do okna ładowania: kciuk wyprostowany, palce luźno podwinięte.
 	&"thumb_push": {&"thumb": [-5.0, 0.0, 0.0], &"index": [40.0, 45.0, 30.0], &"middle": [45.0, 50.0, 30.0],
 		&"ring": [55.0, 60.0, 35.0], &"pinky": [60.0, 60.0, 35.0]},
+	# katana
+	## Rękojeść katany w prawej dłoni (przy tsubie): wszystkie palce zaciśnięte, kciuk owinięty.
+	&"katana_r": {&"thumb": [28.0, 38.0, 32.0], &"index": [64.0, 74.0, 46.0], &"middle": [72.0, 80.0, 50.0],
+		&"ring": [76.0, 82.0, 50.0], &"pinky": [80.0, 84.0, 50.0]},
+	## Lewa przy kashirze: chwyt odrobinę luźniejszy, mały palec najmocniej (jak w kendo).
+	&"katana_l": {&"thumb": [24.0, 32.0, 28.0], &"index": [56.0, 66.0, 40.0], &"middle": [66.0, 76.0, 46.0],
+		&"ring": [74.0, 80.0, 50.0], &"pinky": [82.0, 84.0, 52.0]},
+	## Otwarta dłoń wsparta o grzbiet głowni w bloku (E6c): palce proste, lekko rozłożone, kciuk odwiedziony.
+	&"katana_palm": {&"thumb": [-8.0, 5.0, 5.0, 12.0], &"index": [4.0, 6.0, 4.0, 4.0], &"middle": [4.0, 6.0, 4.0],
+		&"ring": [6.0, 8.0, 5.0, -4.0], &"pinky": [8.0, 10.0, 6.0, -8.0]},
+	## Rozcapierzona dłoń po rzucie i przed złapaniem ostrza (E6c, kadr 7).
+	&"katana_catch": {&"thumb": [-12.0, 0.0, 0.0, 18.0], &"index": [8.0, 10.0, 6.0, 8.0], &"middle": [10.0, 12.0, 8.0],
+		&"ring": [12.0, 14.0, 8.0, -6.0], &"pinky": [14.0, 16.0, 10.0, -12.0]},
 }
 
 var _root: Node3D

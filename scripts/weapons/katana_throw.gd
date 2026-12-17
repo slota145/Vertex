@@ -128,27 +128,12 @@ func _sweep(direction: Vector3) -> void:
 func _build_visual() -> void:
 	_spinner = Node3D.new()
 	add_child(_spinner)
-	# Miecz leży w płaszczyźnie wirowania (oś X), środek obrotu w połowie długości.
-	var sword := Node3D.new()
-	sword.rotation = Vector3(0.0, 0.0, PI * 0.5)
-	sword.position = Vector3.ZERO
+	# Ten sam model co w dłoni: leży w płaszczyźnie wirowania (sztych wzdłuż +X, krawędź w stronę obrotu,
+	# czyli -Z), środek długości w osi obrotu.
+	var sword: Node3D = KatanaViewmodel.instantiate_model()
+	var basis := Basis(Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0))
+	sword.transform = Transform3D(basis, -(basis * KatanaViewmodel.model_point(sword, "center")))
 	_spinner.add_child(sword)
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = MeleeWeapon.COLOR_STEEL
-	steel.metallic = 0.9
-	steel.roughness = 0.25
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = MeleeWeapon.COLOR_DARK
-	var edge := StandardMaterial3D.new()
-	edge.albedo_color = MeleeWeapon.COLOR_EDGE
-	edge.emission_enabled = true
-	edge.emission = MeleeWeapon.COLOR_EDGE
-	edge.emission_energy_multiplier = 3.0
-	var shift: float = -0.45
-	_box(sword, Vector3(0.034, 0.26, 0.04), Vector3(0, -0.05 + shift, 0), dark)
-	_box(sword, Vector3(0.1, 0.016, 0.075), Vector3(0, 0.09 + shift, 0), dark)
-	_box(sword, Vector3(0.012, 0.92, 0.042), Vector3(0, 0.56 + shift, 0), steel)
-	_box(sword, Vector3(0.014, 0.9, 0.007), Vector3(0, 0.56 + shift, -0.022), edge)
 	# Rozmyty dysk wirowania.
 	var disc_mesh := CylinderMesh.new()
 	disc_mesh.top_radius = 0.62
@@ -166,12 +151,3 @@ func _build_visual() -> void:
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(disc)
 
-
-func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = material
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.position = pos
-	parent.add_child(node)

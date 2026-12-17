@@ -13,7 +13,8 @@ extends Weapon
 ## i Łańcuch (`melee_chain`: po zabiciu następne cięcie doskakuje daleko i obraca kamerę do celu).
 ## Rzut kataną (`melee_throw`): przeładowanie rzuca ostrze jak bumerang (`KatanaThrow`), ponowne przywołuje.
 ## Cięcie trafia w część wroga najbliższą celownikowi, więc da się celować w głowę
-## albo odcinać ramiona. Model w dłoni złożony z brył (do czasu modelu z Blendera).
+## albo odcinać ramiona. Model w dłoni: `KatanaViewmodel` (z Blendera) w rękach `FppArms`; ta klasa
+## tylko mówi mu, co się dzieje (cięcie, blok, ładowanie, rzut), a smugę cięcia rysuje za ostrzem.
 
 signal parried(source: Node3D)
 signal air_slash_started()
@@ -30,12 +31,14 @@ signal thrown()
 signal throw_caught()
 
 const HIT_MASK: int = 8
-const COLOR_STEEL := Color(0.78, 0.8, 0.83)
-const COLOR_DARK := Color(0.08, 0.08, 0.09)
 const COLOR_EDGE := Color(1.0, 0.5, 0.12)
 const COLOR_SPARK := Color(1.0, 0.65, 0.25)
-const WINDUP: float = 0.25
 const TRAIL_FADE: float = 0.18
+## Smuga: ile sekund ruchu ostrza pokazuje i od jakiej części długości głowni (od nasady) się zaczyna.
+const TRAIL_LENGTH: float = 0.08
+const TRAIL_INNER: float = 0.3
+const TRAIL_COLOR := Color(1.0, 0.5, 0.16)
+const TRAIL_PEAK_ALPHA: float = 0.75
 const MOBILE_LUNGE_CONE_MULT: float = 1.6
 const COLOR_PARRY := Color(1.0, 0.85, 0.5)
 ## Kontra: tyle sekund po paradzie czeka natychmiastowe cięcie.
@@ -49,9 +52,8 @@ const CHARGE_MOVE_MULT: float = 0.7
 ## Ładowany cios szybciej niszczy pancerz części i nie słabnie na płytach (mnożnik części co najmniej 1).
 const CHARGE_PART_MULT: float = 3.0
 const CHARGE_FORCE_MULT: float = 2.5
-## Cięcie ładowanego ciosu (z góry) i poza ładowania: ostrze uniesione pionowo z prawej, krawędzią do środka.
+## Cięcie ładowanego ciosu (z góry); pozę ładowania pokazuje `KatanaViewmodel.CHARGE_POSE`.
 const CHARGED_SLASH: int = 2
-const CHARGE_POSE: Array[Vector3] = [Vector3(0.4, -0.4, -0.62), Vector3(-0.25, 0.9, -0.3), Vector3(-1.0, -0.2, -0.4)]
 ## Kliknięcie w trakcie cięcia czeka tyle sekund na następne (kombinacja z perkiem ładowanego ciosu).
 const FIRE_BUFFER: float = 0.35
 ## Egzekucja: zwrot gazu i części pojemności tarczy.
@@ -73,23 +75,17 @@ const THROW_RETURN_SPEED: float = 40.0
 const THROW_PART_MULT: float = 2.5
 const THROW_COOLDOWN: float = 0.35
 
-## Pozy: pozycja dłoni, kierunek ostrza, kierunek, w który patrzy krawędź tnąca.
-const IDLE_POSE: Array[Vector3] = [Vector3(0.3, -0.36, -0.5), Vector3(-0.3, 0.65, -0.7), Vector3(-0.2, 0.0, -1.0)]
-const BLOCK_POSE: Array[Vector3] = [Vector3(0.22, -0.16, -0.45), Vector3(-1.0, 0.22, -0.25), Vector3(0.0, 0.3, -1.0)]
-## Cięcia: start (dłoń, ostrze), koniec (dłoń, ostrze), obrót smugi (rad), odbicie smugi (±1).
+## Cięcia kombinacji: kierunek ostrza na początku i na końcu (kierunek cięcia przy trafieniu); wygląd
+## (klucze pozy) ma `KatanaViewmodel.SLASH_KEYS`.
 const SLASHES: Array[Dictionary] = [
-	{"from": Vector3(0.38, -0.12, -0.45), "from_dir": Vector3(1.0, 0.5, -0.6),
-	"to": Vector3(-0.28, -0.32, -0.45), "to_dir": Vector3(-1.0, -0.25, -0.5), "roll": -0.25, "flip": 1.0},
-	{"from": Vector3(-0.3, -0.32, -0.45), "from_dir": Vector3(-1.0, -0.3, -0.5),
-	"to": Vector3(0.36, -0.1, -0.45), "to_dir": Vector3(1.0, 0.6, -0.5), "roll": 0.3, "flip": -1.0},
-	{"from": Vector3(0.12, 0.02, -0.38), "from_dir": Vector3(0.1, 1.0, 0.35),
-	"to": Vector3(0.04, -0.46, -0.5), "to_dir": Vector3(0.0, -0.6, -1.0), "roll": -1.45, "flip": 1.0},
+	{"from_dir": Vector3(1.0, 0.5, -0.6), "to_dir": Vector3(-1.0, -0.25, -0.5)},
+	{"from_dir": Vector3(-1.0, -0.3, -0.5), "to_dir": Vector3(1.0, 0.6, -0.5)},
+	{"from_dir": Vector3(0.1, 1.0, 0.35), "to_dir": Vector3(0.0, -0.6, -1.0)},
 ]
-## Cięcie w locie: szeroki poziomy zamach z prawej do lewej, ostrze daleko od ciała.
-const AIR_SLASH: Dictionary = {"from": Vector3(0.5, -0.2, -0.3), "from_dir": Vector3(1.0, 0.1, 0.2),
-	"to": Vector3(-0.45, -0.25, -0.35), "to_dir": Vector3(-1.0, 0.0, 0.1), "roll": 0.0, "flip": 1.0}
 
 @export var data: MeleeData
+## Osobny FOV modelu w dłoni (0 = jak kamera): przy przyspieszeniu kamera się rozszerza, a katana nie.
+@export var viewmodel_fov: float = 80.0
 
 ## Indeks bieżącego cięcia w kombinacji (0..2).
 var combo_index: int = 0
@@ -103,9 +99,25 @@ var _swing_t: float = -1.0
 var _swing_hit_done: bool = false
 var _trail_alpha: float = 0.0
 var _raise: float = 0.0
-var _pivot: Node3D
+## Przestrzeń modelu ze skalą osobnego FOV (`viewmodel_fov`), w niej katana i ręce.
+var _view_space: Node3D
+var _viewmodel: KatanaViewmodel
+var _arms: FppArms
+var _sway := Vector3.ZERO
+## Postęp cięcia na potrzeby wyglądu: numer cięcia (każdy start), zapamiętany numer i postęp, kontra.
+## Gdy broń nie dostaje `tick()` (Tysiąc cięć), cięcie dogrywa się samo.
+var _swing_serial: int = 0
+var _vm_serial: int = -1
+var _vm_t: float = 0.0
+var _vm_riposte: bool = false
 var _trail: MeshInstance3D
+var _trail_mesh: ImmediateMesh
 var _trail_material: StandardMaterial3D
+## Ostatnie położenia ostrza dla smugi: [czas, punkt wewnętrzny, sztych] w układzie broni.
+var _trail_points: Array[Array] = []
+var _trail_clock: float = 0.0
+## Czas gaśnięcia bieżącej smugi (cięcie w locie świeci przez cały zamach).
+var _trail_fade: float = TRAIL_FADE
 var _parry_left: float = 0.0
 var _parry_cooldown: float = 0.0
 ## Postęp cięcia w locie 0..1, -1 = brak.
@@ -126,7 +138,6 @@ var _fire_was_pressed: bool = false
 ## Łańcuch: pozostały czas na doskok i cel, do którego obraca się kamera.
 var _chain_left: float = 0.0
 var _chain_target: Enemy
-var _edge_material: StandardMaterial3D
 var _charge_sound: AudioStreamPlayer
 var _thrown: KatanaThrow
 var _throw_cooldown: float = 0.0
@@ -138,7 +149,7 @@ var _board_speed_mult: float = 1.0
 
 
 func _process(delta: float) -> void:
-	if _pivot == null:
+	if _viewmodel == null:
 		return
 	_update_viewmodel(delta * get_time_mult())
 
@@ -226,7 +237,8 @@ func equip() -> void:
 	super.equip()
 	_raise = 1.0
 	_swing_t = -1.0
-	_pivot.visible = not is_thrown()
+	if not is_thrown():
+		_viewmodel.set_in_hand()
 
 
 func unequip() -> void:
@@ -238,6 +250,7 @@ func unequip() -> void:
 	_chain_target = null
 	_board_target = null
 	_trail_alpha = 0.0
+	_trail_points.clear()
 	if _trail != null:
 		_trail.visible = false
 
@@ -248,6 +261,15 @@ func get_display_name() -> String:
 
 func get_kind() -> StringName:
 	return &"katana"
+
+
+## Model katany w dłoni (testy i zrzuty).
+func get_viewmodel() -> KatanaViewmodel:
+	return _viewmodel
+
+
+func get_arms() -> FppArms:
+	return _arms
 
 
 func apply_mods(mods: Array[ModItem]) -> void:
@@ -450,7 +472,7 @@ func _throw() -> void:
 	var exclude: Array[RID] = [_player.get_rid()]
 	_thrown.setup(self, origin, forward, THROW_RANGE[level], THROW_SPEED, THROW_RETURN_SPEED, exclude)
 	_thrown.caught.connect(_on_throw_caught)
-	_pivot.visible = false
+	_viewmodel.on_thrown()
 	_cancel_charge()
 	_chain_target = null
 	Fx.play_sound(Fx.KATANA_THROW, -2.0, 0.06)
@@ -461,8 +483,7 @@ func _throw() -> void:
 func _on_throw_caught() -> void:
 	_thrown = null
 	_throw_cooldown = THROW_COOLDOWN
-	_pivot.visible = true
-	_raise = 0.6
+	_viewmodel.on_caught()
 	if visible:
 		Fx.play_sound(Fx.KATANA_BLOCK, -10.0, 0.1)
 	throw_caught.emit()
@@ -477,7 +498,9 @@ func _finish_board() -> void:
 	_swing_t = data.hit_moment
 	_swing_hit_done = true
 	_cooldown = data.attack_interval
-	_show_trail(SLASHES[combo_index])
+	_swing_serial += 1
+	_vm_riposte = false
+	_show_trail()
 	Fx.play_sound(Fx.KATANA_SWING, -2.0, 0.1)
 	if enemy == null or not is_instance_valid(enemy) or not enemy.is_alive():
 		return
@@ -503,7 +526,9 @@ func ult_cut(enemy: Enemy, damage_mult: float) -> HitResult:
 	combo_index = (combo_index + 1) % SLASHES.size()
 	_swing_t = data.hit_moment
 	_swing_hit_done = true
-	_show_trail(SLASHES[combo_index])
+	_swing_serial += 1
+	_vm_riposte = false
+	_show_trail()
 	Fx.play_sound(Fx.KATANA_SWING, -2.0, 0.12)
 	if enemy == null or not is_instance_valid(enemy) or not enemy.is_alive():
 		return null
@@ -529,8 +554,9 @@ func _start_air_slash() -> void:
 	var flat := Vector3(_player.velocity.x, 0.0, _player.velocity.z)
 	var boost_dir: Vector3 = flat.normalized() if flat.length() > 1.0 else -_camera.global_basis.z
 	_player.velocity += boost_dir * data.air_slash_boost
-	_show_trail(AIR_SLASH)
-	_trail.scale = Vector3(1.6, 1.0, 1.0)
+	_swing_serial += 1
+	_show_trail()
+	_trail_fade = data.air_slash_time
 	Fx.play_sound(Fx.KATANA_AIR_SLASH, -2.0, 0.08)
 	_player.add_trauma(0.12)
 	air_slash_started.emit()
@@ -590,6 +616,8 @@ func _start_swing() -> void:
 		# Kontra: cięcie od razu w chwili trafienia, bez zamachu.
 		_riposte_left = 0.0
 		_riposte_mult = maxf(1.0, Inventory.get_skill_value(&"melee_riposte"))
+	_swing_serial += 1
+	_vm_riposte = _riposte_mult > 1.0
 	Fx.play_sound(Fx.KATANA_SWING, -4.0, 0.12)
 	# Z doskokiem cięcie czeka na dolot; wróg w zasięgu dostaje je od razu.
 	if not _try_lunge() and _riposte_mult > 1.0:
@@ -675,7 +703,7 @@ func _do_hit() -> void:
 			best_parts[enemy] = part
 
 	var slash: Dictionary = SLASHES[combo_index]
-	_show_trail(slash)
+	_show_trail()
 	if best_parts.is_empty():
 		_hit_world(origin, forward, space)
 		return
@@ -782,6 +810,8 @@ func _release_charge() -> void:
 	_riposte_mult = 1.0
 	_charged = true
 	_strike_mult = lerpf(1.0, maxf(1.0, Inventory.get_skill_value(&"melee_charged")), ratio)
+	_swing_serial += 1
+	_vm_riposte = false
 	Fx.play_sound(Fx.KATANA_HEAVY, 0.0, 0.05)
 	_player.add_trauma(0.15 + 0.15 * ratio)
 	_try_lunge()
@@ -814,124 +844,109 @@ func _hit_world(origin: Vector3, forward: Vector3, space: PhysicsDirectSpaceStat
 
 func _update_viewmodel(delta: float) -> void:
 	_raise = lerpf(_raise, 0.0, 1.0 - exp(-10.0 * delta))
-	var pos: Vector3
-	var dir: Vector3
-	var edge: Vector3
-	var rate: float = 14.0
-	if _swing_t >= 0.0 or _air_t >= 0.0:
-		var air: bool = _air_t >= 0.0
-		var slash: Dictionary = AIR_SLASH if air else SLASHES[combo_index]
-		var progress: float = _air_t if air else _swing_t
-		var sweep: float = clampf((progress - (0.1 if air else WINDUP)) / (1.0 - (0.1 if air else WINDUP)), 0.0, 1.0)
-		var eased: float = 1.0 - pow(1.0 - sweep, 3.0)
-		var from_dir: Vector3 = (slash["from_dir"] as Vector3).normalized()
-		var to_dir: Vector3 = (slash["to_dir"] as Vector3).normalized()
-		pos = (slash["from"] as Vector3).lerp(slash["to"] as Vector3, eased)
-		dir = from_dir.slerp(to_dir, eased)
-		edge = to_dir - from_dir
-		rate = 45.0
-	elif _charge_t >= 0.0:
-		var charge: float = get_charge_ratio()
-		pos = CHARGE_POSE[0]
-		dir = CHARGE_POSE[1]
-		edge = CHARGE_POSE[2]
-		# Pełne naładowanie: ostrze drży w dłoni.
-		if charge >= 1.0:
-			pos += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * 0.006
-		rate = 12.0
-	elif is_aiming:
-		pos = BLOCK_POSE[0]
-		dir = BLOCK_POSE[1]
-		edge = BLOCK_POSE[2]
-		rate = 20.0
+	if viewmodel_fov > 0.0:
+		var k: float = tan(deg_to_rad(_camera.fov) * 0.5) / tan(deg_to_rad(viewmodel_fov) * 0.5)
+		_view_space.scale = Vector3(k, k, 1.0)
+	var look: Vector2 = _player.consume_look_delta()
+	var vm: KatanaViewmodel = _viewmodel
+	var mode: KatanaViewmodel.Mode = KatanaViewmodel.Mode.IDLE
+	if is_thrown():
+		mode = KatanaViewmodel.Mode.THROWN
+		vm.returning = _thrown.is_returning()
 	else:
-		pos = IDLE_POSE[0]
-		dir = IDLE_POSE[1]
-		edge = IDLE_POSE[2]
-		var look: Vector2 = _player.consume_look_delta()
-		pos += Vector3(-look.x, look.y, 0.0).limit_length(0.05) * 0.6
-	pos += Vector3(0.0, -0.5, 0.15) * _raise
-	var k: float = 1.0 - exp(-rate * delta)
-	_pivot.position = _pivot.position.lerp(pos, k)
-	_pivot.quaternion = _pivot.quaternion.slerp(_blade_basis(dir, edge).get_rotation_quaternion(), k)
+		vm.set_in_hand()
+		if _air_t >= 0.0:
+			mode = KatanaViewmodel.Mode.AIR_SLASH
+			vm.progress = _visual_progress(_air_t, data.air_slash_time, delta)
+		elif _swing_t >= 0.0:
+			mode = KatanaViewmodel.Mode.RIPOSTE if _vm_riposte else KatanaViewmodel.Mode.SLASH
+			vm.slash_index = combo_index
+			vm.progress = _visual_progress(_swing_t, data.swing_time, delta)
+		elif _charge_t >= 0.0:
+			mode = KatanaViewmodel.Mode.CHARGE
+		elif _board_target != null:
+			mode = KatanaViewmodel.Mode.BOARD
+		elif is_aiming:
+			mode = KatanaViewmodel.Mode.BLOCK
+	vm.mode = mode
 	# Krawędź jaśnieje z ładowaniem ciosu.
-	_edge_material.emission_energy_multiplier = 2.5 + 5.0 * maxf(0.0, get_charge_ratio())
+	vm.charge = maxf(0.0, get_charge_ratio())
+	var sway := Vector3.ZERO
+	if mode == KatanaViewmodel.Mode.IDLE:
+		sway = Vector3(-look.x, look.y, 0.0).limit_length(0.05) * 0.6
+	_sway = _sway.lerp(sway, 1.0 - exp(-10.0 * delta))
+	vm.offset = Vector3(0.0, -0.5, 0.15) * _raise + _sway
+	vm.animate(delta)
+	if is_inside_tree():
+		vm.drive_arms(_arms, _view_space, delta)
+		_update_trail(delta, mode)
 
-	if _trail_alpha > 0.0:
-		_trail_alpha = maxf(0.0, _trail_alpha - delta / TRAIL_FADE)
-		_trail_material.albedo_color.a = _trail_alpha
-		_trail.visible = _trail_alpha > 0.0
+
+## Postęp cięcia dla modelu: zwykle ten z `tick()`; gdy broń go nie dostaje (ultimate), cięcie dogrywa się samo.
+func _visual_progress(actual: float, duration: float, delta: float) -> float:
+	var frozen: bool = _player.ultimate != null and _player.ultimate.blocks_weapon()
+	if _vm_serial != _swing_serial or not frozen:
+		_vm_serial = _swing_serial
+		_vm_t = actual
+	else:
+		_vm_t = maxf(actual, minf(1.0, _vm_t + delta / duration))
+	return _vm_t
 
 
-func _show_trail(slash: Dictionary) -> void:
-	_trail.rotation = Vector3(0.0, 0.0, slash["roll"] as float)
-	_trail.scale = Vector3(slash["flip"] as float, 1.0, 1.0)
+func _show_trail() -> void:
+	_trail_fade = TRAIL_FADE
 	_trail_alpha = 1.0
 	_trail_material.albedo_color.a = 1.0
 	_trail.visible = true
 
 
-## Baza, w której +Y to kierunek ostrza, a -Z to krawędź tnąca.
-static func _blade_basis(dir: Vector3, edge: Vector3) -> Basis:
-	var y: Vector3 = dir.normalized()
-	var e: Vector3 = edge - y * edge.dot(y)
-	if e.length_squared() < 1e-6:
-		e = Vector3.FORWARD - y * Vector3.FORWARD.dot(y)
-	var z: Vector3 = -e.normalized()
-	var x: Vector3 = y.cross(z).normalized()
-	return Basis(x, y, z)
+## Smuga za ostrzem: wstęga między punktem na głowni a sztychem z ostatnich `TRAIL_LENGTH` s ruchu
+## (tylko w trakcie cięcia), jaśniejsza przy najnowszym położeniu.
+func _update_trail(delta: float, mode: KatanaViewmodel.Mode) -> void:
+	_trail_clock += delta
+	var slashing: bool = mode == KatanaViewmodel.Mode.SLASH or mode == KatanaViewmodel.Mode.AIR_SLASH \
+			or mode == KatanaViewmodel.Mode.RIPOSTE
+	if not slashing:
+		_trail_points.clear()
+	else:
+		var inv: Transform3D = global_transform.affine_inverse()
+		var base: Vector3 = inv * _viewmodel.get_blade_base().global_position
+		var tip: Vector3 = inv * _viewmodel.get_blade_tip().global_position
+		_trail_points.append([_trail_clock, base.lerp(tip, TRAIL_INNER), tip])
+		while _trail_points.size() > 2 and _trail_clock - float(_trail_points[0][0]) > TRAIL_LENGTH:
+			_trail_points.pop_front()
+	if _trail_alpha <= 0.0:
+		return
+	_trail_alpha = maxf(0.0, _trail_alpha - delta / _trail_fade)
+	_trail_material.albedo_color.a = _trail_alpha
+	_trail.visible = _trail_alpha > 0.0 and _trail_points.size() >= 2
+	_trail_mesh.clear_surfaces()
+	if not _trail.visible:
+		return
+	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _trail_material)
+	var count: int = _trail_points.size()
+	for i: int in count - 1:
+		var a: Array = _trail_points[i]
+		var b: Array = _trail_points[i + 1]
+		var fa: float = pow(float(i) / float(count - 1), 1.4) * TRAIL_PEAK_ALPHA
+		var fb: float = pow(float(i + 1) / float(count - 1), 1.4) * TRAIL_PEAK_ALPHA
+		var quad: Array = [[a[1], 0.0], [b[1], 0.0], [b[2], fb], [a[1], 0.0], [b[2], fb], [a[2], fa]]
+		for corner: Array in quad:
+			_trail_mesh.surface_set_color(Color(TRAIL_COLOR, float(corner[1])))
+			_trail_mesh.surface_add_vertex(corner[0] as Vector3)
+	_trail_mesh.surface_end()
 
 
 func _build_model() -> void:
-	_pivot = Node3D.new()
-	_pivot.position = IDLE_POSE[0]
-	add_child(_pivot)
-	var steel := StandardMaterial3D.new()
-	steel.albedo_color = COLOR_STEEL
-	steel.metallic = 0.9
-	steel.roughness = 0.25
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = COLOR_DARK
-	dark.roughness = 0.7
-	var edge := StandardMaterial3D.new()
-	edge.albedo_color = COLOR_EDGE
-	edge.emission_enabled = true
-	edge.emission = COLOR_EDGE
-	edge.emission_energy_multiplier = 2.5
-	_edge_material = edge
-
-	_box(Vector3(0.034, 0.26, 0.04), Vector3(0, -0.05, 0), dark)        # rękojeść
-	_box(Vector3(0.04, 0.03, 0.045), Vector3(0, -0.18, 0), dark)        # głowica
-	_box(Vector3(0.1, 0.016, 0.075), Vector3(0, 0.09, 0), dark)         # tsuba
-	_box(Vector3(0.012, 0.92, 0.042), Vector3(0, 0.56, 0), steel)       # głownia
-	_box(Vector3(0.014, 0.9, 0.007), Vector3(0, 0.56, -0.022), edge)    # świecąca krawędź
-	_box(Vector3(0.012, 0.08, 0.028), Vector3(0, 1.05, -0.006), steel)  # sztych
+	_view_space = Node3D.new()
+	add_child(_view_space)
+	_viewmodel = KatanaViewmodel.new()
+	_view_space.add_child(_viewmodel)
+	_arms = FppArms.new()
+	_view_space.add_child(_arms)
 
 
 func _build_trail() -> void:
-	# Cienki łuk: jasny środek, przezroczyste brzegi; jaśnieje ku końcowi ruchu.
-	var segments: int = 28
-	var radii: Array[float] = [0.5, 0.56, 0.6]
-	var edge_alpha: Array[float] = [0.0, 1.0, 0.0]
-	var vertices := PackedVector3Array()
-	var colors := PackedColorArray()
-	for i: int in segments:
-		for ring: int in 2:
-			var quad: Array[Vector2i] = [Vector2i(i, ring), Vector2i(i + 1, ring), Vector2i(i + 1, ring + 1),
-					Vector2i(i, ring), Vector2i(i + 1, ring + 1), Vector2i(i, ring + 1)]
-			for corner: Vector2i in quad:
-				var t: float = float(corner.x) / segments
-				var angle: float = lerpf(deg_to_rad(15.0), deg_to_rad(165.0), t)
-				vertices.append(Vector3(cos(angle), sin(angle), 0.0) * radii[corner.y])
-				var alpha: float = pow(t, 1.4) * edge_alpha[corner.y]
-				colors.append(Color(1.0, 0.62, 0.25, alpha))
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-
 	_trail_material = StandardMaterial3D.new()
 	_trail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_trail_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -939,24 +954,10 @@ func _build_trail() -> void:
 	_trail_material.vertex_color_use_as_albedo = true
 	_trail_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_trail_material.no_depth_test = true
-	mesh.surface_set_material(0, _trail_material)
-
-	var holder := Node3D.new()
-	holder.position = Vector3(0.0, -0.42, -0.8)
-	add_child(holder)
+	_trail_mesh = ImmediateMesh.new()
 	_trail = MeshInstance3D.new()
-	_trail.mesh = mesh
+	_trail.mesh = _trail_mesh
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_trail.visible = false
-	holder.add_child(_trail)
+	add_child(_trail)
 
-
-func _box(size: Vector3, pos: Vector3, mat: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = mat
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.position = pos
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_pivot.add_child(node)
