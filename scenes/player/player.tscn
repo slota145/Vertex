@@ -55,6 +55,11 @@ unique_name_in_owner = true
 script = ExtResource("4_weapon")
 data = ExtResource("8_shotgun")
 kind = &"shotgun"
+hip_position = Vector3(0.14, -0.15, -0.45)
+ads_position = Vector3(0, -0.055, -0.16)
+model_scale = 1.0
+hip_rotation_deg = Vector3(2, 6, -2)
+viewmodel_fov = 55.0
 
 [node name="HookLeft" type="Node3D" parent="."]
 unique_name_in_owner = true

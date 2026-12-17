@@ -41,6 +41,12 @@ const POSES: Dictionary = {
 	## Szczypta: kciuk i palec wskazujący ściskają rączkę zamka.
 	&"pinch": {&"thumb": [25.0, 25.0, 20.0], &"index": [40.0, 50.0, 35.0], &"middle": [70.0, 80.0, 50.0],
 		&"ring": [75.0, 82.0, 50.0], &"pinky": [78.0, 82.0, 50.0]},
+	## Nabój strzelby w palcach: kciuk naprzeciw wskazującego i środkowego, reszta podwinięta.
+	&"shell": {&"thumb": [28.0, 22.0, 12.0], &"index": [38.0, 42.0, 28.0], &"middle": [42.0, 46.0, 30.0],
+		&"ring": [72.0, 80.0, 50.0], &"pinky": [76.0, 80.0, 50.0]},
+	## Kciuk wpycha nabój do okna ładowania: kciuk wyprostowany, palce luźno podwinięte.
+	&"thumb_push": {&"thumb": [-5.0, 0.0, 0.0], &"index": [40.0, 45.0, 30.0], &"middle": [45.0, 50.0, 30.0],
+		&"ring": [55.0, 60.0, 35.0], &"pinky": [60.0, 60.0, 35.0]},
 }
 
 var _root: Node3D
