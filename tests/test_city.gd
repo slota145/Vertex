@@ -68,7 +68,9 @@ func _run() -> void:
 		if child is StaticBody3D:
 			bodies += 1
 	_check(Merchant.find_near(_player) == null, "na starcie [F] otwiera warsztat, nie handlarza")
-	_check(bodies < 80, "geometria scalona w kawałki (%d ciał statycznych)" % bodies)
+	# Jedno ciało na kawałek mapy (90 m) + skrzynki z łupem i handlarz, nie ciało na każdą bryłę.
+	var chunks: int = ceili(WorldPlan.HALF * 2.0 / 90.0) ** 2
+	_check(bodies < chunks + 60, "geometria scalona w kawałki (%d ciał statycznych, kawałków %d)" % [bodies, chunks])
 	# Każdy wierzchołek scalonych siatek należy do trójkąta (inaczej geometria ma kolizję, ale jej nie widać).
 	var unused: int = 0
 	for child: Node in _city.get_children():

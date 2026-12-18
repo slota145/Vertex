@@ -88,6 +88,10 @@ var crane_paint: ShaderMaterial
 var outpost_panel: ShaderMaterial
 var outpost_container: ShaderMaterial
 var sandbag: StandardMaterial3D
+## Wiadukt kolejowy (J11): podsypka toru, pudło pociągu; czerwone lampki na słupach trakcji.
+var ballast: ShaderMaterial
+var train_body: StandardMaterial3D
+var lamp_red: StandardMaterial3D
 ## Ziemia kwartałów (`RoadKit`): jezdnia, chodnik, beton zaułków i podwórek, krawężnik.
 var asphalt: ShaderMaterial
 var sidewalk: ShaderMaterial
@@ -293,6 +297,9 @@ func _create_kit() -> void:
 	GameTextures.set_tints(outpost_panel, Color(0.9, 0.92, 0.94), Color(0.72, 0.74, 0.76), Color(0.6, 0.62, 0.64))
 	_surface(outpost_panel, 0.45, 0.25)
 	outpost_panel.set_shader_parameter("grime_min", 0.7)
+	ballast = GameTextures.world_material("city/concrete", Vector2(2.0, 2.0), "city/concrete_floor", 2.0)
+	GameTextures.set_tints(ballast, Color(0.42, 0.38, 0.34), Color(0.36, 0.33, 0.3), Color(0.3, 0.28, 0.26))
+	_surface(ballast, 0.95, 0.0)
 	outpost_container = GameTextures.world_material("city/corrugated", Vector2(2.5, 2.5), "city/steel", 2.0)
 	GameTextures.set_tints(outpost_container, Color(0.84, 0.86, 0.88), Color(0.64, 0.66, 0.68),
 			Color(0.55, 0.57, 0.6))
@@ -307,6 +314,9 @@ func _create_kit() -> void:
 	neon_cyan = _glow(Color(0.05, 0.75, 1.0), 1.5)
 	lamp_warm = _glow(Color(1.0, 0.5, 0.15), 3.0)
 	lamp_white = _glow(Color(0.85, 0.9, 1.0), 3.0)
+	lamp_red = _glow(Color(1.0, 0.12, 0.08), 3.0)
+	# Pociąg jeździ: bez tekstur rzutowanych w świecie (pływałyby po pudle).
+	train_body = _plain(Color(0.74, 0.75, 0.77), 0.4, 0.45)
 	street_lamp = _glow(Color(1.0, 0.86, 0.66), 1.6)
 	window_warm = _glow(Color(1.0, 0.6, 0.28), 1.3)
 	bulb = _glow(Color(1.0, 0.66, 0.3), 2.0)

@@ -79,6 +79,20 @@ Gra jest na PC; telefon służy tylko do testów, więc jego budżet nie ogranic
   (przekrój J2, widoki J3/J4).
 - 📝 Kolejność: plan świata z pustymi dzielnicami i wiadukty, potem slumsy z Górnym Miastem,
   potem pozostałe dzielnice.
+- ✅ **Etap 1 (plan świata i wiadukty):** mapa 1 km z murem na brzegu; dzielnice wokół Pustostanów
+  mają na razie makiety (szklane wieże korporacji, gęste bloki neonów z listwami, hale i kominy
+  przemysłowej, stosy kontenerów w porcie, niskie budy slumsów), wszystko z kolizją. HUD pokazuje
+  nazwę dzielnicy po wejściu do innej.
+  - **Obwodnica** na wiadukcie 11 m nad zewnętrzną połową ulicy obwodowej Pustostanów: 4 pasy,
+    bariery, latarnie, rury pod płytą, filary co 42 m (nigdy na skrzyżowaniu). **6 odnóg** (N, NE po
+    przekątnej, E, S, SW po przekątnej, W) zjeżdża rampą 8% na ziemię, dalej droga do brzegu mapy.
+  - **Wiadukt kolejowy** 19 m: tor na podsypce, chodnik służbowy z żółtymi barierkami, słupy trakcji;
+    z przemysłowej wzdłuż południa Pustostanów, łukiem na południe między slumsy a port; nad odnogą S
+    przechodzi górą (J11). **Pociąg** (3 wagony) jeździ tam i z powrotem z postojem na końcach;
+    na dachu wagonu da się jechać, linka zaczepiona o wagon jedzie razem z nim.
+  - **Bazar pod obwodnicą** (J11): stragany, budy i beczki z ogniem za rzędem filarów, girlandy
+    żarówek pod płytą.
+  - 📝 Ruch samochodów (J12) w osobnym kroku.
 
 ### Ruch oporu — etap 1 ✅
 - **Wpływy** (poziomy 1–8, progi 0/60/150/300/500/800/1200/1700): drugi licznik obok kredytów.

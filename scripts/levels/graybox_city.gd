@@ -183,6 +183,11 @@ var _modules: RoofModules
 var _facades: FacadeKit
 var _base_kit: BaseKit
 var _outpost_kit: OutpostKit
+## Plan całej mapy (dzielnice, wiadukty, tor), wiadukty i bazar pod nimi, makiety dzielnic, pociąg.
+var _world: WorldPlan
+var _viaducts: ViaductKit
+var _districts: DistrictKit
+var train: Train
 ## Krawędź bryły bazy z bramą i blok, z którego dachu prowadzi do niej kładka.
 var _gate_edge: int = RooftopKit.Edge.MIN_Z
 var _gate_block: int = -1
@@ -217,7 +222,9 @@ func _ready() -> void:
 	_facades = FacadeKit.new(_builder, _style)
 	_outpost_kit = OutpostKit.new(_kit)
 	_plan_streets()
+	_world = WorldPlan.new(_streets.line_pos(grid_size))
 	_build_ground()
+	_build_world()
 	_plan_blocks()
 	_build_walkways()
 	_build_connections()
@@ -227,6 +234,7 @@ func _ready() -> void:
 	_build_roofs()
 	_dress_streets()
 	_builder.build(self)
+	_spawn_train()
 	_create_base()
 	_spawn_guards()
 	_spawn_turrets()
@@ -247,6 +255,15 @@ func get_roofs(max_top: float = INF) -> Array[AABB]:
 
 
 ## Układ kwartałów: jezdnie, zaułki i podwórka między komórkami siatki.
+func get_world_plan() -> WorldPlan:
+	return _world
+
+
+## Id dzielnicy w punkcie (`WorldPlan.district_at`).
+func get_district_at(pos: Vector3) -> StringName:
+	return _world.district_at(pos)
+
+
 func get_street_plan() -> StreetPlan:
 	return _streets
 
@@ -404,7 +421,31 @@ func _plan_streets() -> void:
 ## Asfalt jezdni z oznakowaniem, płyty kwartałów z chodnikami, latarnie (`RoadKit`).
 func _build_ground() -> void:
 	_roads = RoadKit.new(_builder, _style)
-	_roads.build(_streets, grid_size * (block_size + street_width) + 200.0)
+	_roads.build(_streets, WorldPlan.HALF * 2.0)
+
+
+## Wiadukt drogowy i kolejowy (`ViaductKit`) i makiety dzielnic wokół Pustostanów (`DistrictKit`,
+## ziarno `random_seed + 1515`).
+func _build_world() -> void:
+	_viaducts = ViaductKit.new(_builder, _style, _world)
+	_viaducts.set_ring_piers(_streets)
+	_viaducts.build_road()
+	_viaducts.build_rail()
+	_districts = DistrictKit.new(_builder, _style, _world)
+	_districts.blockers = _viaducts.footprints
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1515
+	_districts.build(rng)
+
+
+func _spawn_train() -> void:
+	train = Train.new()
+	train.name = "Train"
+	add_child(train)
+	var track: PackedVector3Array = ViaductKit.track_points(_world.rail_points())
+	for k: int in track.size():
+		track[k] += Vector3.UP * ViaductKit.RAIL_TOP
+	train.setup(track, _style)
 
 
 # --- plan bloków ----------------------------------------------------------------------------------
@@ -1487,6 +1528,7 @@ func _dress_streets() -> void:
 		if index != _base_block and not _style.is_corporate(block.material):
 			_facades.facade_pipes(block)
 	_street_spots = street.empty_spots
+	_viaducts.dress_bazaar(street)
 	var done: Dictionary = {}
 	for i: int in grid_size:
 		for j: int in grid_size:

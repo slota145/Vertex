@@ -7,7 +7,8 @@ extends Node
 ## Bez Vulkana: --rendering-driver opengl3 (renderer Compatibility, bez SSAO/SSIL/mgły objętościowej).
 
 const VIEWS: Array[String] = ["base_hall", "base_mezz", "base_gate", "base_outside", "roof", "roof_sun", "room",
-		"tunnel", "street", "canyon", "alley", "yard", "overview", "overview_sun", "plan", "plan_base", "outpost", "outpost_roof", "containers"]
+		"tunnel", "street", "canyon", "alley", "yard", "overview", "overview_sun", "plan", "plan_base", "outpost", "outpost_roof", "containers",
+		"world", "viaduct", "bazaar", "train", "deck", "junction"]
 const SUN_DIR := Vector3(0.95, 0.0, 0.31)
 
 var _out: String = "user://"
@@ -374,6 +375,57 @@ func _view_containers() -> void:
 		await _fly(eye, container.get_center())
 		await _shot("container_%d_%s" % [k, container.data.id])
 		k += 1
+
+
+## Cała mapa z góry (dzielnice, wiadukty, tor).
+func _view_world() -> void:
+	await _plan_shot(Vector3.ZERO, WorldPlan.HALF * 2.05, "world")
+
+
+## Skrzyżowanie wiaduktów (J11): obwodnica, odnoga S pod torem kolejowym, z góry z ukosa.
+func _view_viaduct() -> void:
+	var plan: WorldPlan = _level.get_world_plan()
+	var cross := Vector3(60.0, 14.0, WorldPlan.RAIL_Z)
+	await _fly(cross + Vector3(55.0, 22.0, 40.0), cross + Vector3(-25.0, -6.0, -20.0))
+	await _shot("viaduct")
+	await _fly(Vector3(plan.ring_outer() + 40.0, 18.0, 60.0), Vector3(plan.ring_outer() - 5.0, 8.0, -40.0))
+	await _shot("viaduct_ring")
+
+
+## Bazar pod obwodnicą z poziomu przechodnia (stragany za rzędem filarów, girlandy).
+func _view_bazaar() -> void:
+	var plan: WorldPlan = _level.get_world_plan()
+	var x: float = (plan.ring_inner() + plan.ring_outer()) * 0.5 - 4.0
+	await _stand(Vector3(x, RoadKit.CURB, 95.0), Vector3(x + 3.0, 2.5, 40.0), true)
+	await _shot("bazaar")
+
+
+## Pociąg na wiadukcie, z boku i z góry.
+func _view_train() -> void:
+	var train: Train = _level.train
+	train.set_physics_process(false)
+	var car: Node3D = train.cars[0]
+	var at: Vector3 = car.global_position
+	var side: Vector3 = car.global_basis.x
+	await _fly(at + side * 24.0 + Vector3.UP * 9.0 - car.global_basis.z * 10.0, at + car.global_basis.z * 14.0)
+	await _shot("train")
+
+
+## Narożnik obwodnicy z odnogą po przekątnej (NE) z góry i z jezdni.
+func _view_junction() -> void:
+	var plan: WorldPlan = _level.get_world_plan()
+	var c: float = plan.ring_outer()
+	await _plan_shot(Vector3(c, 0.0, -c), 70.0, "junction")
+	await _stand(Vector3(c - 30.0, WorldPlan.ROAD_DECK, -c + 8.0), Vector3(c + 20.0, WorldPlan.ROAD_DECK, -c - 20.0), false)
+	await _shot("junction_deck")
+
+
+## Na jezdni obwodnicy, wzdłuż.
+func _view_deck() -> void:
+	var plan: WorldPlan = _level.get_world_plan()
+	var x: float = (plan.ring_inner() + plan.ring_outer()) * 0.5 + 2.0
+	await _stand(Vector3(x, WorldPlan.ROAD_DECK, 20.0), Vector3(x - 2.0, WorldPlan.ROAD_DECK + 2.0, -60.0), true)
+	await _shot("deck")
 
 
 func _view_overview() -> void:

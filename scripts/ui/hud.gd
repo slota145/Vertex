@@ -39,6 +39,7 @@ const COLOR_OUTPOST := Color(1.0, 0.3, 0.22)
 const COLOR_OUTPOST_TAKEN := Color(0.7, 0.72, 0.75, 0.6)
 ## Nazwa dzielnicy na starcie: tyle sekund (ostatnia sekunda = wygaszanie).
 const DISTRICT_TIME: float = 5.0
+const DISTRICT_CHECK: float = 0.5
 const SLOT_KEYS: Array[String] = ["Z", "X"]
 ## Ile sekund po zdobyciu XP pasek pokazuje przyrost.
 const XP_FLASH_TIME: float = 2.5
@@ -64,6 +65,9 @@ var _toast_times: Array[float] = []
 ## Nazwa dzielnicy (z miasta, grupa „city”) i czas jej wyświetlania.
 var _district: String = ""
 var _district_time: float = 0.0
+## Dzielnica pod graczem (`GrayboxCity.get_district_at`, sprawdzana co `DISTRICT_CHECK` s).
+var _district_id: StringName = &""
+var _district_check: float = 0.0
 ## Ostatnio zdobyte XP (sumowane, póki napis „+XP” jest widoczny).
 var _xp_recent: int = 0
 var _xp_flash: float = 0.0
@@ -139,11 +143,10 @@ func _process(delta: float) -> void:
 	_shield_flash = maxf(0.0, _shield_flash - delta * 2.2)
 	_shield_break_flash = maxf(0.0, _shield_break_flash - delta)
 	_xp_flash = maxf(0.0, _xp_flash - delta)
-	if _district.is_empty():
-		var city := get_tree().get_first_node_in_group("city") as GrayboxCity
-		if city != null:
-			_district = city.district_name
-			_district_time = DISTRICT_TIME
+	_district_check -= delta
+	if _district_check <= 0.0 and _player != null:
+		_district_check = DISTRICT_CHECK
+		_update_district()
 	_district_time = maxf(0.0, _district_time - delta)
 	if _xp_flash <= 0.0:
 		_xp_recent = 0
@@ -415,6 +418,19 @@ func _draw_outposts() -> void:
 
 
 ## Nazwa dzielnicy na starcie, u góry ekranu, z wygaszaniem.
+## Nazwa dzielnicy na starcie i po wejściu do innej (Pustostany: `GrayboxCity.district_name`).
+func _update_district() -> void:
+	var city := get_tree().get_first_node_in_group("city") as GrayboxCity
+	if city == null or city.get_world_plan() == null:
+		return
+	var id: StringName = city.get_district_at(_player.global_position)
+	if id == &"" or id == _district_id:
+		return
+	_district_id = id
+	_district = city.district_name if id == &"pustostany" else WorldPlan.district_name(id)
+	_district_time = DISTRICT_TIME
+
+
 func _draw_district() -> void:
 	if _district_time <= 0.0:
 		return

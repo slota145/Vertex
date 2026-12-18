@@ -74,6 +74,35 @@ func dress_block(block: CityBlock, blockers: Array[AABB], graffiti: bool) -> voi
 			_dress_face(boxes[index], edge, span, others, graffiti)
 
 
+## Jedno miejsce wystroju poza ścianą budynku (bazar pod wiaduktem, `ViaductKit`): tył w `origin`, przód
+## w stronę `out`, wariant `spot`, hash `h`. Światło przy co drugim miejscu (ogień zawsze).
+func dress_spot(origin: Vector3, out: Vector3, spot: Spot, h: int) -> void:
+	_frame = Transform3D(Basis(Vector3.UP.cross(out).normalized(), Vector3.UP, out), origin)
+	_face_lights = 0 if (h >> 18) % 2 == 0 else LIGHTS_PER_FACE
+	_occupy(spot)
+	match spot:
+		Spot.SHACK:
+			_shack(h)
+		Spot.STALL:
+			_stall(h)
+		Spot.FIRE:
+			_fire_barrel(Vector3(float((h >> 4) % 3 - 1) * 0.8, 0.0, 1.6), h)
+		_:
+			_ground_decal(Vector3(0.0, 0.0, 1.4), 2.4, CityStyle.GRIME_BLOB)
+
+
+## Girlanda żarówek w świecie od `a` do `b` ze zwisem `sag`, żarówki co `step` m.
+func festoon(a: Vector3, b: Vector3, sag: float, step: float = FESTOON_STEP) -> void:
+	_frame = Transform3D.IDENTITY
+	_festoon(a, b, sag, step)
+
+
+## Ciepłe światło w świecie (zawsze, jeśli są światła).
+func light(pos: Vector3, color: Color, energy: float, light_range: float) -> void:
+	_frame = Transform3D.IDENTITY
+	_light(pos, color, energy, light_range, true)
+
+
 func _dress_face(face_box: AABB, edge: int, span: Vector2, blockers: Array[AABB], graffiti: bool) -> void:
 	var out: Vector3 = CityBlock.outward(edge)
 	var side: Vector3 = Vector3.UP.cross(out)
@@ -244,8 +273,8 @@ func _graffiti(h: int, bottom: float) -> void:
 
 
 ## Girlanda żarówek (lokalnie od `a` do `b`) ze zwisem `sag` (m).
-func _festoon(a: Vector3, b: Vector3, sag: float) -> void:
-	var count: int = maxi(2, floori(a.distance_to(b) / FESTOON_STEP))
+func _festoon(a: Vector3, b: Vector3, sag: float, step: float = FESTOON_STEP) -> void:
+	var count: int = maxi(2, floori(a.distance_to(b) / step))
 	var prev: Vector3 = _frame * a
 	for k: int in range(1, count + 1):
 		var t: float = float(k) / count

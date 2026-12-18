@@ -52,6 +52,11 @@ var target_enemy: Enemy
 var target_part: EnemyPart
 ## Wróg, którego trzyma zaczepiony hak (ruchoma kotwica).
 var anchor_enemy: Enemy
+## Ruchome ciało świata (grupa `Train.MOVING_GROUP`, np. wagon), o które zaczepiona jest linka: kotwica
+## jedzie razem z nim (punkt w jego układzie).
+var anchor_body: Node3D
+## Ruchome ciało pod celownikiem linki (null = statyczny świat albo brak celu).
+var target_body: Node3D
 ## Przyciąganie wroga: linka nie zwija się i nie ciągnie gracza (to wróg leci do gracza).
 var reel_locked: bool = false
 
@@ -66,6 +71,8 @@ var _goal_enemy: Enemy
 var _goal_part: EnemyPart
 ## Punkt zaczepienia w układzie wroga (wróg się rusza i obraca).
 var _enemy_local: Vector3 = Vector3.ZERO
+var _goal_body: Node3D
+var _body_local: Vector3 = Vector3.ZERO
 var _rope: MeshInstance3D
 var _head: MeshInstance3D
 
@@ -113,6 +120,9 @@ func fire() -> void:
 	_goal_part = target_part if has_target else null
 	if _goal_enemy != null:
 		_enemy_local = _goal_enemy.global_transform.affine_inverse() * target_point
+	_goal_body = target_body if has_target and _goal_enemy == null else null
+	if _goal_body != null:
+		_body_local = _goal_body.global_transform.affine_inverse() * target_point
 	if has_target:
 		_goal = target_point
 		_will_attach = true
@@ -126,6 +136,8 @@ func release() -> void:
 	_fire_queued = false
 	anchor_enemy = null
 	_goal_enemy = null
+	anchor_body = null
+	_goal_body = null
 	reel_locked = false
 	if state == State.FLYING or state == State.ATTACHED:
 		state = State.RETRACTING
@@ -147,6 +159,11 @@ func tick(delta: float) -> void:
 					_will_attach = false
 				else:
 					_goal = _goal_enemy.global_transform * _enemy_local
+			elif _goal_body != null:
+				if is_instance_valid(_goal_body):
+					_goal = _goal_body.global_transform * _body_local
+				else:
+					_goal_body = null
 			_hook_pos = _hook_pos.move_toward(_goal, hook_speed * flight_mult * delta)
 			if _hook_pos.distance_to(_goal) < 0.01:
 				if _will_attach:
@@ -157,6 +174,9 @@ func tick(delta: float) -> void:
 						anchor_enemy = _goal_enemy
 						_goal_enemy = null
 						enemy_hooked.emit(anchor_enemy, _goal_part, anchor)
+					elif _goal_body != null:
+						anchor_body = _goal_body
+						_goal_body = null
 				else:
 					state = State.RETRACTING
 		State.ATTACHED:
@@ -165,6 +185,11 @@ func tick(delta: float) -> void:
 					release()
 					return
 				anchor = anchor_enemy.global_transform * _enemy_local
+			elif anchor_body != null:
+				if not is_instance_valid(anchor_body):
+					release()
+					return
+				anchor = anchor_body.global_transform * _body_local
 			_hook_pos = anchor
 			if get_hip_position().distance_to(anchor) > max_range * 1.5:
 				release()
@@ -227,6 +252,11 @@ func _update_targeting() -> void:
 	has_target = not hit.is_empty()
 	target_enemy = null
 	target_part = null
+	target_body = null
+	if has_target:
+		var collider := hit.get("collider") as Node3D
+		if collider != null and collider.is_in_group(Train.MOVING_GROUP):
+			target_body = collider
 	if enemy_filter.is_valid():
 		# Część wroga bliżej niż świat i dopuszczona przez filtr (perk, broń w dłoni).
 		var end: Vector3 = hit["position"] as Vector3 if has_target else to
