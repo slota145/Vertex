@@ -212,10 +212,16 @@ func _create_materials() -> void:
 	image.generate_mipmaps()
 	_grid_texture = ImageTexture.create_from_image(image)
 
-	for color: Color in [Color(0.62, 0.62, 0.64), Color(0.5, 0.51, 0.54), Color(0.72, 0.7, 0.66),
-			Color(0.66, 0.56, 0.42)]:
-		_materials.append(_grid_material(color))
-	_ground_material = _grid_material(Color(0.3, 0.31, 0.33))
+	# Kolor = odcień kafla. [0] beton (też attyki i schody), [1] stal (też kratownice kładek), [3] blacha falista.
+	var tiles: Array[String] = ["city/concrete", "city/steel", "city/concrete", "city/corrugated"]
+	var colors: Array[Color] = [Color(0.6, 0.6, 0.62), Color(0.55, 0.57, 0.6), Color(0.66, 0.63, 0.58),
+			Color(0.62, 0.55, 0.46)]
+	for k: int in tiles.size():
+		var mat: StandardMaterial3D = _grid_material(colors[k])
+		GameTextures.apply_tile(mat, tiles[k], 4.0)
+		_materials.append(mat)
+	_ground_material = _grid_material(Color(0.6, 0.6, 0.62))
+	GameTextures.apply_tile(_ground_material, "city/asphalt", 10.0)
 	_cyan = _emissive_material(Color(0.2, 0.9, 1.0))
 	_orange = _emissive_material(Color(1.0, 0.5, 0.15))
 
@@ -241,19 +247,26 @@ func _emissive_material(color: Color) -> StandardMaterial3D:
 
 
 func _create_environment() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.42, 0.58)
-	sky_mat.sky_horizon_color = Color(0.85, 0.72, 0.58)
-	sky_mat.ground_horizon_color = Color(0.6, 0.55, 0.5)
-	sky_mat.ground_bottom_color = Color(0.2, 0.2, 0.22)
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	var panorama: Texture2D = GameTextures.get_texture("sky/panorama_golden.jpg")
+	if panorama != null:
+		# Panorama złotej godziny (I10a): słońce nisko na kierunku ~(0,95, 0, 0,31), światło pada z tej strony.
+		var pano_mat := PanoramaSkyMaterial.new()
+		pano_mat.panorama = panorama
+		sky.sky_material = pano_mat
+	else:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(0.32, 0.42, 0.58)
+		sky_mat.sky_horizon_color = Color(0.85, 0.72, 0.58)
+		sky_mat.ground_horizon_color = Color(0.6, 0.55, 0.5)
+		sky_mat.ground_bottom_color = Color(0.2, 0.2, 0.22)
+		sky.sky_material = sky_mat
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_bloom = 0.05
@@ -266,7 +279,7 @@ func _create_environment() -> void:
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38.0, -35.0, 0.0)
+	sun.rotation_degrees = Vector3(-38.0, 72.0, 0.0)
 	sun.light_color = Color(1.0, 0.9, 0.78)
 	sun.light_energy = 1.0
 	sun.shadow_enabled = true

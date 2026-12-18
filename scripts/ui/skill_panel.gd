@@ -5,6 +5,7 @@ extends VBoxContainer
 ## Perk to przycisk: kliknięcie wykupuje kolejny poziom (logika w `Inventory.buy_skill`).
 
 const SKILL_FONT_SIZE: int = 19
+const SKILL_ICON_SIZE: int = 64
 const COLOR_XP := Color(0.55, 0.85, 1.0)
 const SLOT_KEYS: Array[String] = ["Z", "X"]
 const TIER_NAMES: Array[String] = ["PRÓG I", "PRÓG II", "PRÓG III", "ULTIMATE"]
@@ -140,6 +141,15 @@ func _make_skill_button(skill: SkillData, color: Color) -> Button:
 	button.add_theme_font_size_override("font_size", SKILL_FONT_SIZE)
 	button.disabled = reason != ""
 	button.tooltip_text = skill.description
+	var icon: Texture2D = GameTextures.skill_icon(skill.id)
+	if icon != null:
+		button.icon = icon
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", SKILL_ICON_SIZE)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		if level == 0:
+			button.add_theme_color_override("icon_normal_color", Color(1, 1, 1, 0.45))
+			button.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.3))
 	button.pressed.connect(func() -> void: Inventory.buy_skill(skill.id))
 	return button
 

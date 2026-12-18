@@ -71,3 +71,27 @@ Wygenerowane w Gemini z promptów z `docs/art_prompts.md`. To **referencje kieru
 
 Ilustracje (A) są malarskie i realistyczne, a arkusze (B–E) bardziej komiksowe, z konturem.
 W grze celujemy w **bryły i światło z A**, a **kształty i kolory z arkuszy B–E**.
+
+## Tekstury (sekcja I w `docs/art_prompts.md`)
+
+Surowe obrazy z Gemini leżą w `textures/`. Gotowe tekstury w `assets/textures/` robi
+`python3 tools/textures/process_textures.py` (kafle bez szwów, normal mapy, tło magenta/czarne/białe na alfę, cięcie siatek).
+
+| Plik | Co | Status / uwagi |
+|---|---|---|
+| textures/I1a_concrete_formwork | Beton szalunkowy | ✅ W grze: `city/concrete` (bryły, attyki, schody). |
+| textures/I1b_roof_membrane_v1/v2 | Papa na dachu | ✅ v1 przerobiona (`city/roof`), czeka na shader góra/boki. |
+| textures/I1c_paving_v1/v2 | Płyty chodnikowe | ✅ v1 → `city/paving`. |
+| textures/I1d_asphalt | Asfalt z linią | ✅ W grze: ziemia (`city/asphalt`). |
+| textures/I2a/b/c_facade_* (+ `_emission`) | Fasady: blok, biurowiec, korporacja + maski okien | ✅ Przerobione (`city/facade_*`, `_em`). Czekają na osobne lica zewnętrzne w `CityMeshBuilder` (dziś wnętrza mają ten sam materiał co bryła). Maski emisji pasują do okien tylko w przybliżeniu. |
+| textures/I3a–d | Krata, blacha falista, stal, panele maszynowni | ✅ W grze: stal (bryły i kratownice), blacha falista (bryły). |
+| textures/I4a_trim_city, I4b_trim_robot, I4c_trim_weapon | Trim sheety | ✅ Przerobione, czekają na modele z UV. |
+| textures/I5a–e | Podłoga biura, ściana, sufit, tunel, skrzynie 2×2 | ✅ Przerobione (`interior/`). v2 jako zapas. |
+| textures/I6a–f | Sklejka, plandeka, worki, kontener, siatka (magenta), tablica misji | ✅ W grze w bazie: sklejka, plandeka, worki, kontener, siatka ogrodzenia. |
+| textures/I7a–c | Billboardy 2×2, plakaty 3×2, piktogramy 4×4 | ✅ Pocięte (`city/billboard_*`, `city/poster_*`, `decals/pictograms`). |
+| textures/I8a–c | Brud (białe tło), graffiti, ślady trafień | ✅ Atlasy 4×2 z alfą (`decals/`). |
+| textures/I9a, I9b | Naklejki robotów 4×4, materiały stroju 3×3 | ✅ Atlas naklejek z alfą; strój czeka na model bohatera. |
+| textures/I10a_sky_golden_v1/v2, I10b_sky_night | Panoramy nieba | ✅ **v2 w grze** (`sky/panorama_golden`). Noc ma ten sam układ co v2 (pod cykl dnia). v1 za bardzo „rysunkowa”. |
+| textures/I10c_distant_towers | Sylwetki wież (magenta) | ✅ Atlas 6×1 z alfą (`sky/distant_towers`). |
+| textures/I11a–h | Efekty: ogień z lufy, iskry, dym i wybuch 4×4, pierścienie, psionika, smugi, heksy tarczy | ✅ Atlasy z alfą (`fx/`), czekają na podpięcie w `Fx`. |
+| textures/I12a–e | Ikony: broń, walka wręcz, psionika, mobilność, przedmioty i sloty | ✅ **W grze**: drzewko ROZWÓJ i sloty PSI/ULT w HUD (`icons/skills/<id>`). Ikony przedmiotów: `icons/items/`. |

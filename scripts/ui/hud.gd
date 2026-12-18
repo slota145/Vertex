@@ -64,6 +64,7 @@ var _xp_flash: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_font = ThemeDB.fallback_font
 	Inventory.mod_picked_up.connect(_on_mod_picked_up)
 	Inventory.delivered.connect(_on_delivered)
@@ -718,8 +719,16 @@ func _draw_ultimate() -> void:
 	var label: String = "[V] %s" % _ult_name(id)
 	if not ready and not active:
 		label += " %d%%" % floori(Inventory.get_ultimate_ratio() * 100.0)
-	_text(box.position + Vector2(10, 26), label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14, 16,
+	_slot_icon(box, GameTextures.skill_icon(id), Color.WHITE if ready or active else Color(1, 1, 1, 0.55))
+	_text(box.position + Vector2(44, 26), label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 48, 16,
 			Color.WHITE if ready or active else COLOR_TEXT)
+
+
+## Ikona zdolności (I12) w lewej części pola slotu.
+func _slot_icon(box: Rect2, icon: Texture2D, tint: Color) -> void:
+	if icon == null:
+		return
+	draw_texture_rect(icon, Rect2(box.position + Vector2(3, 3), Vector2(box.size.y - 6, box.size.y - 6)), false, tint)
 
 
 func _ult_name(id: StringName) -> String:
@@ -842,7 +851,8 @@ func _draw_psi() -> void:
 			var active_label: String = "[%s] %s" % [SLOT_KEYS[slot], PsiAbilities.SHORT_NAMES.get(id, String(id)) as String]
 			if id == PsiAbilities.BARRIER:
 				active_label += " · %d" % psi.get_caught_count()
-			_text(box.position + Vector2(10, 26), active_label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14, 16, Color.WHITE)
+			_slot_icon(box, GameTextures.skill_icon(id), Color.WHITE)
+			_text(box.position + Vector2(44, 26), active_label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 48, 16, Color.WHITE)
 			continue
 		var cooldown: float = psi.get_cooldown_left(id)
 		if cooldown > 0.0:
@@ -851,7 +861,8 @@ func _draw_psi() -> void:
 		var ready: bool = psi.get_block_reason(id) == ""
 		draw_rect(box, COLOR_PSI if ready else COLOR_IDLE, false, 2.0 if ready else 1.0)
 		var label: String = "[%s] %s" % [SLOT_KEYS[slot], PsiAbilities.SHORT_NAMES.get(id, String(id)) as String]
-		_text(box.position + Vector2(10, 26), label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14, 16,
+		_slot_icon(box, GameTextures.skill_icon(id), Color.WHITE if ready else Color(1, 1, 1, 0.45))
+		_text(box.position + Vector2(44, 26), label, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 48, 16,
 				COLOR_TEXT if ready else COLOR_IDLE)
 
 

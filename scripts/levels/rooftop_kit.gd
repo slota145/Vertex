@@ -40,7 +40,8 @@ func _init(target: CityMeshBuilder, random: RandomNumberGenerator, base_concrete
 	concrete = base_concrete
 	metal = base_metal
 	lamp = warm_lamp
-	steel = _plain(Color(0.34, 0.31, 0.28), 0.6, 0.5)
+	steel = _plain(Color(0.52, 0.48, 0.44), 0.6, 0.5)
+	GameTextures.apply_tile(steel, "city/steel", 2.0)
 	crane_paint = _plain(Color(0.86, 0.6, 0.16), 0.6, 0.2)
 	dark = _plain(Color(0.12, 0.12, 0.13), 0.8, 0.2)
 	cable = _plain(Color(0.08, 0.08, 0.09), 0.9, 0.0)

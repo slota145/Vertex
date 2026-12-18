@@ -1,7 +1,7 @@
 extends Node
 ## Robi zrzuty ekranu szarego miasta (do podglądu bez otwierania edytora).
 ## Użycie: xvfb-run godot --rendering-driver opengl3 res://tools/capture/screenshot.tscn -- --out=/ścieżka
-## Opcjonalnie: --mobile (pokazuje sterowanie dotykowe).
+## Opcjonalnie: --mobile (pokazuje sterowanie dotykowe), --quick (tylko widoki miasta i nieba, bez scen z perkami).
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -9,9 +9,11 @@ func _ready() -> void:
 
 func _run() -> void:
 	var out_dir: String = "user://"
+	var quick: bool = false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
+		quick = quick or arg == "--quick"
 	Inventory.autosave = false
 	Inventory.reset()
 	var level: Node3D = (load("res://scenes/levels/graybox_city.tscn") as PackedScene).instantiate() as Node3D
@@ -19,6 +21,33 @@ func _run() -> void:
 	var player := level.get_node("%Player") as Player
 	await _frames(20)
 	await _shot(out_dir + "/shot_spawn.png")
+	if not quick:
+		await _feature_shots(level as GrayboxCity, player, out_dir)
+
+	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
+	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
+		enemy.process_mode = Node.PROCESS_MODE_DISABLED
+	var base_pos: Vector3 = player.global_position
+	player.global_position = base_pos + Vector3(-34, 26, 30)
+	player.velocity = Vector3.ZERO
+	_aim_at(player, base_pos + Vector3(10, 0, -10))
+	await _frames(1)
+	await _shot(out_dir + "/shot_city_overview.png")
+	# Panorama nieba: w stronę słońca i od słońca, wysoko nad dachami.
+	for k: int in 2:
+		var dir: Vector3 = Vector3(0.95, 0.0, 0.31) * (1.0 if k == 0 else -1.0)
+		player.global_position = base_pos + Vector3(0, 45, 0)
+		player.velocity = Vector3.ZERO
+		_aim_at(player, player.global_position + dir * 100.0 + Vector3(0, 8, 0))
+		await _frames(2)
+		await _shot(out_dir + ("/shot_sky_sun.png" if k == 0 else "/shot_sky_back.png"))
+	if quick:
+		get_tree().quit()
+		return
+	await _city_shots(level as GrayboxCity, player, out_dir, base_pos)
+
+
+func _feature_shots(level: GrayboxCity, player: Player, out_dir: String) -> void:
 	await _safehouse_shots(level as GrayboxCity, player, out_dir)
 	await _guard_cover_shots(level as GrayboxCity, player, out_dir)
 	await _weak_point_shot(player, out_dir)
@@ -34,15 +63,8 @@ func _run() -> void:
 	await _death_cache_shot(level as GrayboxCity, player, out_dir)
 	await _mech_shots(level as GrayboxCity, player, out_dir)
 
-	# Średni poziom miasta: widok z góry na dachy wokół bazy i z kładki.
-	for enemy: Node in get_tree().get_nodes_in_group("enemies"):
-		enemy.process_mode = Node.PROCESS_MODE_DISABLED
-	var base_pos: Vector3 = player.global_position
-	player.global_position = base_pos + Vector3(-34, 26, 30)
-	player.velocity = Vector3.ZERO
-	_aim_at(player, base_pos + Vector3(10, 0, -10))
-	await _frames(1)
-	await _shot(out_dir + "/shot_city_overview.png")
+
+func _city_shots(level: Node3D, player: Player, out_dir: String, base_pos: Vector3) -> void:
 	var walkways: Array[Dictionary] = level.get("walkways") as Array[Dictionary]
 	var featured: Dictionary = walkways[0]
 	for walkway: Dictionary in walkways:

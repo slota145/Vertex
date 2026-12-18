@@ -34,7 +34,8 @@ func _init(rooftop: RooftopKit) -> void:
 	kit = rooftop
 	builder = rooftop.builder
 	rng = rooftop.rng
-	wood = _plain(Color(0.45, 0.33, 0.2))
+	wood = _plain(Color(0.8, 0.72, 0.62))
+	GameTextures.apply_tile(wood, "base/plywood", 2.4)
 	plant = _plain(Color(0.25, 0.42, 0.2))
 	board = _plain(Color(0.2, 0.21, 0.23))
 	paint = _plain(Color(0.85, 0.72, 0.3))

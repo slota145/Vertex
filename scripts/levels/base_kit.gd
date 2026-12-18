@@ -47,13 +47,19 @@ func _init(rooftop: RooftopKit, mass_material: StandardMaterial3D) -> void:
 	builder = rooftop.builder
 	rng = rooftop.rng
 	concrete = mass_material
-	wood = _plain(Color(0.52, 0.4, 0.26))
-	tarp = _plain(Color(0.42, 0.42, 0.3))
+	wood = _plain(Color(0.9, 0.86, 0.8))
+	GameTextures.apply_tile(wood, "base/plywood", 2.4)
+	tarp = _plain(Color(0.85, 0.85, 0.8))
+	GameTextures.apply_tile(tarp, "base/tarp", 3.0)
 	cloth = _plain(Color(0.85, 0.42, 0.14))
-	rust = _plain(Color(0.45, 0.25, 0.15))
-	fence = _plain(Color(0.25, 0.26, 0.27, 0.55))
-	fence.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sand = _plain(Color(0.66, 0.6, 0.45))
+	rust = _plain(Color(0.85, 0.8, 0.78))
+	GameTextures.apply_tile(rust, "base/container", 2.6)
+	fence = _plain(Color(0.6, 0.62, 0.64))
+	GameTextures.apply_tile(fence, "base/chainlink", 1.5, 0.0)
+	fence.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	fence.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sand = _plain(Color(0.95, 0.92, 0.86))
+	GameTextures.apply_tile(sand, "base/sandbags", 1.6)
 	white = _plain(Color(0.88, 0.88, 0.86))
 	warm = _glow(Color(1.0, 0.72, 0.4), 2.5)
 	screen = _glow(Color(0.2, 0.9, 1.0), 2.0)
