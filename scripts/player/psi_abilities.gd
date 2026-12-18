@@ -78,6 +78,8 @@ func get_data() -> PsiData:
 
 ## Wołane w pętli fizyki gracza: odnowienia, energia i przyciski zdolności.
 func tick(delta: float) -> void:
+	if DevCheats.infinite_psi:
+		energy = get_data().max_energy
 	for id: Variant in _cooldowns.keys():
 		_cooldowns[id] = maxf(0.0, (_cooldowns[id] as float) - delta)
 	_regen_wait -= delta

@@ -1044,6 +1044,89 @@ func _resisted() -> bool:
 	return true
 
 
+# --- Dev / cheats (panel trybu deweloperskiego, `DevPanel`) ----------------------
+# Wszystko trafia do schowka (nie przepada po śmierci), emituje zwykłe sygnały i zapisuje grę.
+
+func dev_add_stash_credits(amount: int) -> void:
+	stash_credits += amount
+	_traded()
+
+
+func dev_add_stash_scrap(amount: int) -> void:
+	stash_scrap += amount
+	_traded()
+
+
+func dev_add_stash_keycards(amount: int) -> void:
+	stash_keycards += amount
+	_resisted()
+
+
+## Wpływy do następnego poziomu (na maksymalnym: +100).
+func dev_add_influence_level() -> void:
+	var next: int = RESISTANCE.get_next_threshold(influence)
+	add_influence(next - influence if next > influence else 100)
+	_resisted()
+
+
+## XP na `levels` kolejnych poziomów (każdy poziom = 1 punkt umiejętności).
+func dev_add_levels(levels: int) -> void:
+	var target: int = mini(get_level() + levels, SKILLS.max_level)
+	add_xp(SKILLS.get_total_for(target) - xp)
+
+
+func dev_fill_ammo() -> void:
+	set_ammo(get_ammo_cap())
+	set_shells(get_shell_cap())
+	set_sniper_ammo(get_sniper_cap())
+	_traded()
+
+
+func dev_add_consumables(amount: int) -> void:
+	medkits += amount
+	gas_cans += amount
+	_traded()
+
+
+## Moduł prosto do schowka. `kind`/`slot` puste = losowe, `rarity_id` puste = losowa rzadkość.
+func dev_add_stash_mod(kind: StringName = &"", slot: StringName = &"", rarity_id: StringName = &"") -> ModItem:
+	var rarity: RarityData = CATALOG.get_rarity(rarity_id) if rarity_id != &"" else null
+	var mod: ModItem = ModGenerator.roll(_rng, CATALOG, kind, slot, rarity)
+	stash_mods.append(mod)
+	mod_crafted.emit(mod)
+	_traded()
+	return mod
+
+
+## Wszystkie bronie handlarza na stałe (DM-5, SR-9).
+func dev_unlock_weapons() -> void:
+	for offer: ShopWeaponData in SHOP.weapons:
+		if not owned_weapons.has(String(offer.kind)):
+			owned_weapons.append(String(offer.kind))
+	weapons_changed.emit()
+	_traded()
+
+
+func dev_unlock_safehouses() -> void:
+	for i: int in RESISTANCE.get_safehouse_count():
+		if not safehouses.has(i):
+			safehouses.append(i)
+	_resisted()
+
+
+## Wszystkie projekty ruchu oporu na maksymalnym poziomie.
+func dev_max_projects() -> void:
+	for project: ResistanceProjectData in RESISTANCE.projects:
+		projects[String(project.id)] = project.get_max_level()
+	_resisted()
+
+
+## Nowa gra: czyści postęp i zapisuje pusty stan.
+func dev_reset_progress() -> void:
+	reset()
+	_resisted()
+
+
 ## Czyści cały postęp (testy, nowa gra).
 func reset() -> void:
 	carried_mods.clear()
