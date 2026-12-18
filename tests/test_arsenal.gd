@@ -283,6 +283,7 @@ func _test_workshop() -> void:
 	await get_tree().process_frame
 	var panel := workshop.get("_loadout") as LoadoutPanel
 	_check(panel.is_visible_in_tree(), "zakładka ARSENAŁ pokazuje zestaw")
+	await _test_arsenal_purchase(panel)
 	(tabs[&"sniper"] as Button).pressed.emit()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -361,3 +362,44 @@ func _check(condition: bool, label: String) -> void:
 		return
 	_failures += 1
 	print("  FAIL " + label)
+
+
+## Zakup broni prosto z zakładki ARSENAŁ: za mało kredytów = zablokowany, potem zakup i włożenie do slotu kolumny.
+func _test_arsenal_purchase(panel: LoadoutPanel) -> void:
+	var owned: Array = Inventory.owned_weapons.duplicate()
+	var loadout: Array = Inventory.loadout.duplicate()
+	var credits: int = Inventory.stash_credits
+	Inventory.owned_weapons.clear()
+	Inventory.loadout = ["rifle", "shotgun"]
+	var price: int = Inventory.get_shop().get_weapon(&"dmr").price
+	Inventory.stash_credits = price - 1
+	Inventory.weapons_changed.emit()
+	await get_tree().process_frame
+	var button: Button = _arsenal_button(panel, 1, "DM-5")
+	_check(button != null and button.disabled and button.text.contains("KUP ZA %d kr" % price),
+			"ARSENAŁ: DM-5 do kupienia, za mało kredytów")
+	Inventory.stash_credits = price + 5
+	Inventory.shop_changed.emit()
+	await get_tree().process_frame
+	button = _arsenal_button(panel, 1, "DM-5")
+	_check(button != null and not button.disabled, "ARSENAŁ: DM-5 do kupienia za kredyty")
+	if button != null:
+		button.pressed.emit()
+	await get_tree().process_frame
+	_check(Inventory.owns_weapon(&"dmr") and Inventory.stash_credits == 5, "ARSENAŁ: kupiono DM-5")
+	_check(Inventory.get_loadout() == ([&"rifle", &"dmr"] as Array[StringName]), "ARSENAŁ: DM-5 w slocie [3]")
+	button = _arsenal_button(panel, 1, "DM-5")
+	_check(button != null and button.button_pressed and button.text.contains("W SLOCIE"), "ARSENAŁ: przycisk po zakupie")
+	Inventory.owned_weapons.assign(owned)
+	Inventory.loadout.assign(loadout)
+	Inventory.stash_credits = credits
+	Inventory.weapons_changed.emit()
+
+
+func _arsenal_button(panel: LoadoutPanel, slot: int, name: String) -> Button:
+	var lists: Array = panel.get("_slot_lists") as Array
+	for child: Node in (lists[slot] as VBoxContainer).get_children():
+		var button := child as Button
+		if button != null and not button.is_queued_for_deletion() and button.text.begins_with(name):
+			return button
+	return null

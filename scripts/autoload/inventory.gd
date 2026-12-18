@@ -495,7 +495,7 @@ func loadout_block_reason(slot: int, kind: StringName) -> String:
 	if slot < 0 or slot >= DEFAULT_LOADOUT.size() or not PRIMARY_KINDS.has(kind):
 		return "To nie jest broń główna"
 	if not owns_weapon(kind):
-		return "Kup tę broń u handlarza"
+		return "Kup tę broń (ARSENAŁ albo handlarz)"
 	if not in_base:
 		return "Zestaw zmienisz tylko w bazie albo w kryjówce"
 	return ""

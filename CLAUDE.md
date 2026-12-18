@@ -389,7 +389,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   (ceny, limity, ulepszenia, bronie na stałe: DM-5 250 kr, SR-9 450 kr).
   **Arsenał** w `Inventory`: `owned_weapons` (kupione, zapis „owned_weapons”; `owns_weapon(kind)` = poza ofertą
   handlarza zawsze true), `buy_weapon`, `loadout` (2 bronie główne z `PRIMARY_KINDS`, zapis „loadout”, stary zapis =
-  `DEFAULT_LOADOUT`), `set_primary(slot, kind)` (tylko `in_base`, czyli baza albo kryjówka; zamiana miejscami),
+  `DEFAULT_LOADOUT`), `set_primary(slot, kind)` (tylko `in_base`, czyli baza albo kryjówka; zamiana miejscami; niekupioną broń
+  `LoadoutPanel` kupuje od razu i wkłada do slotu kolumny),
   `loadout_block_reason`, sygnały `weapons_changed`/`loadout_changed`. `get_loot_kinds()` = rodzaje modułów do
   losowania (bez niekupionych broni) → ostatni argument `ModGenerator.roll(..., kinds)` w dropperze, ofercie
   i nagrodach zleceń. Zakładka ARSENAŁ = `LoadoutPanel` (`scripts/ui/loadout_panel.gd`; widoczna też w kryjówce).
