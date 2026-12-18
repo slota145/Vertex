@@ -169,6 +169,36 @@ func add_keycards(amount: int) -> void:
 	carried_changed.emit()
 
 
+## Zużywa przepustkę (sejfy na posterunkach): najpierw niesioną, potem ze schowka.
+func spend_keycard() -> bool:
+	if carried_keycards > 0:
+		carried_keycards -= 1
+		carried_changed.emit()
+		return true
+	if stash_keycards > 0:
+		stash_keycards -= 1
+		resistance_changed.emit()
+		_autosave()
+		return true
+	return false
+
+
+func get_keycard_count() -> int:
+	return carried_keycards + stash_keycards
+
+
+## Apteczki i kanistry ze skrzynek (do limitu handlarza). Zwraca, ile weszło: Vector2i(apteczki, kanistry).
+func add_consumables(medkit_count: int, gas_count: int) -> Vector2i:
+	var added := Vector2i(clampi(medkit_count, 0, SHOP.max_consumables - medkits),
+			clampi(gas_count, 0, SHOP.max_consumables - gas_cans))
+	if added == Vector2i.ZERO:
+		return added
+	medkits += added.x
+	gas_cans += added.y
+	_traded()
+	return added
+
+
 func has_carried() -> bool:
 	return not carried_mods.is_empty() or carried_scrap > 0 or carried_credits > 0 or carried_keycards > 0
 

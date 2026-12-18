@@ -35,6 +35,10 @@ const COLOR_XP := Color(0.55, 0.85, 1.0)
 const COLOR_HUNTER := Color(1.0, 0.35, 0.25)
 const COLOR_PSI := PsiAbilities.COLOR_PSI
 const COLOR_ULT := Ultimate.COLOR_ULT
+const COLOR_OUTPOST := Color(1.0, 0.3, 0.22)
+const COLOR_OUTPOST_TAKEN := Color(0.7, 0.72, 0.75, 0.6)
+## Nazwa dzielnicy na starcie: tyle sekund (ostatnia sekunda = wygaszanie).
+const DISTRICT_TIME: float = 5.0
 const SLOT_KEYS: Array[String] = ["Z", "X"]
 ## Ile sekund po zdobyciu XP pasek pokazuje przyrost.
 const XP_FLASH_TIME: float = 2.5
@@ -57,6 +61,9 @@ var _damage_times: Array[float] = []
 var _toast_texts: Array[String] = []
 var _toast_colors: Array[Color] = []
 var _toast_times: Array[float] = []
+## Nazwa dzielnicy (z miasta, grupa „city”) i czas jej wyświetlania.
+var _district: String = ""
+var _district_time: float = 0.0
 ## Ostatnio zdobyte XP (sumowane, póki napis „+XP” jest widoczny).
 var _xp_recent: int = 0
 var _xp_flash: float = 0.0
@@ -86,6 +93,18 @@ func _ready() -> void:
 	EventBus.contract_started.connect(_on_contract_started)
 	EventBus.contract_completed.connect(_on_contract_completed)
 	EventBus.contract_failed.connect(_on_contract_failed)
+	EventBus.outpost_alarmed.connect(func(outpost: Node3D) -> void:
+		_toast("ALARM · %s" % (outpost as Outpost).get_display_name(), COLOR_OUTPOST))
+	EventBus.outpost_reinforced.connect(func(_outpost: Node3D, from: Node3D) -> void:
+		_toast("POSIŁKI W DRODZE · drony z: %s" % (from as Outpost).get_display_name(), COLOR_OUTPOST))
+	EventBus.outpost_captured.connect(func(outpost: Node3D) -> void:
+		var data: OutpostData = (outpost as Outpost).data
+		_toast("%s ZDOBYTY · +%d XP, +%d kr, +%d wpływów" % [(outpost as Outpost).get_display_name(),
+				data.capture_xp, data.capture_credits, data.capture_influence], COLOR_CONTRACT))
+	EventBus.container_opened.connect(func(container: Node3D) -> void:
+		_toast("OTWARTO: %s" % (container as LootContainer).data.title, (container as LootContainer).data.color))
+	EventBus.outpost_recaptured.connect(func(outpost: Node3D) -> void:
+		_toast("KORPORACJA ODBIŁA: %s" % (outpost as Outpost).get_display_name(), COLOR_OUTPOST))
 
 
 func _process(delta: float) -> void:
@@ -120,6 +139,12 @@ func _process(delta: float) -> void:
 	_shield_flash = maxf(0.0, _shield_flash - delta * 2.2)
 	_shield_break_flash = maxf(0.0, _shield_break_flash - delta)
 	_xp_flash = maxf(0.0, _xp_flash - delta)
+	if _district.is_empty():
+		var city := get_tree().get_first_node_in_group("city") as GrayboxCity
+		if city != null:
+			_district = city.district_name
+			_district_time = DISTRICT_TIME
+	_district_time = maxf(0.0, _district_time - delta)
 	if _xp_flash <= 0.0:
 		_xp_recent = 0
 	for i: int in range(_toast_times.size() - 1, -1, -1):
@@ -173,7 +198,9 @@ func _draw() -> void:
 	_draw_base_prompt(center)
 	_draw_contract()
 	_draw_base_markers()
+	_draw_outposts()
 	_draw_boss_bar()
+	_draw_district()
 	_text(Vector2(24, 40), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 			COLOR_TEXT)
 	if DevCheats.any_active():
@@ -370,12 +397,43 @@ func _draw_contract() -> void:
 		_draw_world_marker(signal_contract.site + Vector3.UP * 2.0, "SYGNAŁ", Color(COLOR_CONTRACT, 0.6))
 
 
+## Znaczniki posterunków w zasięgu `OutpostData.marker_range`: czerwone (z liczbą maszyn), zdobyte szare.
+func _draw_outposts() -> void:
+	for outpost: Outpost in Outpost.find_all(get_tree()):
+		var world: Vector3 = outpost.get_marker_position()
+		if outpost.data == null or _player.global_position.distance_to(world) > outpost.data.marker_range:
+			continue
+		if outpost.contains(_player.global_position, 8.0) and not outpost.is_captured():
+			continue
+		if outpost.is_captured():
+			_draw_world_marker(world, outpost.get_display_name() + " · ZDOBYTY", COLOR_OUTPOST_TAKEN)
+		else:
+			var label: String = "%s · %d" % [outpost.get_display_name(), outpost.get_alive_count()]
+			if outpost.is_alarmed():
+				label = "ALARM · " + label
+			_draw_world_marker(world, label, Color(COLOR_OUTPOST, 0.85))
+
+
+## Nazwa dzielnicy na starcie, u góry ekranu, z wygaszaniem.
+func _draw_district() -> void:
+	if _district_time <= 0.0:
+		return
+	var alpha: float = minf(1.0, _district_time) * minf(1.0, (DISTRICT_TIME - _district_time) * 2.0)
+	var top: float = size.y * 0.2
+	_text(Vector2(size.x * 0.5 - 500, top), _district, HORIZONTAL_ALIGNMENT_CENTER, 1000, 64,
+			Color(COLOR_TEXT, alpha))
+	_text(Vector2(size.x * 0.5 - 500, top + 44), "slumsy pod wieżami korporacji · posterunki: %d"
+			% Outpost.find_all(get_tree()).size(), HORIZONTAL_ALIGNMENT_CENTER, 1000, 22, Color(COLOR_BASE, alpha * 0.9))
+
+
 ## Romb nad punktem w świecie z etykietą i odległością; poza ekranem przyklejony do krawędzi.
 func _draw_world_marker(world: Vector3, label: String, color: Color) -> void:
 	var camera: Camera3D = _player.camera
 	var margin: float = 70.0
-	var pos: Vector2 = camera.unproject_position(world)
-	var behind: bool = camera.is_position_behind(world)
+	# Punkt za kamerą albo w jej płaszczyźnie: kierunek z układu kamery (unproject daje odbicie lustrzane).
+	var local: Vector3 = camera.global_transform.affine_inverse() * world
+	var behind: bool = local.z > -0.05
+	var pos: Vector2 = size * 0.5 + Vector2(-local.x, local.y) if behind else camera.unproject_position(world)
 	var rect := Rect2(Vector2(margin, margin), size - Vector2(margin, margin) * 2.0)
 	if behind or not rect.has_point(pos):
 		var center: Vector2 = size * 0.5
@@ -426,6 +484,10 @@ func _draw_toasts() -> void:
 
 
 func _draw_base_prompt(center: Vector2) -> void:
+	var container: LootContainer = LootContainer.find_target(get_tree())
+	if container != null:
+		_draw_container_prompt(center, container)
+		return
 	var safehouse: Safehouse = Safehouse.find_current(get_tree())
 	if safehouse != null and not safehouse.is_unlocked():
 		_draw_locked_prompt(center, safehouse)
@@ -442,6 +504,17 @@ func _draw_base_prompt(center: Vector2) -> void:
 		hint = "BAZA OPORU — przycisk BAZA" if Platform.is_mobile \
 				else "BAZA OPORU — [F] warsztat · zlecenia · handlarz"
 	_text(center + Vector2(-300, 140), hint, HORIZONTAL_ALIGNMENT_CENTER, 600, 24, COLOR_ACTIVE)
+
+
+## Skrzynka z łupem przed graczem: nazwa, zamek albo podpowiedź i pierścień postępu trzymania.
+func _draw_container_prompt(center: Vector2, container: LootContainer) -> void:
+	var blocked: bool = not container.get_block_reason().is_empty()
+	var color: Color = COLOR_IDLE if blocked else container.data.color
+	_text(center + Vector2(-450, 140), container.get_prompt(), HORIZONTAL_ALIGNMENT_CENTER, 900, 24, color)
+	var progress: float = container.get_progress()
+	if progress > 0.0:
+		draw_arc(center, 34.0, 0.0, TAU, 48, COLOR_BAR_BG, 6.0, true)
+		draw_arc(center, 34.0, -PI * 0.5, -PI * 0.5 + TAU * progress, 48, color, 6.0, true)
 
 
 ## Zamknięta kryjówka: wymagania i przycisk otwarcia (albo powód, czemu się nie da).

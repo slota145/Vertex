@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ContainerData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/container_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://resources/loot_tables/container_supply.tres" id="2_table"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"supply_crate"
+title = "SKRZYNIA ZAOPATRZENIA"
+model = &"supply_crate"
+lock = 0
+open_time = 0.8
+loot_table = ExtResource("2_table")
+credits = Vector2i(0, 10)
+medkit_chance = 0.2
+gas_can_chance = 0.2
+refill_time = 0.0
+lid_axis = Vector3(1, 0, 0)
+lid_angle = 105.0
+lid2_angle = 0.0
+size = Vector3(0.94, 0.52, 0.6)
+mount_height = 0.0
+alert_radius = 0.0
+color = Color(1, 0.6, 0.2, 1)

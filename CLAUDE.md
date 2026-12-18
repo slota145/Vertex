@@ -33,10 +33,11 @@ python3 tools/textures/process_textures.py [tiles|trims|decals|fx|icons|sky]   #
 # apt-get install -y mesa-vulkan-drivers; ~25 s; bez HUD-u, wrogowie zatrzymani):
 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot \
     --rendering-driver vulkan --resolution 1280x720 res://tools/capture/environment.tscn -- --out=/katalog \
-    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,canyon,alley,yard,overview,overview_sun,plan,plan_base]
+    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,canyon,alley,yard,overview,overview_sun,plan,plan_base,outpost,outpost_roof,containers]
 #   + --rendering-method mobile (przed res://) = podgląd renderera telefonu
 #   street = chodnik alei, canyon = jezdnia z góry (20 m), alley/yard = zaułek/podwórko w kwartale,
 #   plan/plan_base = mapa z góry / kwartał bazy (rzut prostokątny, bez mgły);
+#   outpost/outpost_roof = posterunek najbliżej bazy z lotu i z dachu, containers = zbliżenia jego skrzynek;
 #   każdy kadr czeka 14 klatek (mgła wolumetryczna się ustala)
 
 # Modele broni (Blender 4.0+; odrys profili wymaga numpy + opencv-python-headless):
@@ -50,6 +51,8 @@ python3 tools/blender/trace_long_guns.py   # profile DM-5/SR-9 (E14/E15), potem 
 python3 tools/blender/trace_br4.py && xvfb-run -a blender -b -P tools/blender/build_br4.py -- [--render katalog]  # BR-4 (E16/E16b, kolimator)
 # Wrogowie (wspólne kończyny tools/blender/limb_kit.py) -> assets/models/enemies/<nazwa>.glb:
 xvfb-run -a blender -b -P tools/blender/build_{guard,hound,drone,turret,mech,transmitter}.py -- [--render katalog]
+# Skrzynki z łupem (11 rodzajów, J15) -> assets/models/props/loot_containers.glb:
+xvfb-run -a blender -b -P tools/blender/build_containers.py -- [--render katalog]
 # Szybkie zrzuty rąk z karabinem (prosta scena, ~12 s; biodro, celowanie, zbliżenia chwytów):
 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
     res://tools/capture/hands.tscn -- --out=/katalog [--reload | --fire | --shotgun [--quick]]   # --reload: klatki obu przeładowań, --fire: seria (łuski), --shotgun: strzelba
@@ -84,7 +87,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, kwartały (aleje, zaułki, podwórka, budynki poza jezdnią) i krawężnik bez skoku, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — BR-4/DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, kolimator BR-4 (kropka na środku przy celowaniu), test_arsenal — bronie od startu, slot 4 = pistolet, zakup BR-4/DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis, test_dev_menu — menu pauzy pod Esc (nie przy oknie bazy), kody trybu deweloperskiego, zasoby i moduły do schowka, odblokowania, zabicie wrogów w pobliżu, tempo gry, reset flag)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, kwartały (aleje, zaułki, podwórka, budynki poza jezdnią) i krawężnik bez skoku, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — BR-4/DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, kolimator BR-4 (kropka na środku przy celowaniu), test_arsenal — bronie od startu, slot 4 = pistolet, zakup BR-4/DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis, test_outposts — posterunki: rozmieszczenie, załoga bez odradzania, alarm i posiłki dronów, zdobycie, odbicie; skrzynki: trzymanie F, sejf na przepustkę, zamek CAPTURE, test_dev_menu — menu pauzy pod Esc (nie przy oknie bazy), kody trybu deweloperskiego, zasoby i moduły do schowka, odblokowania, zabicie wrogów w pobliżu, tempo gry, reset flag)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), textures/ (obróbka tekstur), klucz debug Androida
@@ -153,7 +156,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   (`add_model` z `robot_armor`, człony pochyla `_bend`),
   tablica zleceń, graffiti, banery, piktogramy, linie i taśmy na podłodze, zacieki, lampy z ciepłymi `OmniLight3D`.
   **Wystrój nie zużywa losowań** (`_dressing`, wybór przez `CityStyle.spot_hash(pozycja)`): `BaseKit` dzieli
-  `RooftopKit.rng`, więc zmiana liczby losowań przesuwa cały późniejszy układ (sieć patrolowa 5012 punktów / 46 łączy
+  `RooftopKit.rng`, więc zmiana liczby losowań przesuwa cały późniejszy układ (sieć patrolowa 5030 punktów / 46 łączy
   przy domyślnym ziarnie = szybki test, że nic się nie przesunęło).
   Wnętrza buduje `InteriorKit` (`scripts/levels/interior_kit.gd`): pełne odcinki bryły, pomieszczenia z oknami,
   rdzeniem i zasłonami, tunele ze skrzyniami, balkony, portale drzwi z cyjanowym paskiem.
@@ -350,6 +353,40 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
     z wyjściem drzwiami; `GuardEnemy.patrol_zone` (AABB) ogranicza patrol do piętra, walka może wyprowadzić na zewnątrz.
   - **Strefa bez wrogów**: `GrayboxCity.enemy_safe_radius` (55 m od środka bazy, `in_safe_zone()`) + dach przed
     bramą — bez spawnu strażników, punktów sieci i celów zleceń (`_enemy_areas()`).
+  - **Posterunki (dzielnica „Pustostany”, koncept J14)**: `GrayboxCity._plan_outposts()` (ziarno `random_seed + 1313`,
+    `outpost_count` 4, `outpost_spacing`, `outpost_min/max_distance` od bazy; dachy brył bez bazy, bramy i węzłów,
+    ≤ `walkway_max_roof`, `OutpostKit.fits`; pierwszeństwo dachy z kładkami) przed `_build_roofs`, który na takim dachu
+    zamiast modułów i rekwizytów woła `OutpostKit.build(area, do_bazy, rng)` (`scripts/levels/outpost_kit.gd`: układ
+    lokalny, −z = przód do bazy; wieża strażnicza z reflektorem, maszt łączności, 2 moduły `outpost_panel` z
+    cyjanową listwą i emblematem, lądowisko dronów, otwarty kontener `outpost_container`, zapory i worki `sandbag`
+    jako niskie osłony, maszty z reflektorami; wszystko rezerwuje `RoofArea`). Plan = miejsca wieżyczek, dronów,
+    skrzynek i świateł. Węzeł `Outpost` (`scripts/enemies/outpost.gd`, grupa `outpost`, liczby `OutpostData` w
+    `resources/enemies/outpost.tres`) powstaje w `_setup_patrols` (`_spawn_outposts`, po sieci): `spawn_garrison`
+    (wieżyczki z planu, strażnicy na punktach sieci dachu z `patrol_zone` = dach, dron nad lądowiskiem, czasem psy;
+    wszyscy `respawn_time = 0`), stany CALM → ALARM (dowolny członek `is_alert` → `alert()` całej załogi, wygasa po
+    `calm_time`) → CAPTURED (wszyscy martwi: XP, wpływy, kredyty, `unlock()` skrzynek; po `recapture_time`, gdy gracz
+    dalej niż `recapture_min_distance`: `Enemy.revive()` i `reset()` skrzynek). Alarm wzywa posiłki: najbliższy
+    niezdobyty posterunek w `reinforce_range` → `send_reinforcements` (drony z `DroneEnemy.patrol_home` = nad
+    alarmującym, szybki przelot `TRANSIT_DISTANCE`). Sygnały `EventBus.outpost_alarmed/reinforced/captured/recaptured`;
+    HUD: znaczniki w `marker_range` (`_draw_outposts`), komunikaty, nazwa dzielnicy `GrayboxCity.district_name` na
+    starcie (`_draw_district`). `_enemy_areas(max_top, with_outposts = false)`: dachy posterunków są w sieci, ale nie
+    dla strażników poza nimi, mechów, wieżyczek ani celów zleceń; psy omijają je (`_near_outpost`). Między
+    posterunkami jest spokojniej: `guard_count` 4 (rozstaw `guard_spacing`), `interior_guard_count` 4,
+    `turret_count` 0, `hound_packs` 2, `drone_count` 3.
+  - **Skrzynki z łupem (J15)**: `ContainerData` (`scripts/loot/container_data.gd`, `resources/containers/*.tres`:
+    model, zamek `Lock` NONE/KEYCARD/HACK/CAPTURE, `open_time`, `loot_table` (`resources/loot_tables/container_*.tres`),
+    kredyty, szanse na apteczkę/kanister, `refill_time`, oś i kąty wieka, `size`, `mount_height` = na ścianie, tył
+    w z = 0) + `LootContainer` (`scripts/loot/loot_container.gd`, StaticBody3D na warstwach world|interactable, grupa
+    `loot_container`): model z `assets/models/props/loot_containers.glb` (`tools/blender/build_containers.py`;
+    węzły `<model>_body/_lid/_lid2/_loot`, siatki wczytywane raz), `find_target(tree)` = skrzynka przed graczem
+    (jedna na klatkę fizyki), trzymanie `interact` przez `open_time` → `_open()` (łup przez `LootDropper.find()`
+    przed skrzynią, kredyty i `Inventory.add_consumables`, przepustka `Inventory.spend_keycard()`, włamanie HACK
+    alarmuje wrogów w `alert_radius`), sygnał `EventBus.container_opened`. Rozmieszczenie (ziarno `+ 1414`):
+    `_place_roof_containers` (`roof_containers`, `RoofArea`), `_place_street_containers` (`StreetKit.empty_spots`),
+    `_place_interior_containers` (pokoje z sieci, bez kryjówek), na posterunkach miejsca z planu
+    (`OUTPOST_CONTAINERS`: skrzynie, sejf na przepustkę, sejf ścienny, apteczka, skrzynia i szafa korporacji z
+    zamkiem CAPTURE). `ContractManager` nie przyjmuje sygnału na F, gdy celujemy w skrzynkę; HUD
+    `_draw_container_prompt` (podpowiedź, pierścień postępu), dotyk: przycisk OTWÓRZ.
   - `DroneEnemy` (`scenes/enemies/drone.tscn`): `MOTION_MODE_FLOATING`, tryby PATROL → COMBAT (krąży nad graczem
     i strzela) → KAMIKAZE (po utracie działka) / CRASHING (po utracie wirnika; wybucha przy uderzeniu).
     Sensor = krytyk. Brzęczenie wirników to zapętlony `drone_hum.wav` (`loop_mode` w `.import`).

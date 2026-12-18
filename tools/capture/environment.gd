@@ -7,7 +7,7 @@ extends Node
 ## Bez Vulkana: --rendering-driver opengl3 (renderer Compatibility, bez SSAO/SSIL/mgły objętościowej).
 
 const VIEWS: Array[String] = ["base_hall", "base_mezz", "base_gate", "base_outside", "roof", "roof_sun", "room",
-		"tunnel", "street", "canyon", "alley", "yard", "overview", "overview_sun", "plan", "plan_base"]
+		"tunnel", "street", "canyon", "alley", "yard", "overview", "overview_sun", "plan", "plan_base", "outpost", "outpost_roof", "containers"]
 const SUN_DIR := Vector3(0.95, 0.0, 0.31)
 
 var _out: String = "user://"
@@ -323,6 +323,57 @@ func _environment() -> Environment:
 		if child is WorldEnvironment:
 			return (child as WorldEnvironment).environment
 	return null
+
+
+# --- posterunki i skrzynki ---------------------------------------------------------------------
+
+## Najbliższy bazie posterunek (bryła dachu w `Outpost.roof`).
+func _outpost() -> Outpost:
+	var base_pos: Vector3 = _base()["gate"] as Vector3
+	var best: Outpost = null
+	for outpost: Outpost in Outpost.find_all(get_tree()):
+		if best == null or outpost.position.distance_to(base_pos) < best.position.distance_to(base_pos):
+			best = outpost
+	return best
+
+
+func _view_outpost() -> void:
+	var outpost: Outpost = _outpost()
+	if outpost == null:
+		return
+	var base_pos: Vector3 = _base()["gate"] as Vector3
+	var away: Vector3 = Vector3(outpost.position.x - base_pos.x, 0.0, outpost.position.z - base_pos.z).normalized()
+	var side := Vector3(away.z, 0.0, -away.x)
+	var eye: Vector3 = outpost.position - away * 26.0 + side * 14.0 + Vector3.UP * 16.0
+	await _fly(eye, outpost.position + Vector3.UP * 2.0)
+	await _shot("outpost")
+
+
+func _view_outpost_roof() -> void:
+	var outpost: Outpost = _outpost()
+	if outpost == null:
+		return
+	var base_pos: Vector3 = _base()["gate"] as Vector3
+	var away: Vector3 = Vector3(outpost.position.x - base_pos.x, 0.0, outpost.position.z - base_pos.z).normalized()
+	var roof: AABB = outpost.roof
+	var reach: float = absf(away.dot(roof.size)) * 0.5 - 2.0
+	await _stand(outpost.position - away * reach, outpost.position + away * 10.0 + Vector3.UP * 2.0, true)
+	await _shot("outpost_roof")
+
+
+## Zbliżenie: kilka skrzynek posterunku (z boku, z góry).
+func _view_containers() -> void:
+	var outpost: Outpost = _outpost()
+	if outpost == null:
+		return
+	var k: int = 0
+	for node: Node3D in outpost.containers:
+		var container := node as LootContainer
+		var front: Vector3 = -container.global_basis.z
+		var eye: Vector3 = container.get_center() + front * 2.4 + container.global_basis.x * 1.2 + Vector3.UP * 1.3
+		await _fly(eye, container.get_center())
+		await _shot("container_%d_%s" % [k, container.data.id])
+		k += 1
 
 
 func _view_overview() -> void:

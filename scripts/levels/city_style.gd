@@ -84,6 +84,10 @@ var robot_armor: ShaderMaterial
 var corrugated: ShaderMaterial
 var plywood: ShaderMaterial
 var crane_paint: ShaderMaterial
+## Posterunki wrogów (J14): prefabrykowane moduły (jasne panele), kontener zaopatrzenia, worki z piaskiem.
+var outpost_panel: ShaderMaterial
+var outpost_container: ShaderMaterial
+var sandbag: StandardMaterial3D
 ## Ziemia kwartałów (`RoadKit`): jezdnia, chodnik, beton zaułków i podwórek, krawężnik.
 var asphalt: ShaderMaterial
 var sidewalk: ShaderMaterial
@@ -285,8 +289,17 @@ func _create_kit() -> void:
 	crane_paint = GameTextures.world_material("city/steel", Vector2(2.0, 2.0))
 	GameTextures.set_tints(crane_paint, Color(1.0, 0.68, 0.18), Color(1.0, 0.68, 0.18), Color(0.7, 0.48, 0.14))
 	_surface(crane_paint, 0.5, 0.2)
+	outpost_panel = GameTextures.world_material("city/machinery", Vector2(2.0, 2.0), "city/steel", 2.0)
+	GameTextures.set_tints(outpost_panel, Color(0.9, 0.92, 0.94), Color(0.72, 0.74, 0.76), Color(0.6, 0.62, 0.64))
+	_surface(outpost_panel, 0.45, 0.25)
+	outpost_panel.set_shader_parameter("grime_min", 0.7)
+	outpost_container = GameTextures.world_material("city/corrugated", Vector2(2.5, 2.5), "city/steel", 2.0)
+	GameTextures.set_tints(outpost_container, Color(0.84, 0.86, 0.88), Color(0.64, 0.66, 0.68),
+			Color(0.55, 0.57, 0.6))
+	_surface(outpost_container, 0.55, 0.3)
 
 	dark = _plain(Color(0.12, 0.12, 0.13), 0.8, 0.2)
+	sandbag = _plain(Color(0.52, 0.47, 0.36), 0.95, 0.0)
 	cable = _plain(Color(0.08, 0.08, 0.09), 0.9, 0.0)
 	glass = _plain(Color(0.55, 0.75, 0.8, 0.35), 0.1, 0.3)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

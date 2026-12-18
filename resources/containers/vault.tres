@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ContainerData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/container_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://resources/loot_tables/container_vault.tres" id="2_table"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"vault"
+title = "SKRZYNIA KORPORACJI"
+model = &"vault"
+lock = 3
+open_time = 1.5
+loot_table = ExtResource("2_table")
+credits = Vector2i(40, 80)
+medkit_chance = 0.5
+gas_can_chance = 0.5
+refill_time = 0.0
+lid_axis = Vector3(1, 0, 0)
+lid_angle = 95.0
+lid2_angle = 0.0
+size = Vector3(1.68, 0.87, 0.97)
+mount_height = 0.0
+alert_radius = 0.0
+color = Color(0.3, 0.9, 1, 1)

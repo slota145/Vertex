@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ContainerData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/container_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://resources/loot_tables/container_vault.tres" id="2_table"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"weapon_locker"
+title = "SZAFA NA BROŃ"
+model = &"weapon_locker"
+lock = 3
+open_time = 1.2
+loot_table = ExtResource("2_table")
+credits = Vector2i(0, 20)
+medkit_chance = 0
+gas_can_chance = 0
+refill_time = 0.0
+lid_axis = Vector3(0, 1, 0)
+lid_angle = -110.0
+lid2_angle = 110.0
+size = Vector3(0.93, 1.92, 0.52)
+mount_height = 0.0
+alert_radius = 0.0
+color = Color(0.3, 0.9, 1, 1)

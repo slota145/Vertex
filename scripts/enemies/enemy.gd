@@ -483,6 +483,12 @@ func alert() -> void:
 		_alert()
 
 
+## Przywraca martwego wroga w miejscu startu (posterunek odbity przez korporację).
+func revive() -> void:
+	if _dead:
+		_respawn()
+
+
 # --- Dev / cheats ------------------------------------------------------------
 
 ## Natychmiastowe zniszczenie (tryb deweloperski) zwykłą drogą obrażeń: łup, XP i ładunek ultimate jak zawsze.

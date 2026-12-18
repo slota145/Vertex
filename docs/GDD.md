@@ -393,6 +393,23 @@ w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kon
   Po śmierci gracza wrogowie ze zlecenia znikają; po innym końcu zlecenia ci walczący obok znikają,
   gdy gracz odleci (70 m) albo wróci do bazy.
 
+### Posterunki i skrzynki (dzielnica „Pustostany”) ✅
+
+Obecna dzielnica to **Pustostany**: slumsy pod wieżami korporacji (nazwa na HUD na starcie).
+- ✅ **Posterunki wrogów** (koncept J14): 4 dachy zamienione w ufortyfikowane punkty (wieża strażnicza,
+  moduły, lądowisko dronów, maszt, kontener, zapory i worki z piaskiem). Załoga: 2 wieżyczki, 3–4 strażników,
+  dron, czasem psy. Załoga się nie odradza.
+- ✅ **Alarm:** gdy jedna maszyna zauważy gracza, alarmuje całą załogę; najbliższy niezdobyty posterunek
+  wysyła 2 drony posiłków (najwyżej raz na 90 s).
+- ✅ **Zdobycie:** zniszczenie całej załogi = 150 XP, 25 wpływów ruchu oporu, 60 kr i otwarte skrzynie
+  korporacji (skrzynia i szafa na broń). Po 8 minutach, gdy gracz jest daleko, korporacja odbija posterunek
+  (załoga i zamknięte, pełne skrzynie wracają).
+- ✅ **Między posterunkami jest spokojniej:** mniej krążących strażników, bez wieżyczek poza posterunkami.
+- ✅ **Skrzynki z łupem** (koncept J15), otwierane przytrzymaniem F: skrzynka z narzędziami, skrzynia
+  zaopatrzenia, torba zbieracza, apteczka ścienna, zrzut ruchu oporu, skrzynia z amunicją, walizka kuriera,
+  sejf (przepustka korporacyjna), sejf ścienny (włamanie: hałas alarmuje wrogów w pobliżu), skrzynia
+  korporacji i szafa na broń (tylko na zdobytym posterunku). Część skrzynek w mieście się odnawia.
+
 ## 10. Żywe miasto i pojazdy ✅
 
 - ✅ Ruch uliczny i przechodnie, kradzież pojazdów, garaż, sprzedaż i rozbiórka na części.

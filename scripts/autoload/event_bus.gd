@@ -20,6 +20,14 @@ signal contract_completed(contract: RefCounted)
 signal contract_failed(contract: RefCounted, reason: String)
 signal contract_signal_changed(contract: RefCounted)
 
+## Posterunki wrogów (`Outpost`): alarm, posiłki z sąsiedniego posterunku, zdobycie, powrót załogi.
+signal outpost_alarmed(outpost: Node3D)
+signal outpost_reinforced(outpost: Node3D, from: Node3D)
+signal outpost_captured(outpost: Node3D)
+signal outpost_recaptured(outpost: Node3D)
+## Skrzynka z łupem (`LootContainer`) otwarta przez gracza.
+signal container_opened(container: Node3D)
+
 signal loot_dropped(item: Resource, position: Vector3)
 signal loot_picked_up(item: Resource)
 

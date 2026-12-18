@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="LootTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/loot_table.gd" id="1_table"]
+
+[resource]
+script = ExtResource("1_table")
+mod_chance = 0.45
+extra_mod_chance = 0.1
+scrap_min = 6
+scrap_max = 12
+ammo_chance = 0.9
+ammo_min = 20
+ammo_max = 40
+shell_chance = 0.5
+shell_min = 4
+shell_max = 8
+sniper_chance = 0.3
+sniper_min = 2
+sniper_max = 4
+xp = 0

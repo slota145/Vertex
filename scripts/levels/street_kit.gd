@@ -43,6 +43,8 @@ var ground: float = 0.0
 ## Jezdnie i latarnie: wystrój dochodzi do nich (bez przejścia), ale w nie nie wchodzi.
 var soft_blockers: Array[AABB] = []
 
+## Wolne miejsca przy ścianach (bez budy, straganu i beczki), przodem (−Z) do ulicy: skrzynki z łupem.
+var empty_spots: Array[Transform3D] = []
 var _frame: Transform3D
 var _face_lights: int = 0
 ## Postawione budy, stragany i beczki (twarde przeszkody dla miejsc naprzeciwko).
@@ -107,6 +109,9 @@ func _dress_face(face_box: AABB, edge: int, span: Vector2, blockers: Array[AABB]
 		_occupy(spot)
 		match spot:
 			Spot.EMPTY:
+				if hard >= 1.6:
+					var along: float = float((h >> 6) % 3 - 1) * 1.1
+					empty_spots.append(Transform3D(Basis(-side, Vector3.UP, -out), _frame * Vector3(along, 0.0, 0.55)))
 				if graffiti and (h >> 20) % 2 == 0:
 					_graffiti(h >> 2, 2.2)
 				else:

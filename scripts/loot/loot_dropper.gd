@@ -3,6 +3,8 @@ extends Node
 ## Wyrzuca łup z zabitych wrogów (nasłuchuje `EventBus.enemy_killed`) i zostawia skrzynkę z łupem
 ## zgubionym przy śmierci gracza (`Inventory.carried_dropped` → `LootCache`, stara skrzynka znika).
 
+const GROUP: StringName = &"loot_dropper"
+
 @export var table: LootTable
 @export var random_seed: int = 0
 
@@ -10,6 +12,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	if table == null:
 		table = load("res://resources/loot_tables/guard_loot.tres") as LootTable
 	if random_seed != 0:
@@ -18,6 +21,10 @@ func _ready() -> void:
 		_rng.randomize()
 	EventBus.enemy_killed.connect(_on_enemy_killed)
 	Inventory.carried_dropped.connect(_on_carried_dropped)
+
+
+static func find(tree: SceneTree) -> LootDropper:
+	return tree.get_first_node_in_group(GROUP) as LootDropper
 
 
 func drop_at(position: Vector3, source: LootTable = null) -> void:

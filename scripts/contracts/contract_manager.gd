@@ -326,7 +326,7 @@ func _update_signal(delta: float) -> void:
 		if signal_time_left <= 0.0 or active != null:
 			_clear_signal()
 		elif Input.is_action_just_pressed("interact") and not Inventory.in_base \
-				and Safehouse.find_current(get_tree()) == null:
+				and Safehouse.find_current(get_tree()) == null and LootContainer.find_target(get_tree()) == null:
 			accept_signal()
 		return
 	if active != null or Inventory.in_base:

@@ -19,6 +19,8 @@ const BLADE_SPEED_CRASHING: float = 24.0
 const BLADE_SPIN_UP: float = 3.0
 ## Spadanie: przechył w stronę urwanego wirnika (rad na metr przesunięcia wirnika) i chybotanie.
 const CRASH_TILT: float = 0.9
+## Dalej od domu dron leci szybko (przelot), bliżej krąży wolno.
+const TRANSIT_DISTANCE: float = 15.0
 const CRASH_WOBBLE: float = 0.22
 ## Lekkie kołysanie w zawisie (m, rad/s).
 const HOVER_BOB: float = 0.035
@@ -62,6 +64,8 @@ const ROTOR_OFFSETS: Array[Vector3] = [
 
 static var _smoke_tex: Texture2D
 
+## Dom patrolu ustawiony z zewnątrz (posiłki lecące nad posterunek); INF = miejsce startu.
+var patrol_home: Vector3 = Vector3.INF
 var mode: Mode = Mode.PATROL
 
 var _orbit_angle: float = 0.0
@@ -125,7 +129,9 @@ func _update_mode(delta: float) -> void:
 			_update_sight(delta)
 			if is_alert:
 				_enter_combat()
-			_steer(_patrol_target(), 3.0, acceleration * 0.5, delta)
+			# Daleko od domu (posiłki posterunku w drodze) dron leci szybko.
+			var far: bool = global_position.distance_to(get_home()) > TRANSIT_DISTANCE
+			_steer(_patrol_target(), max_speed if far else 3.0, acceleration * (1.0 if far else 0.5), delta)
 		Mode.COMBAT:
 			_update_sight(delta)
 			_update_combat(delta)
@@ -249,7 +255,7 @@ func _update_combat(delta: float) -> void:
 	if mode != Mode.COMBAT:
 		return
 	_lost_time = 0.0 if _sees_player else _lost_time + delta
-	var far_from_home: bool = global_position.distance_to(_spawn_transform.origin) > leash_range
+	var far_from_home: bool = global_position.distance_to(get_home()) > leash_range
 	if _lost_time > lose_track_time or (far_from_home and not _sees_player):
 		is_alert = false
 		_stop_firing()
@@ -305,8 +311,13 @@ func _update_crash(delta: float) -> void:
 		_explode(3.5, crash_damage)
 
 
+## Punkt, nad którym dron patroluje: `patrol_home` (posiłki posterunku) albo miejsce startu.
+func get_home() -> Vector3:
+	return patrol_home if patrol_home.is_finite() else _spawn_transform.origin
+
+
 func _patrol_target() -> Vector3:
-	var home: Vector3 = _spawn_transform.origin
+	var home: Vector3 = get_home()
 	return home + Vector3(sin(_time * 0.37) * 4.0, sin(_time * 0.9) * 0.8, cos(_time * 0.29) * 4.0)
 
 

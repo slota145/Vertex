@@ -18,6 +18,27 @@ const DRONE_SCENE: PackedScene = preload("res://scenes/enemies/drone.tscn")
 const TURRET_SCENE: PackedScene = preload("res://scenes/enemies/turret.tscn")
 const HOUND_SCENE: PackedScene = preload("res://scenes/enemies/hound.tscn")
 const MECH_SCENE: PackedScene = preload("res://scenes/enemies/mech.tscn")
+## Rodzaje skrzynek z łupem (id → dane) i wagi losowania na dachach, ulicy i we wnętrzach.
+const CONTAINERS: Dictionary = {
+	&"toolbox": preload("res://resources/containers/toolbox.tres"),
+	&"supply_crate": preload("res://resources/containers/supply_crate.tres"),
+	&"scavenger_bag": preload("res://resources/containers/scavenger_bag.tres"),
+	&"med_cabinet": preload("res://resources/containers/med_cabinet.tres"),
+	&"resistance_drop": preload("res://resources/containers/resistance_drop.tres"),
+	&"ammo_crate": preload("res://resources/containers/ammo_crate.tres"),
+	&"courier_case": preload("res://resources/containers/courier_case.tres"),
+	&"floor_safe": preload("res://resources/containers/floor_safe.tres"),
+	&"wall_safe": preload("res://resources/containers/wall_safe.tres"),
+	&"vault": preload("res://resources/containers/vault.tres"),
+	&"weapon_locker": preload("res://resources/containers/weapon_locker.tres"),
+}
+const ROOF_CONTAINERS: Dictionary = {&"supply_crate": 3, &"toolbox": 3, &"ammo_crate": 2, &"courier_case": 1,
+		&"resistance_drop": 1}
+const STREET_CONTAINERS: Dictionary = {&"scavenger_bag": 3, &"toolbox": 2, &"supply_crate": 1, &"resistance_drop": 1}
+const INTERIOR_CONTAINERS: Dictionary = {&"supply_crate": 2, &"ammo_crate": 2, &"courier_case": 1, &"floor_safe": 2}
+## Miejsca z planu posterunku → rodzaj skrzynki.
+const OUTPOST_CONTAINERS: Dictionary = {&"supply": &"supply_crate", &"safe": &"floor_safe", &"vault": &"vault",
+		&"locker": &"weapon_locker", &"wall_safe": &"wall_safe", &"med_cabinet": &"med_cabinet"}
 const NOTCH_STAIR_WIDTH: float = 2.4
 ## Największe cofnięcie budynku od brzegu miejsca komórki (m) wg rodzaju przerwy `StreetPlan.Gap`:
 ## od jezdni (linia zabudowy za chodnikiem), od zaułka, od podwórka.
@@ -25,6 +46,8 @@ const FOOTPRINT_INSET: Array[float] = [1.5, 0.6, 2.0]
 ## Kładka krótsza niż tyle (m, nad zaułkiem) zamiast mostu wiszącego (same pylony) jest kratownicą.
 const SHORT_WALKWAY: float = 9.0
 
+## Nazwa dzielnicy (HUD na starcie).
+@export var district_name: String = "PUSTOSTANY"
 @export var random_seed: int = 1337
 @export var grid_size: int = 7
 ## Bok kwadratu budynku bazy (m); krok siatki komórek = `block_size` + `street_width`.
@@ -88,16 +111,16 @@ const SHORT_WALKWAY: float = 9.0
 @export var modules_per_roof: Vector3i = Vector3i(1, 2, 3)
 @export var crane_count: int = 2
 @export_group("Enemies")
-@export var guard_count: int = 8
+@export var guard_count: int = 4
 ## Strażnicy stają tylko na dachach niższych niż to (żeby było ich widać ze startu).
 @export var guard_max_roof: float = 70.0
 ## Strażnicy pilnujący pomieszczeń w wieżach (patrolują swoje piętro, do walki wychodzą).
-@export var interior_guard_count: int = 6
-@export var turret_count: int = 6
+@export var interior_guard_count: int = 4
+@export var turret_count: int = 0
 ## Wieżyczki i psy stoją dalej od bazy niż strażnicy (o tyle metrów za strefą bez wrogów).
 @export var heavy_enemy_margin: float = 15.0
 @export var turret_spacing: float = 35.0
-@export var hound_packs: int = 3
+@export var hound_packs: int = 2
 @export var hound_pack_size: int = 2
 @export var hound_pack_spacing: float = 45.0
 ## Ciężkie mechy pilnują największych dachów (każdy swojego), daleko od bazy i od siebie.
@@ -110,8 +133,23 @@ const SHORT_WALKWAY: float = 9.0
 ## Kryjówki ruchu oporu w pomieszczeniach wież (najwyżej tyle, ile opisuje `ResistanceData`).
 @export var safehouse_count: int = 4
 @export var safehouse_spacing: float = 60.0
-@export var drone_count: int = 5
+@export var drone_count: int = 3
 @export var contract_max_roof: float = 100.0
+## Strażnicy krążący poza posterunkami trzymają się tyle od siebie (m).
+@export var guard_spacing: float = 30.0
+@export_group("Outposts")
+## Posterunki wrogów (J14) na dużych dachach: ziarno `random_seed + 1313`, między nimi jest spokojniej.
+@export var outpost_count: int = 4
+@export var outpost_spacing: float = 65.0
+@export var outpost_min_distance: float = 75.0
+@export var outpost_max_distance: float = 200.0
+@export var outpost_data: OutpostData = preload("res://resources/enemies/outpost.tres")
+@export_group("Containers")
+## Skrzynki z łupem (J15) poza posterunkami: na dachach, przy ścianach na ulicy, w pomieszczeniach.
+## Ziarno `random_seed + 1414`.
+@export var roof_containers: int = 10
+@export var street_containers: int = 8
+@export var interior_containers: int = 6
 ## Drony patrolują pierścień wokół startu (odległość w poziomie).
 @export var drone_min_distance: float = 60.0
 @export var drone_max_distance: float = 120.0
@@ -144,6 +182,7 @@ var _interiors: InteriorKit
 var _modules: RoofModules
 var _facades: FacadeKit
 var _base_kit: BaseKit
+var _outpost_kit: OutpostKit
 ## Krawędź bryły bazy z bramą i blok, z którego dachu prowadzi do niej kładka.
 var _gate_edge: int = RooftopKit.Edge.MIN_Z
 var _gate_block: int = -1
@@ -153,6 +192,12 @@ var _hub_rng := RandomNumberGenerator.new()
 var _match_rng := RandomNumberGenerator.new()
 ## Piętra zajęte przez kryjówki (bez strażników we wnętrzu).
 var _safehouse_floors: Array[InteriorFloor] = []
+## Indeksy bloków z posterunkiem na dachu bryły i plany wystroju (`OutpostKit.build` + "block").
+var _outpost_blocks: Array[int] = []
+var _outpost_plans: Array[Dictionary] = []
+## Wolne miejsca przy ścianach na ulicy (`StreetKit.empty_spots`) na skrzynki z łupem.
+var _street_spots: Array[Transform3D] = []
+var _container_rng := RandomNumberGenerator.new()
 
 @onready var player: Player = %Player
 
@@ -170,6 +215,7 @@ func _ready() -> void:
 	_interiors = InteriorKit.new(_builder, interior_rng, _style)
 	_modules = RoofModules.new(_kit)
 	_facades = FacadeKit.new(_builder, _style)
+	_outpost_kit = OutpostKit.new(_kit)
 	_plan_streets()
 	_build_ground()
 	_plan_blocks()
@@ -177,6 +223,7 @@ func _ready() -> void:
 	_build_connections()
 	_finish_floors()
 	_build_blocks()
+	_plan_outposts()
 	_build_roofs()
 	_dress_streets()
 	_builder.build(self)
@@ -184,6 +231,9 @@ func _ready() -> void:
 	_spawn_guards()
 	_spawn_turrets()
 	_spawn_drones()
+	_container_rng.seed = random_seed + 1414
+	_place_roof_containers()
+	_place_street_containers()
 	add_to_group("city")
 	_setup_patrols()
 
@@ -1436,6 +1486,7 @@ func _dress_streets() -> void:
 		street.dress_block(block, others, not _style.is_corporate(block.material))
 		if index != _base_block and not _style.is_corporate(block.material):
 			_facades.facade_pipes(block)
+	_street_spots = street.empty_spots
 	var done: Dictionary = {}
 	for i: int in grid_size:
 		for j: int in grid_size:
@@ -1476,13 +1527,17 @@ func _build_roofs() -> void:
 			continue
 		var area: RoofArea = block.area()
 		var roof: AABB = block.mass
-		var forbidden: Array[int] = block.wing_edges()
-		var size: float = roof.size.x * roof.size.z
-		var count: int = modules_per_roof.x if size < 450.0 else (modules_per_roof.y if size < 900.0 else modules_per_roof.z)
-		if _ring(block.cells[0]) > mid_rings + 1 and _kit.rng.randf() < 0.5:
-			count -= 1
-		_modules.decorate(area, count, forbidden)
-		var free: Array[Vector2] = _kit.roof_props(area, prop_chance)
+		var free: Array[Vector2] = []
+		if _outpost_blocks.has(index):
+			_build_outpost(index)
+		else:
+			var forbidden: Array[int] = block.wing_edges()
+			var size: float = roof.size.x * roof.size.z
+			var count: int = modules_per_roof.x if size < 450.0 else (modules_per_roof.y if size < 900.0 else modules_per_roof.z)
+			if _ring(block.cells[0]) > mid_rings + 1 and _kit.rng.randf() < 0.5:
+				count -= 1
+			_modules.decorate(area, count, forbidden)
+			free = _kit.roof_props(area, prop_chance)
 		var none: Array[int] = []
 		for k: int in block.notches.size():
 			if _kit.rng.randf() < 0.5:
@@ -1654,12 +1709,19 @@ func _spawn_guards() -> void:
 	candidates.sort_custom(func(a: RoofArea, b: RoofArea) -> bool:
 		return a.walk.get_center().distance_squared_to(start) < b.walk.get_center().distance_squared_to(start))
 	var placed: int = 0
+	var spots: Array[Vector3] = []
 	for area: RoofArea in candidates:
 		if placed >= guard_count:
 			break
+		var crowded: bool = false
+		for other: Vector3 in spots:
+			crowded = crowded or other.distance_to(area.walk.get_center()) < guard_spacing
+		if crowded:
+			continue
 		var spot: Vector3 = _guard_spot(area, start)
 		if not spot.is_finite() or in_safe_zone(spot):
 			continue
+		spots.append(area.walk.get_center())
 		var roof: AABB = area.walk
 		var guard := GUARD_SCENE.instantiate() as GuardEnemy
 		guard.position = spot + Vector3.UP * 0.05
@@ -1870,7 +1932,7 @@ func _spawn_hounds(network: PatrolNetwork) -> void:
 		var p: Vector3 = network.get_point(id)
 		var dist: float = Vector2(p.x - base.x, p.z - base.z).length()
 		if not network.is_link(id) and network.astar.get_point_connections(id).size() >= 6 \
-				and dist > enemy_safe_radius + heavy_enemy_margin and dist < 170.0:
+				and dist > enemy_safe_radius + heavy_enemy_margin and dist < 170.0 and not _near_outpost(p, 25.0):
 			ids.append(id)
 	for k: int in range(ids.size() - 1, 0, -1):
 		var swap: int = rng.randi() % (k + 1)
@@ -1973,13 +2035,17 @@ func in_safe_zone(pos: Vector3) -> bool:
 
 
 ## Dachy dla wrogów: bez bazy, dachu przed bramą i dachów, których środek leży w strefie bez wrogów.
-func _enemy_areas(max_top: float) -> Array[RoofArea]:
+func _enemy_areas(max_top: float, with_outposts: bool = false) -> Array[RoofArea]:
 	var gate_roofs: Array[AABB] = []
 	for area: RoofArea in _block_areas(_blocks[_gate_block]):
 		gate_roofs.append(area.walk)
+	var outpost_roofs: Array[AABB] = []
+	if not with_outposts:
+		for index: int in _outpost_blocks:
+			outpost_roofs.append(_blocks[index].area().walk)
 	var result: Array[RoofArea] = []
 	for area: RoofArea in _roof_areas(max_top):
-		if gate_roofs.has(area.walk) or in_safe_zone(area.walk.get_center()):
+		if gate_roofs.has(area.walk) or outpost_roofs.has(area.walk) or in_safe_zone(area.walk.get_center()):
 			continue
 		result.append(area)
 	return result
@@ -2003,7 +2069,7 @@ func _setup_patrols() -> void:
 	var started: int = Time.get_ticks_msec()
 	var network := PatrolNetwork.new(get_world_3d().direct_space_state)
 	network.set_safe_zone(_base_center(), enemy_safe_radius)
-	for area: RoofArea in _enemy_areas(walkway_max_roof):
+	for area: RoofArea in _enemy_areas(walkway_max_roof, true):
 		network.add_roof(area.walk)
 	# Wnętrza: podłogi pomieszczeń i tuneli (ściany, rdzenie i skrzynie odpadają w sprawdzaniu fizyką).
 	for index: int in _blocks.size():
@@ -2036,8 +2102,10 @@ func _setup_patrols() -> void:
 		var guard := node as GuardEnemy
 		if guard != null and guard.network == null:
 			guard.set_network(network)
+	_spawn_outposts(network)
 	_place_safehouses(network)
 	_spawn_interior_guards(network)
+	_place_interior_containers(network)
 	_spawn_mechs(network)
 	_spawn_hounds(network)
 	print("Sieć patrolowa: %d punktów, %d łączy, %d ms" % [network.point_count(), links,
@@ -2126,6 +2194,180 @@ func _spawn_drones() -> void:
 		drone.position = pos
 		drone.rotation.y = atan2(-(start.x - pos.x), -(start.z - pos.z))
 		add_child(drone)
+
+
+## Posterunki: dachy brył (bez bazy, bramy i węzłów, nie wyżej niż kładki), dość duże na wystrój,
+## w pierścieniu `outpost_min_distance`..`outpost_max_distance` od bazy, `outpost_spacing` od siebie.
+## Pierwszeństwo mają dachy z kładkami (da się dojść i uciec). Ziarno `random_seed + 1313`.
+func _plan_outposts() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1313
+	var base: Vector3 = _base_center()
+	var scores: Dictionary = {}
+	for index: int in _blocks.size():
+		if index == _base_block or index == _gate_block:
+			continue
+		var block: CityBlock = _blocks[index]
+		if block.is_hub() or block.mass.end.y > walkway_max_roof or not OutpostKit.fits(block.area()):
+			continue
+		var c: Vector3 = block.mass.get_center()
+		var dist: float = Vector2(c.x - base.x, c.z - base.z).length()
+		if dist < outpost_min_distance or dist > outpost_max_distance:
+			continue
+		var links: int = 0
+		for walk: Dictionary in walkways:
+			if int(walk["from"]) == index or int(walk["to"]) == index:
+				links += 1
+		scores[index] = rng.randf() + 0.4 * mini(links, 2)
+	var order: Array = scores.keys()
+	order.sort_custom(func(a: Variant, b: Variant) -> bool: return (scores[a] as float) > (scores[b] as float))
+	for key: Variant in order:
+		if _outpost_blocks.size() >= outpost_count:
+			break
+		var center: Vector3 = _blocks[key as int].mass.get_center()
+		var crowded: bool = false
+		for other: int in _outpost_blocks:
+			var o: Vector3 = _blocks[other].mass.get_center()
+			crowded = crowded or Vector2(o.x - center.x, o.z - center.z).length() < outpost_spacing
+		if not crowded:
+			_outpost_blocks.append(key as int)
+
+
+func _build_outpost(index: int) -> void:
+	var area: RoofArea = _blocks[index].area()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1313 + index * 7
+	var plan: Dictionary = _outpost_kit.build(area, _base_center() - area.walk.get_center(), rng)
+	plan["block"] = index
+	_outpost_plans.append(plan)
+
+
+## Węzły `Outpost` z załogą (po zbudowaniu sieci: strażnicy i psy chodzą po jej punktach na dachu).
+func _spawn_outposts(network: PatrolNetwork) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1313
+	for k: int in _outpost_plans.size():
+		var plan: Dictionary = _outpost_plans[k]
+		var outpost := Outpost.new()
+		add_child(outpost)
+		outpost.setup(outpost_data, k, _blocks[int(plan["block"])].area().walk, plan)
+		outpost.spawn_garrison(plan, network, rng)
+		for spot: Dictionary in plan["containers"] as Array[Dictionary]:
+			var kind: StringName = OUTPOST_CONTAINERS.get(spot["kind"], &"supply_crate") as StringName
+			outpost.containers.append(_add_container(kind, spot["xform"] as Transform3D))
+
+
+## Punkt (xz) leży na dachu posterunku albo bliżej niż `margin` od niego.
+func _near_outpost(point: Vector3, margin: float) -> bool:
+	for index: int in _outpost_blocks:
+		var roof: AABB = _blocks[index].area().walk
+		if point.x > roof.position.x - margin and point.x < roof.end.x + margin \
+				and point.z > roof.position.z - margin and point.z < roof.end.z + margin:
+			return true
+	return false
+
+
+# --- skrzynki z łupem ---------------------------------------------------------------------------
+
+func _add_container(kind: StringName, xform: Transform3D) -> LootContainer:
+	var container := LootContainer.new()
+	container.name = "Container_%s_%d" % [kind, get_child_count()]
+	container.setup(CONTAINERS[kind] as ContainerData, _container_rng.randi() | 1)
+	container.transform = xform
+	add_child(container)
+	return container
+
+
+func _pick_container(weights: Dictionary) -> StringName:
+	var total: int = 0
+	for weight: Variant in weights.values():
+		total += weight as int
+	var roll: int = _container_rng.randi() % total
+	for kind: Variant in weights.keys():
+		roll -= weights[kind] as int
+		if roll < 0:
+			return kind as StringName
+	return weights.keys()[0] as StringName
+
+
+## Na dachach (bez posterunków i strefy bazy): wolne miejsce w `RoofArea`, przodem w jedną z 4 stron.
+func _place_roof_containers() -> void:
+	var areas: Array[RoofArea] = _enemy_areas(walkway_max_roof)
+	for k: int in range(areas.size() - 1, 0, -1):
+		var swap: int = _container_rng.randi() % (k + 1)
+		var tmp: RoofArea = areas[k]
+		areas[k] = areas[swap]
+		areas[swap] = tmp
+	var placed: int = 0
+	for area: RoofArea in areas:
+		if placed >= roof_containers:
+			break
+		var walk: AABB = area.walk.grow(-1.5)
+		if walk.size.x < 2.0 or walk.size.z < 2.0:
+			continue
+		for attempt: int in 8:
+			var p := Vector2(_container_rng.randf_range(walk.position.x, walk.end.x),
+					_container_rng.randf_range(walk.position.z, walk.end.z))
+			if not area.try_reserve(RoofArea.rect_around(p, Vector2(1.9, 1.9))):
+				continue
+			var yaw: float = float(_container_rng.randi() % 4) * PI * 0.5
+			_add_container(_pick_container(ROOF_CONTAINERS),
+					Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, area.walk.end.y, p.y)))
+			placed += 1
+			break
+
+
+## Przy ścianach na ulicy, w wolnych miejscach z `StreetKit` (nie przy samej bazie).
+func _place_street_containers() -> void:
+	var spots: Array[Transform3D] = []
+	var base: Vector3 = _base_center()
+	for spot: Transform3D in _street_spots:
+		if Vector2(spot.origin.x - base.x, spot.origin.z - base.z).length() > block_size:
+			spots.append(spot)
+	for k: int in range(spots.size() - 1, 0, -1):
+		var swap: int = _container_rng.randi() % (k + 1)
+		var tmp: Transform3D = spots[k]
+		spots[k] = spots[swap]
+		spots[swap] = tmp
+	var taken: Array[Vector3] = []
+	for spot: Transform3D in spots:
+		if taken.size() >= street_containers:
+			break
+		var crowded: bool = false
+		for other: Vector3 in taken:
+			crowded = crowded or other.distance_to(spot.origin) < 30.0
+		if crowded:
+			continue
+		taken.append(spot.origin)
+		_add_container(_pick_container(STREET_CONTAINERS), spot)
+
+
+## W pomieszczeniach na sieci (bez kryjówek): punkt przy ścianie (z osłoną), przodem do środka pokoju.
+func _place_interior_containers(network: PatrolNetwork) -> void:
+	var rooms: Array[Dictionary] = []
+	for room: Dictionary in _network_rooms(network):
+		if not _safehouse_floors.has(room["floor"]):
+			rooms.append(room)
+	for k: int in range(rooms.size() - 1, 0, -1):
+		var swap: int = _container_rng.randi() % (k + 1)
+		var tmp: Dictionary = rooms[k]
+		rooms[k] = rooms[swap]
+		rooms[swap] = tmp
+	var placed: int = 0
+	for room: Dictionary in rooms:
+		if placed >= interior_containers:
+			break
+		var door: Vector3 = room["door"] as Vector3
+		var center: Vector3 = _room_center(room)
+		for id: int in room["points"] as Array[int]:
+			var p: Vector3 = network.get_point(id)
+			if not network.has_cover(id) or p.distance_to(door) < 4.0:
+				continue
+			var look: Vector3 = Vector3(center.x - p.x, 0.0, center.z - p.z).normalized()
+			_add_container(_pick_container(INTERIOR_CONTAINERS),
+					Transform3D(Basis(Vector3.UP, atan2(-look.x, -look.z)), p + look * 0.25))
+			placed += 1
+			break
 
 
 func _cell_center(i: int, j: int) -> Vector3:

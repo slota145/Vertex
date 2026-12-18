@@ -66,6 +66,11 @@ func _ready() -> void:
 	unlock.enabled_check = func() -> bool:
 		var safehouse: Safehouse = Safehouse.find_current(get_tree())
 		return safehouse != null and not safehouse.is_unlocked()
+	# Przed skrzynką z łupem ten sam przycisk (trzymany) ją otwiera.
+	var container: TouchButton = _add_button(&"interact", "OTWÓRZ", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
+	container.enabled_check = func() -> bool:
+		var target: LootContainer = LootContainer.find_target(get_tree())
+		return target != null and not target.is_open
 	EventBus.contract_signal_changed.connect(func(_c: RefCounted) -> void: queue_redraw())
 	# Zapasy od handlarza: widoczne tylko, gdy coś zostało.
 	var medkit: TouchButton = _add_button(&"use_medkit", "APT.", Vector2(0, 1), Vector2(330, -540), 50.0, false)

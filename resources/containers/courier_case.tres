@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ContainerData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/container_data.gd" id="1_data"]
+[ext_resource type="Resource" path="res://resources/loot_tables/container_courier.tres" id="2_table"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"courier_case"
+title = "WALIZKA KURIERA"
+model = &"courier_case"
+lock = 0
+open_time = 0.7
+loot_table = ExtResource("2_table")
+credits = Vector2i(15, 40)
+medkit_chance = 0
+gas_can_chance = 0
+refill_time = 0.0
+lid_axis = Vector3(1, 0, 0)
+lid_angle = 95.0
+lid2_angle = 0.0
+size = Vector3(0.75, 0.31, 0.57)
+mount_height = 0.0
+alert_radius = 0.0
+color = Color(0.3, 0.9, 1, 1)
