@@ -54,6 +54,14 @@ const MAG_DROP: AudioStream = preload("res://assets/audio/sfx/mag_drop.wav")
 const BLACK_HOLE: AudioStream = preload("res://assets/audio/sfx/black_hole.wav")
 const ULT_READY: AudioStream = preload("res://assets/audio/sfx/ult_ready.wav")
 const ULT_ACTIVATE: AudioStream = preload("res://assets/audio/sfx/ult_activate.wav")
+const PISTOL_SHOT: AudioStream = preload("res://assets/audio/sfx/pistol_shot.wav")
+const DMR_SHOT: AudioStream = preload("res://assets/audio/sfx/dmr_shot.wav")
+const SNIPER_SHOT: AudioStream = preload("res://assets/audio/sfx/sniper_shot.wav")
+const BOLT_OPEN: AudioStream = preload("res://assets/audio/sfx/bolt_open.wav")
+const BOLT_CLOSE: AudioStream = preload("res://assets/audio/sfx/bolt_close.wav")
+const PISTOL_SLIDE_RACK: AudioStream = preload("res://assets/audio/sfx/pistol_slide_rack.wav")
+const PISTOL_SLIDE_RELEASE: AudioStream = preload("res://assets/audio/sfx/pistol_slide_release.wav")
+const SCOPE_CAP_FLIP: AudioStream = preload("res://assets/audio/sfx/scope_cap_flip.wav")
 
 const MAX_DECALS: int = 80
 

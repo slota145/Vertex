@@ -144,6 +144,8 @@ var _ejected: bool = true
 var _chambering: bool = false
 var _prev_step: Step = Step.CLOSED
 var _caps: float = 0.0
+## Klapki mają się otwierać (dźwięk przy zmianie).
+var _caps_open: bool = false
 
 
 ## Model budowany od razu (przed wejściem do drzewa), żeby wołający mógł wziąć znaczniki lufy i wyrzutu.
@@ -325,6 +327,9 @@ func _animate_action(delta: float, ammo_ratio: float, reload: float) -> void:
 						hand = 0.0
 	_hand_w = hand
 	_set_bolt(phase)
+	if aiming != _caps_open:
+		_caps_open = aiming
+		Fx.play_sound(Fx.SCOPE_CAP_FLIP, -8.0, 0.08)
 	_caps = move_toward(_caps, 1.0 if aiming else 0.0, delta / CAP_TIME)
 	var open: float = deg_to_rad(CAP_OPEN_DEG) * _ease_out(_caps)
 	_cap_front.rotation.x = open
@@ -339,12 +344,11 @@ func _set_bolt(phase: float) -> void:
 	_bolt.position = _bolt_rest + Vector3(0.0, 0.0, BOLT_TRAVEL * pose.y)
 	if _step != _prev_step:
 		match _step:
+			# Otwarcie (rączka w górę i zamek do tyłu) i zamknięcie (do przodu i rączka w dół).
 			Step.UP:
-				Fx.play_sound(Fx.BOLT_RELEASE, -9.0, 0.05)
-			Step.BACK:
-				Fx.play_sound(Fx.BOLT_PULL, -5.0, 0.05)
+				Fx.play_sound(Fx.BOLT_OPEN, -5.0, 0.05)
 			Step.FORWARD:
-				Fx.play_sound(Fx.BOLT_RELEASE, -5.0, 0.05)
+				Fx.play_sound(Fx.BOLT_CLOSE, -5.0, 0.05)
 		_prev_step = _step
 	if _step == Step.BACK and pose.y >= EJECT_AT and not _ejected:
 		_ejected = true

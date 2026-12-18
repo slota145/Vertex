@@ -13,8 +13,8 @@ extends RefCounted
 ## wzdłuż rękojeści), &"slide" (chwyt nakładkowy na tylnych szczelinach zamka, który stoi w położeniu
 ## spoczynkowym + przesunięcie; zamek jedzie wtedy pod dłonią, patrz &"slide" w torach).
 ## Ręka dociera do źródła klucza w jego czasie; pomiędzy kluczami płynnie przechodzi z poprzedniego.
-## Dźwięki zdarzeń (istniejące sfx): &"mag_release" = MAG_OUT, &"drop" = MAG_DROP (uderzenie o ziemię),
-## &"mag_in" = MAG_IN, &"slide_pull" = BOLT_PULL, &"slide_release" = BOLT_RELEASE.
+## Dźwięki zdarzeń: &"mag_release" = MAG_OUT, &"drop" = MAG_DROP (uderzenie o ziemię),
+## &"mag_in" = MAG_IN, &"slide_pull" = PISTOL_SLIDE_RACK, &"slide_release" = PISTOL_SLIDE_RELEASE.
 
 enum Kind { TACTICAL, EMPTY }
 

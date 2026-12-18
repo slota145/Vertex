@@ -304,7 +304,7 @@ func _on_reload_event(event: StringName) -> void:
 		&"mag_in":
 			Fx.play_sound(Fx.MAG_IN, -4.0, 0.04)
 		&"slide_pull":
-			Fx.play_sound(Fx.BOLT_PULL, -7.0, 0.05)
+			Fx.play_sound(Fx.PISTOL_SLIDE_RACK, -5.0, 0.05)
 		&"slide_release":
 			if slide_locked or get_slide_offset() > 0.01:
 				_release_slide()
@@ -317,7 +317,7 @@ func _release_slide() -> void:
 	slide_locked = false
 	_slide_t = 1.0
 	_release_t = 0.0
-	Fx.play_sound(Fx.BOLT_RELEASE, -6.0, 0.05)
+	Fx.play_sound(Fx.PISTOL_SLIDE_RELEASE, -5.0, 0.05)
 
 
 ## Zrzucony magazynek: kopia modelu jako ciało fizyczne (koliduje tylko ze światem), znika po chwili.
