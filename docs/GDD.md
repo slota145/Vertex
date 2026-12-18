@@ -517,8 +517,11 @@ w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kon
      szklana wieża korporacji) z oknami świecącymi nocą, beton z zaciekami, wnętrza i tunele z okładzinami,
      **baza oporu** w betonie z wystrojem (kontener handlarza, warsztat z podnośnikiem, tablica zleceń,
      graffiti ruchu oporu, banery, zasłony w oknach, linie na podłodze, ciepłe lampy), na dachach zacieki,
-     graffiti i oznaczenia lądowisk kładek. Złota godzina: chłodne cienie, mgła z perspektywą powietrzną,
-     gęstsza nisko nad ulicami.
+     graffiti i oznaczenia lądowisk kładek. Złota godzina: chłodne cienie, mgła z perspektywą powietrzną.
+   - ✅ **Klimat miasta** (A1/A3/A5): na PC mgła wolumetryczna ze smugami słońca i kłębami nisko nad
+     ulicami; cyjanowe neony i emblematy na wieżach korporacji; kable, rury i girlandy żarówek między
+     budynkami; **dno miasta** jak w A5: budy z blachy (część piętrowych), stragany z plandekami, beczki
+     z ogniem, graffiti i ciepłe światła przy ścianach. Napis bazy na plandece nad bramą.
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

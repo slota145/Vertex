@@ -15,6 +15,9 @@ const SLAB: float = 0.6
 const WALL: float = 0.6
 const GATE_WIDTH: float = 4.0
 const GATE_HEIGHT: float = 3.6
+## Plandeka nad bramą (z napisem bazy): wysokość środka i odsunięcie przodu od ściany (m).
+const GATE_BANNER_Y: float = 6.0
+const GATE_BANNER_OUT: float = 1.58
 const MEZZANINE_HEIGHT: float = 4.5
 const MEZZANINE_DEPTH: float = 5.0
 const DECAL: float = CityStyle.DECAL
@@ -285,7 +288,7 @@ func _gate_outside(w: float) -> void:
 		_beam(Vector3(-GATE_WIDTH * 0.5 - 2.6, y, -1.4), Vector3(GATE_WIDTH * 0.5 + 2.6, y, -1.4),
 				Vector2(0.08, 0.08), kit.metal)
 	# Plandeki i siatka maskująca zwisające nad bramą.
-	_box(Vector3(0, 6.0, -1.5), Vector3(GATE_WIDTH + 5.0, 2.2, 0.05), tarp, false)
+	_box(Vector3(0, GATE_BANNER_Y, -1.5), Vector3(GATE_WIDTH + 5.0, 2.2, 0.05), tarp, false)
 	for s: float in [-1.0, 1.0]:
 		_box(Vector3(s * (GATE_WIDTH * 0.5 + 1.5), 3.4, -1.5), Vector3(2.0, 2.6, 0.05), tarp, false)
 	builder.add_box(Transform3D(_xform.basis * Basis(Vector3.RIGHT, 0.5), _point(Vector3(0, 4.4, -0.8))),
@@ -406,7 +409,10 @@ func _workshop(w: float, d: float) -> void:
 		_beam(lift + Vector3(-0.8, 0.6, s), lift + Vector3(0.8, 0.12, s), Vector2(0.07, 0.07), style.crane_paint)
 	var robot: Node3D = _load_model("res://assets/models/enemies/guard.glb")
 	if robot != null:
-		var eyes := {"glow": screen}
+		var eyes := {"glow": _glow(Color(0.2, 0.9, 1.0), 0.4), "body": style.robot_armor, "dark": kit.dark}
+		# Wyłączony: głowa opadła na pierś, prawe ramię (bez karabinu) lekko wysunięte.
+		_bend(robot, "head", 0.5)
+		_bend(robot, "arm_r", 0.15)
 		builder.add_model(robot, Transform3D(_xform.basis * Basis(Vector3.UP, PI * 0.85), _point(lift + Vector3.UP * 0.7)),
 				eyes, ["rifle", "arm_l"] as Array[String])
 		var arm: Node3D = robot.find_child("arm_l", false, false) as Node3D
@@ -620,6 +626,13 @@ func _dir(local: Vector3) -> Vector3:
 
 func _box(local: Vector3, size: Vector3, mat: Material, collide: bool = true) -> void:
 	builder.add_box(Transform3D(_xform.basis, _point(local)), size, mat, collide, collide)
+
+
+## Pochyla człon modelu `node_name` w przód (przód modelu = -Z) o `angle` (rad) wokół jego stawu.
+func _bend(model: Node3D, node_name: String, angle: float) -> void:
+	var node: Node3D = model.find_child(node_name, false, false) as Node3D
+	if node != null:
+		node.transform.basis = node.transform.basis * Basis(Vector3.RIGHT, -angle)
 
 
 ## Instancja modelu .glb (do przeniesienia siatek przez `builder.add_model`; potem `free()`).

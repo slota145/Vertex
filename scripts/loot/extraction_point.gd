@@ -14,6 +14,9 @@ const GROUP: StringName = &"extraction"
 @export var area_size: Vector3 = Vector3(9.0, 4.0, 9.0)
 ## Napis „BAZA OPORU”, gdy nie ma płyty (względem węzła).
 @export var label_offset: Vector3 = Vector3(0.0, 6.0, 0.0)
+## Kierunek, w który napis bez płyty jest zwrócony na stałe (jak baner na ścianie, widoczny tylko z tej
+## strony); zero = obraca się do kamery.
+@export var label_facing: Vector3 = Vector3.ZERO
 
 var _player_inside: bool = false
 
@@ -65,7 +68,12 @@ func _deliver() -> void:
 
 func _build_visual() -> void:
 	if not show_pad:
-		_add_label(label_offset)
+		var label: Label3D = _add_label(label_offset)
+		if label_facing != Vector3.ZERO:
+			label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+			label.double_sided = false
+			label.pixel_size = 0.013
+			label.basis = Basis.looking_at(-label_facing.normalized(), Vector3.UP)
 		return
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color(0.16, 0.16, 0.17)
@@ -110,7 +118,7 @@ func _build_visual() -> void:
 	_add_label(beam.position + Vector3(0, 12.0 - beacon_height * 0.5, 0))
 
 
-func _add_label(pos: Vector3) -> void:
+func _add_label(pos: Vector3) -> Label3D:
 	var label := Label3D.new()
 	label.text = "BAZA OPORU"
 	label.font_size = 64
@@ -120,6 +128,7 @@ func _add_label(pos: Vector3) -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	label.position = pos
 	add_child(label)
+	return label
 
 
 func _add_box(size: Vector3, pos: Vector3, mat: Material) -> void:

@@ -332,6 +332,13 @@ def do_decals() -> None:
 	towers = [key_magenta_outside(magenta_box(c)) for c in cells(load("I10c_distant_towers"), 6, 1)]
 	frames = [fit_square(t, 512, 0.0) for t in towers]
 	save(atlas(frames, 6, 512), "sky/distant_towers.png")
+	do_emblem()
+
+
+def do_emblem() -> None:
+	"""Emblemat korporacji (piktogram 12 z I7c) jako świecący znak na wieżach: ciemne tło -> przezroczyste."""
+	emblem = cells(load("I7c_pictograms"), 4, 4, 0.05)[12]
+	save(fit_square(key_black(emblem, 0.24), 256, 0.02), "decals/corp_emblem.png")
 
 
 def do_fx() -> None:

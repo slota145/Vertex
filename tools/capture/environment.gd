@@ -7,7 +7,7 @@ extends Node
 ## Bez Vulkana: --rendering-driver opengl3 (renderer Compatibility, bez SSAO/SSIL/mgły objętościowej).
 
 const VIEWS: Array[String] = ["base_hall", "base_mezz", "base_gate", "base_outside", "roof", "roof_sun", "room",
-		"tunnel", "street", "overview", "overview_sun"]
+		"tunnel", "street", "canyon", "alley", "overview", "overview_sun"]
 const SUN_DIR := Vector3(0.95, 0.0, 0.31)
 
 var _out: String = "user://"
@@ -202,6 +202,28 @@ func _view_street() -> void:
 	await _shot("street")
 
 
+## Kanion ulicy z połowy wysokości (kable, rury, poziom ulicy), z dala od bazy.
+func _view_canyon() -> void:
+	var step: float = _level.block_size + _level.street_width
+	var mid: int = _level.grid_size / 2
+	var offset: float = (_level.grid_size - 1) * 0.5
+	var x: float = (mid + 1.5 - offset) * step
+	var z: float = (mid + 1.0 - offset) * step
+	await _fly(Vector3(x, 20.0, z), Vector3(x, 6.0, z - step * 2.5))
+	await _shot("canyon")
+
+
+## Ulica z poziomu przechodnia, wzdłuż (stragany, światła, para).
+func _view_alley() -> void:
+	var step: float = _level.block_size + _level.street_width
+	var mid: int = _level.grid_size / 2
+	var offset: float = (_level.grid_size - 1) * 0.5
+	var x: float = (mid + 1.5 - offset) * step
+	var z: float = (mid + 1.0 - offset) * step
+	await _stand(Vector3(x - 2.0, 0.0, z), Vector3(x, 4.0, z - step * 2.0), true)
+	await _shot("alley")
+
+
 func _view_overview() -> void:
 	var base_pos: Vector3 = _base()["gate"] as Vector3
 	await _fly(base_pos + Vector3(-70.0, 60.0, 70.0), base_pos + Vector3(40.0, 0.0, -40.0))
@@ -219,6 +241,7 @@ func _view_overview_sun() -> void:
 
 ## Gracz stoi w `feet` i patrzy na `target`; `weapon` = pokaż broń w dłoni.
 func _stand(feet: Vector3, target: Vector3, weapon: bool) -> void:
+	_player.process_mode = Node.PROCESS_MODE_INHERIT
 	_player.respawn()
 	await _physics_frames(2)
 	_player.global_position = feet + Vector3.UP * 0.1
@@ -229,8 +252,9 @@ func _stand(feet: Vector3, target: Vector3, weapon: bool) -> void:
 	await _physics_frames(2)
 
 
-## Kamera w powietrzu (gracz spada, ale zrzut jest od razu), bez broni.
+## Kamera w powietrzu, bez broni (gracz zatrzymany, żeby nie spadał, zanim mgła się ustali).
 func _fly(eye: Vector3, target: Vector3) -> void:
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
 	_player.global_position = eye - (_player.camera.global_position - _player.global_position)
 	_player.velocity = Vector3.ZERO
 	_show_weapons(false)
@@ -259,7 +283,8 @@ func _frames(count: int) -> void:
 
 
 func _shot(name: String) -> void:
-	await _frames(2)
+	# Mgła wolumetryczna (Forward+) zbiera się przez kilka klatek po cięciu kamery (reprojekcja czasowa).
+	await _frames(14)
 	await RenderingServer.frame_post_draw
 	var image: Image = get_viewport().get_texture().get_image()
 	var path: String = _out + "/env_" + name + ".png"

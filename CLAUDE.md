@@ -33,8 +33,9 @@ python3 tools/textures/process_textures.py [tiles|trims|decals|fx|icons|sky]   #
 # apt-get install -y mesa-vulkan-drivers; ~25 s; bez HUD-u, wrogowie zatrzymani):
 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot \
     --rendering-driver vulkan --resolution 1280x720 res://tools/capture/environment.tscn -- --out=/katalog \
-    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,overview,overview_sun]
+    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,canyon,alley,overview,overview_sun]
 #   + --rendering-method mobile (przed res://) = podgląd renderera telefonu
+#   canyon = ulica z góry (20 m), alley = gracz na ulicy; każdy kadr czeka 14 klatek (mgła wolumetryczna się ustala)
 
 # Modele broni (Blender 4.0+; odrys profili wymaga numpy + opencv-python-headless):
 python3 tools/blender/trace_ar7.py                    # profile części AR-7 z konceptu E5b -> tools/blender/ar7_profiles.json
@@ -129,7 +130,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `BaseKit` podaje `spawn_point`, `hall_center/size` (strefa `ExtractionPoint` z `show_pad = false`) i miejsce handlarza.
   `get_base_roof_point()` = dach budynku bazy (testy linek). Drabiny są tylko ozdobą (bez kolizji).
   Wystrój hali wg G1/G2/A6: beton `base_concrete`/`base_floor`, okna z ramami, zabite płytą albo deskami, zasłony,
-  kontener handlarza (`add_atlas_box` z `base/container`), warsztat z podnośnikiem i modelem strażnika (`add_model`),
+  kontener handlarza (`add_atlas_box` z `base/container`), warsztat z podnośnikiem i wyłączonym strażnikiem
+  (`add_model` z `robot_armor`, człony pochyla `_bend`),
   tablica zleceń, graffiti, banery, piktogramy, linie i taśmy na podłodze, zacieki, lampy z ciepłymi `OmniLight3D`.
   **Wystrój nie zużywa losowań** (`_dressing`, wybór przez `CityStyle.spot_hash(pozycja)`): `BaseKit` dzieli
   `RooftopKit.rng`, więc zmiana liczby losowań przesuwa cały późniejszy układ (sieć patrolowa 3625 punktów / 59 łączy
@@ -147,6 +149,19 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   o `CityStyle.DECAL`), `add_polygon` (podłogi/sufity wnętrz), `add_atlas_box` (skrzynie, kontenery: komórka atlasu
   na każdej ścianie), `add_model(węzeł, xform, {prefiks materiału: zamiennik}, [pomijane węzły])` = siatki .glb.
   Nie dodawaj geometrii miasta jako osobnych węzłów.
+  **Lica i ulice** (bez kolizji poza budami, bez losowań: `CityStyle.spot_mix(pozycja)` = `spot_hash` z wymieszanymi
+  bitami, do wyborów `% n` na regularnej siatce miasta; `GrayboxCity._dress_streets()` po `_build_roofs()`):
+  `FacadeKit` (`scripts/levels/facade_kit.gd`): `corporate_neon(block, focus)` = cyjanowe listwy `neon_cyan` na
+  narożnikach i pas pod koroną wież korporacji (`CityStyle.is_corporate(mat)`, A1) + emblemat `corp_emblem` na co
+  trzeciej wieży ≥ 60 m (lico zwrócone do bazy); `street_crossing(a, b, krawędź, walkways)` = wiązki kabli, czasem
+  rura i girlandy żarówek nad ulicą między sąsiednimi blokami (omijają kładki: `_hits_walkway`);
+  `facade_pipes(block)` = rura z kolankiem na dach (omija drzwi i przerwy w attyce).
+  `StreetKit` (`scripts/levels/street_kit.gd`, koncept A5): `dress_block(block, obrysy innych bloków, graffiti)`
+  dzieli ściany bryły i przybudówek na ziemi na miejsca co `SLOT` (4,6 m; pas do `MAX_DEPTH` od ściany musi być
+  wolny) i stawia budy z blachy (`shacks`, kolizja, czasem piętrowe z drabinką, okna `window_warm`, girlandy
+  `bulb`), stragany z plandekami (`awnings`), beczki z ogniem (`fire`), skrzynie, plamy, graffiti; ciepłe
+  `OmniLight3D` (bez cieni, `distance_fade`, do `LIGHTS_PER_FACE` na lico + każdy ogień) w węźle `StreetLights`
+  tylko w Forward+.
 - **Tekstury** (`assets/textures/`, z `tools/textures/process_textures.py`; surowe w `docs/concepts/textures/`,
   kody promptów I1–I12): `city/`, `interior/`, `base/` = kafle 1024 px bez szwów + `_n` (normal mapa) + `_em`
   (maski okien fasad), `decals/`, `fx/` (atlasy RGBA), `sky/` (panorama 2:1), `icons/skills/<id skilla>.png`
@@ -160,13 +175,20 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   ziarno `random_seed + 1111`), `base_facade`, `shell`, `interior`, `tunnel`, `concrete`, `base_concrete`,
   `base_floor`, `steel`, `metal`, `grating`…, materiały z UV (`trim`, `floor_paint`, `banner`, `graffiti`, `grime`,
   `pictograms`, `posters`, `billboards`, `crates`) i stałe komórek atlasów (`GRAFFITI_*`, `GRIME_*`, `PICTO_*`,
-  `CRATE_*`, pasy `TRIM_*` + `trim_uv()`, `atlas_cell()`). Bryły bez UV mają shader
+  `CRATE_*`, pasy `TRIM_*` + `trim_uv()`, `atlas_cell()`), poziom ulicy (`shacks`, `awnings`, `window_warm`, `bulb`,
+  `fire`), `neon_cyan`, `corp_emblem` (`decals/corp_emblem.png` = piktogram 12 z I7c, `process_textures.py decals`),
+  `robot_armor` (strażnik na podnośniku w warsztacie bazy). Bryły bez UV mają shader
   `assets/shaders/world_surface.gdshader` (`GameTextures.world_material(ściany, kafel, góra, …)` + `set_tints`):
   zestaw tekstur wg normalnej w świecie (ściany / góra / spód), okna fasad świecą z maski `_em` (`lit_chance`,
   `emission_energy`, hash komórki), szum makro, brud od dołu (`grime_min`/`grime_height`), pionowe zacieki
   (`streaks`), `ambient_occlusion`; `side_mesh_uv` = UV z siatki (okładziny wnętrz).
-  Światło i mgła: `GrayboxCity._create_environment()` (ACES, otoczenie z nieba + chłodny kolor, mgła z perspektywą
-  powietrzną i gęstnieniem poniżej 16 m, SSAO tylko gdy renderer to `forward_plus`).
+  Światło i mgła: `GrayboxCity._create_environment()` (ACES, otoczenie z nieba + chłodny kolor, mgła odległości
+  z perspektywą powietrzną). **Bez mgły wysokości**: w Godocie zależy tylko od wysokości piksela, więc zalewała też
+  broń gracza na ulicy. Tylko w Forward+ (`RenderingServer.get_current_rendering_method() == "forward_plus"`):
+  SSAO i mgła wolumetryczna (`_add_volumetric_fog`: smugi słońca `light_volumetric_fog_energy`, A3) z `FogVolume`
+  „StreetFog” nad całym miastem (shader `assets/shaders/city_fog.gdshader`: kłęby z `NoiseTexture3D` niesione
+  wiatrem, gęstsze nisko, zanikają do `top_height`). Na telefonie (renderer mobile) nie ma ani jednego, ani drugiego.
+  Emisja a ACES: jasne nasycone kolory bieleją, więc neony mają słabszą emisję (`neon_cyan` 1,5 zamiast 3).
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
 - `GrappleHook` (`scripts/player/grapple_hook.gd`): jedna linka. Stany IDLE → FLYING → ATTACHED → RETRACTING.
   Gracz woła `tick()`, `apply_forces()` i `get_correction()` w swojej pętli fizyki (kolejność ma znaczenie).
@@ -321,7 +343,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `Weapon.apply_mods()` przelicza broń, gdy `Inventory.equipped_changed`.
   `LootDropper` (węzeł w poziomie) słucha `EventBus.enemy_killed` i rzuca `LootPickup` (RigidBody3D, warstwa `loot`).
   `ExtractionPoint` (Area3D, warstwa `trigger`, grupa `extraction`) = hala bazy oporu: dostarcza łup;
-  `get_marker_position()` = znacznik „BAZA” na HUD. Śmierć: `Inventory.lose_carried()` emituje `carried_dropped`,
+  `get_marker_position()` = znacznik „BAZA” na HUD (przy napisie). Napis „BAZA OPORU” ukrytej bazy wisi na plandece
+  nad bramą (`label_facing` = na stałe przodem na zewnątrz, jednostronny: z hali go nie widać). Śmierć: `Inventory.lose_carried()` emituje `carried_dropped`,
   `LootDropper` stawia `LootCache` (`scripts/loot/loot_cache.gd`, grupa `loot_cache`, najwyżej jedna) w
   `Player.get_safe_position()` (ostatnia pozycja na podłodze); podejście → `Inventory.recover()`.
   Upadek poniżej `Player.fall_death_y` = śmierć (`HealthComponent.kill()`), nie teleport.

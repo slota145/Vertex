@@ -128,6 +128,7 @@ var _builder := CityMeshBuilder.new()
 var _kit: RooftopKit
 var _interiors: InteriorKit
 var _modules: RoofModules
+var _facades: FacadeKit
 var _base_kit: BaseKit
 ## Krawędź bryły bazy z bramą i blok, z którego dachu prowadzi do niej kładka.
 var _gate_edge: int = RooftopKit.Edge.MIN_Z
@@ -154,6 +155,7 @@ func _ready() -> void:
 	interior_rng.seed = random_seed + 303
 	_interiors = InteriorKit.new(_builder, interior_rng, _style)
 	_modules = RoofModules.new(_kit)
+	_facades = FacadeKit.new(_builder, _style)
 	_build_ground()
 	_plan_blocks()
 	_build_walkways()
@@ -161,6 +163,7 @@ func _ready() -> void:
 	_finish_floors()
 	_build_blocks()
 	_build_roofs()
+	_dress_streets()
 	_builder.build(self)
 	_create_base()
 	_spawn_guards()
@@ -246,22 +249,23 @@ func _create_environment() -> void:
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.06
 	env.glow_hdr_threshold = 1.1
-	# Mgła: dal zlewa się z niebem (perspektywa powietrzna, jaśniej pod słońce), nisko nad ulicami
-	# gęstnieje w „morze chmur” z panoramy.
+	# Mgła: dal zlewa się z niebem (perspektywa powietrzna, jaśniej pod słońce). Bez mgły wysokościowej:
+	# w Godocie zależy tylko od wysokości, więc zamgliłaby też broń w dłoni na ulicy. „Morze mgły” nisko
+	# nad ulicami robi na PC objętość `StreetFog` (gęstnieje z odległością).
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.6, 0.62, 0.66)
 	env.fog_density = 0.0032
 	env.fog_aerial_perspective = 0.45
 	env.fog_sun_scatter = 0.3
 	env.fog_sky_affect = 0.3
-	env.fog_height = 16.0
-	env.fog_height_density = 0.04
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
+	var forward_plus: bool = RenderingServer.get_current_rendering_method() == "forward_plus"
+	if forward_plus:
 		# SSAO jest tylko w Forward+ (PC): cienie kontaktowe w narożnikach, pod rekwizytami i we wnętrzach.
 		env.ssao_enabled = true
 		env.ssao_radius = 1.6
 		env.ssao_intensity = 1.8
 		env.ssao_light_affect = 0.1
+		_add_volumetric_fog(env)
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.14
 	env.adjustment_saturation = 0.9
@@ -276,7 +280,46 @@ func _create_environment() -> void:
 	sun.light_energy = 1.7
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 220.0
+	sun.light_volumetric_fog_energy = 1.6
 	add_child(sun)
+
+
+## Mgła wolumetryczna (tylko Forward+, koncept A3): snopy słońca między budynkami (cienie słońca w mgle,
+## rozpraszanie do przodu) i kłęby mgły nisko nad ulicami (`FogVolume` z shaderem `city_fog`).
+## Zasięg `volumetric_fog_length` od kamery; dalej działa zwykła mgła (i na telefonie tylko ona).
+func _add_volumetric_fog(env: Environment) -> void:
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.004
+	env.volumetric_fog_albedo = Color(0.9, 0.86, 0.8)
+	env.volumetric_fog_anisotropy = 0.62
+	env.volumetric_fog_length = 140.0
+	env.volumetric_fog_detail_spread = 2.0
+	env.volumetric_fog_ambient_inject = 0.25
+	env.volumetric_fog_sky_affect = 0.0
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.seed = random_seed
+	noise.frequency = 0.06
+	noise.fractal_octaves = 3
+	var texture := NoiseTexture3D.new()
+	texture.width = 48
+	texture.height = 48
+	texture.depth = 48
+	texture.seamless = true
+	texture.normalize = true
+	texture.noise = noise
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://assets/shaders/city_fog.gdshader") as Shader
+	mat.set_shader_parameter("noise_texture", texture)
+	mat.set_shader_parameter("density", 0.03)
+	mat.set_shader_parameter("top_height", 48.0)
+	var volume := FogVolume.new()
+	volume.name = "StreetFog"
+	var extent: float = grid_size * (block_size + street_width) + 60.0
+	volume.size = Vector3(extent, 70.0, extent)
+	volume.position = Vector3(0.0, 30.0, 0.0)
+	volume.material = mat
+	add_child(volume)
 
 
 func _build_ground() -> void:
@@ -1295,6 +1338,44 @@ func _build_blocks() -> void:
 		for wing: BuildingWing in block.wings:
 			_add_box(wing.box.get_center(), wing.box.size, wing_mat)
 		_decorate_building(block)
+		if _style.is_corporate(block.material):
+			_facades.corporate_neon(block, _base_center())
+
+
+## Poziom ulicy (budy, stragany, ogień, światła), rury na fasadach oraz kable, rury i girlandy żarówek
+## nad ulicami między sąsiednimi blokami (bez losowań: wybór z hasha pozycji).
+func _dress_streets() -> void:
+	var lights: Node3D = null
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		lights = Node3D.new()
+		lights.name = "StreetLights"
+		add_child(lights)
+	var street := StreetKit.new(_builder, _style, lights)
+	var bounds: Array[AABB] = []
+	for block: CityBlock in _blocks:
+		bounds.append(block.bounds())
+	for index: int in _blocks.size():
+		var block: CityBlock = _blocks[index]
+		var others: Array[AABB] = bounds.duplicate()
+		others.remove_at(index)
+		street.dress_block(block, others, not _style.is_corporate(block.material))
+		if index != _base_block and not _style.is_corporate(block.material):
+			_facades.facade_pipes(block)
+	var done: Dictionary = {}
+	for i: int in grid_size:
+		for j: int in grid_size:
+			var a: int = _cell_block[_cell_index(Vector2i(i, j))]
+			for step: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var other := Vector2i(i, j) + step
+				if a < 0 or other.x >= grid_size or other.y >= grid_size:
+					continue
+				var b: int = _cell_block[_cell_index(other)]
+				var key := Vector2i(mini(a, b), maxi(a, b))
+				if b < 0 or a == b or a == _base_block or b == _base_block or done.has(key):
+					continue
+				done[key] = true
+				var edge: int = RooftopKit.Edge.MAX_X if step.x == 1 else RooftopKit.Edge.MAX_Z
+				_facades.street_crossing(_blocks[a], _blocks[b], edge, walkways)
 
 
 ## Fasady bloków wg wysokości i roli (osobne ziarno: układ miasta zostaje).
@@ -1468,8 +1549,10 @@ func _create_base() -> void:
 	var base := ExtractionPoint.new()
 	base.show_pad = false
 	base.area_size = _base_kit.hall_size
-	base.label_offset = _base_kit.gate_point - _base_kit.hall_center + CityBlock.outward(_gate_edge) * 1.0 \
-			+ Vector3.UP * 6.0
+	# Napis na plandece nad bramą (z zewnątrz; z hali przez bramę i okna go nie widać).
+	base.label_offset = _base_kit.gate_point - _base_kit.hall_center + CityBlock.outward(_gate_edge) \
+			* BaseKit.GATE_BANNER_OUT + Vector3.UP * BaseKit.GATE_BANNER_Y
+	base.label_facing = CityBlock.outward(_gate_edge)
 	base.position = _base_kit.hall_center
 	add_child(base)
 	var merchant := Merchant.new()

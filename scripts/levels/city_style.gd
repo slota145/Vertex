@@ -79,6 +79,8 @@ var metal: ShaderMaterial
 ## Krata pomostów (góra) na stalowej ramie.
 var grating: ShaderMaterial
 var machinery: ShaderMaterial
+## Pancerz rozbieranego strażnika w warsztacie bazy: porysowana jasnoszara farba z panelami.
+var robot_armor: ShaderMaterial
 var corrugated: ShaderMaterial
 var plywood: ShaderMaterial
 var crane_paint: ShaderMaterial
@@ -93,6 +95,8 @@ var graffiti: StandardMaterial3D
 ## Zacieki, sadza i plamy (atlas `decals/grime_atlas`, przezroczyste).
 var grime: StandardMaterial3D
 var pictograms: StandardMaterial3D
+## Świecący emblemat korporacji na wieżach (A1).
+var corp_emblem: StandardMaterial3D
 var mission_board: StandardMaterial3D
 var billboards: Array[StandardMaterial3D] = []
 var posters: Array[StandardMaterial3D] = []
@@ -100,8 +104,16 @@ var dark: StandardMaterial3D
 var cable: StandardMaterial3D
 var glass: StandardMaterial3D
 var lamp_cyan: StandardMaterial3D
+## Neon na wieżach korporacji: słabszy niż lampy, żeby tonemapper nie wybielał cyjanu.
+var neon_cyan: StandardMaterial3D
 var lamp_warm: StandardMaterial3D
 var lamp_white: StandardMaterial3D
+## Poziom ulicy (A5): budy z blachy w kilku kolorach, plandeki straganów, ciepłe okna, żarówki i ogień.
+var shacks: Array[ShaderMaterial] = []
+var awnings: Array[StandardMaterial3D] = []
+var window_warm: StandardMaterial3D
+var bulb: StandardMaterial3D
+var fire: StandardMaterial3D
 
 
 func _init() -> void:
@@ -125,6 +137,11 @@ func facade_for(block: CityBlock, rng: RandomNumberGenerator) -> ShaderMaterial:
 	return pick(kind, rng)
 
 
+## Czy materiał to fasada wieży korporacji (neony, emblemat).
+func is_corporate(mat: Material) -> bool:
+	return (facades[Facade.CORPORATE] as Array).has(mat)
+
+
 ## Losowy wariant fasady danego rodzaju.
 func pick(kind: Facade, rng: RandomNumberGenerator) -> ShaderMaterial:
 	var variants: Array = facades[kind] as Array
@@ -134,6 +151,14 @@ func pick(kind: Facade, rng: RandomNumberGenerator) -> ShaderMaterial:
 ## Liczba nieujemna z pozycji (wybór wariantu dekoracji bez zużywania losowań generatora).
 static func spot_hash(pos: Vector3) -> int:
 	return absi(floori(pos.x * 7.13) * 73856093 ^ floori(pos.y * 3.71) * 19349663 ^ floori(pos.z * 5.37) * 83492791)
+
+
+## Jak `spot_hash`, ale z wymieszanymi bitami: do wyborów „co n-ty” (`% n`) na regularnej siatce miasta.
+static func spot_mix(pos: Vector3) -> int:
+	var h: int = spot_hash(pos)
+	h = ((h ^ (h >> 16)) * 0x45d9f3b) & 0x7fffffff
+	h = ((h ^ (h >> 16)) * 0x45d9f3b) & 0x7fffffff
+	return h ^ (h >> 16)
 
 
 ## UV pasa `row` arkusza `city/trim` (np. `TRIM_HAZARD_YELLOW`) na odcinku długości `length` (m).
@@ -228,6 +253,10 @@ func _create_kit() -> void:
 	machinery = GameTextures.world_material("city/machinery", Vector2(2.0, 2.0), "city/steel", 2.0)
 	GameTextures.set_tints(machinery, Color(0.88, 0.88, 0.86), Color(0.7, 0.7, 0.7))
 	_surface(machinery, 0.55, 0.3)
+	robot_armor = GameTextures.world_material("city/machinery", Vector2(0.7, 0.7), "city/machinery", 0.7)
+	GameTextures.set_tints(robot_armor, Color(0.72, 0.74, 0.78), Color(0.76, 0.78, 0.82), Color(0.55, 0.57, 0.6))
+	_surface(robot_armor, 0.5, 0.3)
+	robot_armor.set_shader_parameter("macro_strength", 0.0)
 	corrugated = GameTextures.world_material("city/corrugated", Vector2(2.5, 2.5), "city/steel", 2.0)
 	GameTextures.set_tints(corrugated, Color(0.78, 0.74, 0.68), Color(0.6, 0.58, 0.55))
 	_surface(corrugated, 0.6, 0.35)
@@ -242,8 +271,23 @@ func _create_kit() -> void:
 	glass = _plain(Color(0.55, 0.75, 0.8, 0.35), 0.1, 0.3)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	lamp_cyan = _glow(Color(0.2, 0.9, 1.0), 3.0)
+	neon_cyan = _glow(Color(0.05, 0.75, 1.0), 1.5)
 	lamp_warm = _glow(Color(1.0, 0.5, 0.15), 3.0)
 	lamp_white = _glow(Color(0.85, 0.9, 1.0), 3.0)
+	window_warm = _glow(Color(1.0, 0.6, 0.28), 1.3)
+	bulb = _glow(Color(1.0, 0.66, 0.3), 2.0)
+	fire = _glow(Color(1.0, 0.45, 0.12), 3.2)
+	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Budy (A5): rdza jasna i ciemna, niebieska i szarobeżowa blacha (dach = rdzawa stal).
+	for tint: Color in [Color(0.8, 0.55, 0.38), Color(0.6, 0.42, 0.32), Color(0.45, 0.53, 0.66),
+			Color(0.74, 0.7, 0.62)]:
+		var shack: ShaderMaterial = GameTextures.world_material("city/corrugated", Vector2(2.0, 2.0), "city/steel",
+				2.0)
+		GameTextures.set_tints(shack, tint, Color(0.6, 0.5, 0.42), tint * 0.7)
+		_surface(shack, 0.62, 0.35)
+		shack.set_shader_parameter("grime_min", 0.5)
+		shack.set_shader_parameter("grime_height", 1.6)
+		shacks.append(shack)
 
 
 func _create_decals() -> void:
@@ -260,6 +304,13 @@ func _create_decals() -> void:
 	banner = _uv_material("base/tarp.jpg")
 	banner.albedo_color = Color(0.3, 0.32, 0.26)
 	banner.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Plandeki straganów: pomarańczowa, turkusowa, czerwona, oliwkowa.
+	for tint: Color in [Color(1.15, 0.6, 0.25), Color(0.35, 0.75, 0.75), Color(0.95, 0.32, 0.25),
+			Color(0.62, 0.66, 0.4)]:
+		var awning: StandardMaterial3D = _uv_material("base/tarp.jpg")
+		awning.albedo_color = tint
+		awning.cull_mode = BaseMaterial3D.CULL_DISABLED
+		awnings.append(awning)
 	graffiti = _uv_material("decals/graffiti_atlas.png")
 	graffiti.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	graffiti.roughness = 0.9
@@ -267,6 +318,10 @@ func _create_decals() -> void:
 	grime.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	grime.roughness = 0.95
 	pictograms = _uv_material("decals/pictograms.jpg")
+	corp_emblem = _uv_material("decals/corp_emblem.png")
+	corp_emblem.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	corp_emblem.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	corp_emblem.albedo_color = Color(0.95, 0.95, 0.95)
 	mission_board = _uv_material("base/mission_board.jpg")
 	for k: int in 4:
 		var board: StandardMaterial3D = _uv_material("city/billboard_%d.jpg" % (k + 1))
