@@ -70,7 +70,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, test_arsenal — bronie od startu, slot 4 = pistolet, zakup DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), klucz debug Androida
@@ -82,7 +82,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, pistolet, DM-5, SR-9, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -146,9 +146,13 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   linki tylko `snap_rope()`. Gaz bez linki = zwykły ciąg w kierunku patrzenia (`_update_boost`).
 - HUD (`scripts/ui/hud.gd`) i dotyk (`scripts/ui/touch_controls.gd`) rysują się w `_draw()`, bez tekstur.
   Dotyk obraca kamerę przez `Player.add_look_input()`; reszta to akcje inputu.
-- Bronie dziedziczą po `Weapon` (`scripts/weapons/weapon.gd`) i wiszą pod kamerą (`%Rifle`, `%Katana`, `%Shotgun`).
-  Aktywna jest jedna (`Player.current_weapon`, przełączanie 1/2/3/kółko; `get_weapons()` = [karabin, katana,
-  strzelba]); tylko ona dostaje `tick()` w fizyce. HUD bierze broń palną z `Player.get_firearm()`.
+- Bronie dziedziczą po `Weapon` (`scripts/weapons/weapon.gd`) i wiszą pod kamerą (`%Rifle`, `%Katana`, `%Shotgun`,
+  `%Pistol`, `%Dmr`, `%Sniper`; `Player.get_all_weapons()` = wszystkie: moduły i sygnały trafień). **Noszone są 4**:
+  `get_weapons()` = [główna 1, katana, główna 2, pistolet] (klawisze 1–4, kółko przełącza wszystkie), główne z
+  `Inventory.loadout` (`Player.get_primary(slot)`; domyślnie AR-7 + SG-12, więc indeksy 0–2 jak dawniej).
+  Zmiana zestawu (`Inventory.loadout_changed`) podmienia aktywną broń na tę z tego samego slotu.
+  Aktywna jest jedna (`Player.current_weapon`); tylko ona dostaje `tick()` w fizyce. HUD bierze broń palną
+  z `Player.get_firearm()` (przy katanie: główna 1).
   Wirtualne: `get_fov_mult`, `get_sensitivity_mult`, `get_move_speed_mult`, `filter_damage` (blok).
 - **Model karabinu w dłoni** = `RifleViewmodel` (`scripts/weapons/rifle_viewmodel.gd`, `HitscanWeapon.get_viewmodel()`):
   instancja `assets/models/weapons/rifle_ar7.glb` (prawdziwa skala, budowany skryptem `tools/blender/build_ar7.py`;
@@ -172,11 +176,19 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Wspólna baza modeli broni = `WeaponViewmodel` (`scripts/weapons/weapon_viewmodel.gd`). **Strzelba** =
   `ShotgunViewmodel` (`assets/models/weapons/shotgun_sg12.glb`, `HitscanWeapon.get_shotgun_viewmodel()`): cykl pompki,
   `action_open`, ładowanie po naboju `ShotgunReload` (pozy palców `&"shell"`, `&"thumb_push"` w `FppArms`), kadr w węźle Shotgun.
-  **Jeszcze bez rozgrywki** (tylko podgląd i testy): pistolet P-4 = `PistolViewmodel` (`pistol_p4.glb`, `slide_locked`,
-  chwyty `grip_r`/`support_l`) + `PistolReload` (TACTICAL/EMPTY) w `PistolPreview`; DM-5 = `DmrViewmodel`, SR-9 =
-  `SniperViewmodel` (zamek w 4 krokach, `is_busy()`, klapki lunety) na bazie `LongGunViewmodel` z kluczami `ReloadTrack`,
-  podgląd `ViewmodelPreview` (luneta: przy pełnym celowaniu model znika, maska + siatka, `is_scoped()`). Instrukcje
-  wpięcia w `HitscanWeapon` są w nagłówkach `pistol_preview.gd` i `viewmodel_preview.gd`.
+  **Pistolet P-4** (`kind = &"pistol"`, `pistol_p4.tres`, `HitscanWeapon.get_pistol_viewmodel()`) = `PistolViewmodel`
+  (`pistol_p4.glb`, `slide_locked`, chwyty `grip_r`/`support_l`) + `PistolReload` (TACTICAL/EMPTY; `_pistol_kind()`
+  przelicza `_reload_kind`); `WeaponData.unlimited_reserve` = zapas bez limitu (`has_unlimited_reserve()`,
+  `reserve_ammo` zwraca `UNLIMITED_RESERVE`, HUD „/ ∞”). **DM-5** (`&"dmr"`, `dmr_dm5.tres`, amunicja &"rifle") =
+  `DmrViewmodel`, **SR-9** (`&"sniper"`, `sniper_sr9.tres`, amunicja &"sniper") = `SniperViewmodel` (zamek w 4 krokach,
+  klapki lunety) na bazie `LongGunViewmodel` z kluczami `ReloadTrack` (`HitscanWeapon.get_long_gun_viewmodel()`):
+  łuski wyrzuca model sam, `is_busy()` blokuje strzał (zamek SR-9 w ruchu, DM-5 na zaczepie), rodzaj przeładowania
+  z `wants_empty_reload()`, odrzut modelu `get_kick()`/`get_kick_recovery()`, `_ads_blend` (`get_ads_blend()`) →
+  `ads_amount`, FOV broni `viewmodel_fov` → `ads_viewmodel_fov` przy celowaniu, powiększenie `get_fov_mult()` =
+  `get_ads_fov_mult()` modelu, przy celowaniu kołysanie/bujanie × (1 − `_ads_blend`). `HitscanWeapon.is_scoped()`:
+  model i ręce ukryte, HUD bez celownika. `WeaponData.automatic = false` = półautomat (zbocze spustu
+  `_fire_was_pressed`, jak w katanie), `crit_mult` = premia za strefę krytyczną (`_crit_mult`). Kadr P-4/DM-5/SR-9
+  w węzłach `player.tscn` (wartości z modeli). `PistolPreview`/`ViewmodelPreview` zostają do zrzutów i testów modeli.
 - **Ręce FPP** = `FppArms` (`scripts/weapons/fpp_arms.gd`, `HitscanWeapon.get_arms()`, dziecko `_view_space`):
   sztywne człony z `assets/models/characters/fpp_arms.glb` (skrypt `tools/blender/build_arms.py`: rękaw B1,
   rękawica E8; węzły `upper_s`, `fore_s`, `hand_s`, palce `{thumb,index,middle,ring,pinky}_{1..3}_s`, s = r/l,
@@ -288,7 +300,14 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `Enemy.make_elite()`), nagroda do niesionego łupu, porażka przy `EventBus.player_died`. Zdarzenia przez
   `EventBus.contract_*`. HUD rysuje status i znacznik celu (`_draw_world_marker`).
 - Kredyty: `Inventory.carried_credits` / `stash_credits` (jak złom: przepadają po śmierci, zapis `stash_credits`).
-- Handlarz (`scripts/shop/`): dane `ShopData` + `ShopUpgradeData` w `resources/shop/shop.tres` (ceny, limity, ulepszenia).
+- Handlarz (`scripts/shop/`): dane `ShopData` + `ShopUpgradeData` + `ShopWeaponData` w `resources/shop/shop.tres`
+  (ceny, limity, ulepszenia, bronie na stałe: DM-5 250 kr, SR-9 450 kr).
+  **Arsenał** w `Inventory`: `owned_weapons` (kupione, zapis „owned_weapons”; `owns_weapon(kind)` = poza ofertą
+  handlarza zawsze true), `buy_weapon`, `loadout` (2 bronie główne z `PRIMARY_KINDS`, zapis „loadout”, stary zapis =
+  `DEFAULT_LOADOUT`), `set_primary(slot, kind)` (tylko `in_base`, czyli baza albo kryjówka; zamiana miejscami),
+  `loadout_block_reason`, sygnały `weapons_changed`/`loadout_changed`. `get_loot_kinds()` = rodzaje modułów do
+  losowania (bez niekupionych broni) → ostatni argument `ModGenerator.roll(..., kinds)` w dropperze, ofercie
+  i nagrodach zleceń. Zakładka ARSENAŁ = `LoadoutPanel` (`scripts/ui/loadout_panel.gd`; widoczna też w kryjówce).
   Cała logika handlu w `Inventory` (`buy_*`, `sell_*`, `use_medkit/use_gas_can`, `buy_upgrade`, `shop_offer`;
   każda transakcja → `Inventory.shop_changed` + autozapis). Płaci się tylko `stash_credits`.
   `Merchant` (StaticBody3D, grupa `merchant`, `Merchant.find_near()`) stoi przy kontenerze w hali bazy; okno bazy (`workshop.gd`,
@@ -443,6 +462,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   przycisk „WYBIERZ JAKO ULTIMATE”.
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
+  naboje do SR-9 w `Inventory.sniper_ammo` (`get_sniper_cap()`, `add_sniper_ammo`, `buy_sniper_*`, zapis „sniper_ammo”;
+  z wrogów `LootTable.sniper_*` losowane na samym końcu `drop_at`, `LootPickup.sniper_rounds`);
   `get_reserve(ammo_type)`/`set_reserve`; `HitscanWeapon.reserve_ammo` to tylko właściwość-przelotka.
   Z wrogów: `LootTable.shell_*` (losowane po przepustce), `LootPickup.shells`. Paczki z wrogów: `LootTable.ammo_*`, losowane na końcu
   `LootDropper.drop_at` (żeby nie przesuwać wcześniejszych losowań), `LootPickup.ammo` (bez magnesu przy pełnym zapasie).
@@ -502,7 +523,7 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 ## Input (zdefiniowane w `project.godot`)
 
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
-`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..3` (3 = strzelba), `inventory`, `pause`,
+`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..4` (1/3 = bronie główne z zestawu, 2 = katana, 4 = pistolet; pad: wiosło P1, poza tym krzyżak lewo/prawo), `inventory`, `pause`,
 `use_medkit` (H / krzyżak góra), `use_gas_can` (G / krzyżak dół), `ability_1` (Z / prawa gałka),
 `ability_2` (X / przycisk „share”/misc), `ultimate` (V / View-Back; `inventory` ma już tylko Tab/I).
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).

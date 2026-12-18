@@ -166,6 +166,25 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   Zakładka **STRZELBA** w warsztacie, sloty **lufa / komora / dławik**; cechy: obrażenia śrutu, liczba śrucin,
   rozrzut, zasięg (próg spadku), szybkostrzelność, czas ładowania naboju, odrzut w locie, magazynek.
   HUD: okrąg celownika = stożek śrutu, jedna zbiorcza liczba obrażeń na strzał.
+- ✅ **Arsenał i zestaw („2 główne + pistolet”).** Gracz nosi naraz **2 bronie główne** (klawisze 1 i 3),
+  **katanę** (2) i **pistolet P-4** (4); kółko / poprzednia–następna przełącza wszystkie cztery.
+  Bronie główne do wyboru: AR-7, SG-12, DM-5, SR-9 — wybór w zakładce **ARSENAŁ** okna bazy, tylko w bazie
+  albo w kryjówce (domyślnie AR-7 + SG-12). Wybrana broń z drugiego slotu zamienia się miejscami.
+  - **Od startu:** AR-7, SG-12, P-4 i katana. **Kupno raz, na stałe, u handlarza:** DM-5 za 250 kr,
+    SR-9 za 450 kr. Moduły DM-5/SR-9 wypadają (z wrogów, w ofercie handlarza, w nagrodach) dopiero po zakupie.
+  - **Amunicja:** P-4 ma **zapas bez limitu** (liczy się tylko magazynek; HUD „/ ∞”), DM-5 strzela
+    **amunicją karabinu**, SR-9 ma **osobne naboje** (10 na start, limit 25, paczka 5 za 30 kr u handlarza,
+    z wrogów: mech 80%, wieżyczka 25%; niebieska skrzyneczka).
+  - **P-4:** 26 obr., półautomat (min. 0,14 s między strzałami), 12 naboi, przeładowanie 1,3 s
+    (z pustego ×1,25, zamek na zaczepie), lekki odrzut. Sloty **lufa / zamek / celownik**.
+  - **DM-5:** 60 obr. (krytyk ×1,2), półautomat (0,3 s), 10 naboi, przeładowanie 2,2 s, mocny odrzut,
+    luneta ~×3. Sloty **lufa / rdzeń / luneta**.
+  - **SR-9:** 150 obr. (krytyk ×1,6), zamek ręczny (cykl ~1,2 s; strzał zablokowany, póki zamek jest
+    w ruchu; po ostatnim naboju łuska zostaje w komorze), 5 naboi, przeładowanie 2,8 s, luneta ~×5,5
+    (przy pełnym celowaniu znika model i ręce, zostaje maska z krzyżem, HUD chowa celownik), duży rozrzut z biodra.
+    Sloty **lufa / zamek / luneta**.
+  - Półautomaty strzelają raz na wciśnięcie. Perki broni palnej (przebicie, rykoszet, martwe oko,
+    znakowanie celów, szybka ręka, oszczędny magazynek) działają ze wszystkimi.
 - ✅ Kilka broni białych. Na pewno **katana** i **ostrza energetyczne**.
 - ✅ **Tarcza energetyczna** (jak *energy shield* w Path of Exile): osobna pula przed zdrowiem (50 pkt),
   dopóki ma ładunek przejmuje 70% każdego trafienia (reszta w zdrowie), po 3 s bez trafień odnawia się
@@ -190,7 +209,8 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   - ❌ Odrzucone: strojenie wartości, podnoszenie rzadkości, wytwarzanie zapasów ze złomu.
   - Ceny w `resources/loot/crafting.tres`.
 - ✅ Kryjówki w mieście i zbieracz łupu — patrz „Ruch oporu — etap 1”.
-- ❓ Ile broni na starcie i jak je odblokowujemy?
+- ✅ ~~Ile broni na starcie i jak je odblokowujemy?~~ Od startu AR-7, SG-12, P-4 i katana; DM-5 i SR-9
+  kupuje się raz, na stałe, u handlarza (patrz „Arsenał i zestaw”).
 
 ### Śmierć i ekstrakcja ✅
 - **Wyposażenie zostaje**: bronie, zamontowane mody i sprzęt.
