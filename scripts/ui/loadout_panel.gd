@@ -2,7 +2,8 @@ class_name LoadoutPanel
 extends VBoxContainer
 ## Zakładka ARSENAŁ w oknie bazy (także w kryjówce): wybór 2 broni głównych do slotów 1 i 3 spośród
 ## posiadanych (AR-7, SG-12, DM-5, SR-9). Katana (klawisz 2) i pistolet P-4 (klawisz 4) są noszone zawsze.
-## Zmiana działa tylko w bazie albo w kryjówce (`Inventory.loadout_block_reason`); bronie kupuje się u handlarza.
+## Zmiana działa tylko w bazie albo w kryjówce (`Inventory.loadout_block_reason`). Niekupioną broń (DM-5, SR-9)
+## kupuje się tu od razu (`Inventory.buy_weapon`, kredyty ze schowka) i trafia ona do slotu, w którego kolumnie kliknięto.
 
 const COLOR_WEAPON := Color(1.0, 0.82, 0.45)
 ## Klawisz slotu zestawu (slot 0 = klawisz 1, slot 1 = klawisz 3).
@@ -19,7 +20,7 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 14)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(UiStyle.make_label("Nosisz 2 bronie główne (klawisze 1 i 3), katanę (2) i pistolet P-4 (4, zapas bez "
-			+ "limitu). Bronie DM-5 i SR-9 kupisz u handlarza.", UiStyle.COLOR_DIM))
+			+ "limitu). Bronie DM-5 i SR-9 kupisz tutaj albo u handlarza (kredyty ze schowka).", UiStyle.COLOR_DIM))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 24)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -42,6 +43,7 @@ func _ready() -> void:
 	always.add_child(_note)
 	Inventory.loadout_changed.connect(_queue_refresh)
 	Inventory.weapons_changed.connect(_queue_refresh)
+	Inventory.shop_changed.connect(_queue_refresh)
 	Inventory.base_presence_changed.connect(func(_inside: bool) -> void: _queue_refresh())
 	visibility_changed.connect(_queue_refresh)
 
@@ -59,28 +61,48 @@ func refresh() -> void:
 		for kind: StringName in Inventory.PRIMARY_KINDS:
 			list.add_child(_weapon_button(slot, kind, loadout))
 	_pistol_label.text = "PISTOLET P-4 · KLAWISZ [4]\n%s" % _stats_text(&"pistol")
-	_note.text = "" if Inventory.in_base else "Zestaw zmienisz tylko w bazie albo w kryjówce."
+	_note.text = "KREDYTY: %d" % Inventory.stash_credits
+	if not Inventory.in_base:
+		_note.text += "\nZestaw zmienisz tylko w bazie albo w kryjówce."
 
 
-## Przycisk broni w kolumnie slotu: wciśnięty = broń w tym slocie, w drugim slocie = zamiana miejscami.
+## Przycisk broni w kolumnie slotu: wciśnięty = broń w tym slocie, w drugim slocie = zamiana miejscami,
+## niekupiona = zakup i włożenie do tego slotu.
 func _weapon_button(slot: int, kind: StringName, loadout: Array[StringName]) -> Button:
 	var data := load(HitscanWeapon.DATA_PATHS[kind] as String) as WeaponData
 	var text: String = "%s\n%s" % [data.display_name, _stats_text(kind)]
+	if not Inventory.owns_weapon(kind):
+		return _buy_button(slot, kind, text)
 	var reason: String = Inventory.loadout_block_reason(slot, kind)
 	var other: int = loadout.find(kind)
-	if not Inventory.owns_weapon(kind):
-		text += "\nNIE MASZ · u handlarza za %d kr" % Inventory.get_shop().get_weapon(kind).price
-	elif other == slot:
+	if other == slot:
 		text += "\nW SLOCIE"
 	elif other >= 0:
 		text += "\nW SLOCIE [%d] · zamień" % SLOT_KEYS[other]
-	var button: Button = UiStyle.make_button(text, COLOR_WEAPON if Inventory.owns_weapon(kind) else UiStyle.COLOR_DIM)
+	var button: Button = UiStyle.make_button(text, COLOR_WEAPON)
 	button.toggle_mode = true
 	button.button_pressed = other == slot
 	button.disabled = reason != "" and other != slot
 	button.tooltip_text = reason
 	button.pressed.connect(func() -> void:
 		Inventory.set_primary(slot, kind)
+		_queue_refresh())
+	return button
+
+
+## Zakup broni prosto z arsenału; w bazie lub kryjówce od razu trafia do slotu tej kolumny.
+func _buy_button(slot: int, kind: StringName, text: String) -> Button:
+	var price: int = Inventory.get_shop().get_weapon(kind).price
+	var affordable: bool = Inventory.stash_credits >= price
+	text += "\nKUP ZA %d kr" % price
+	if affordable and Inventory.in_base:
+		text += " · trafi do slotu [%d]" % SLOT_KEYS[slot]
+	var button: Button = UiStyle.make_button(text, COLOR_WEAPON if affordable else UiStyle.COLOR_DIM)
+	button.disabled = not affordable
+	button.tooltip_text = "" if affordable else "Za mało kredytów w schowku"
+	button.pressed.connect(func() -> void:
+		if Inventory.buy_weapon(kind) and Inventory.in_base:
+			Inventory.set_primary(slot, kind)
 		_queue_refresh())
 	return button
 
