@@ -29,6 +29,12 @@ xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --resol
 # Tekstury: surowe obrazy z Gemini (docs/concepts/textures/) -> assets/textures/ (numpy + Pillow):
 python3 tools/textures/process_textures.py [tiles|trims|decals|fx|icons|sky]   # potem godot --headless --import
 # Szybkie zrzuty samego miasta i nieba (bez scen z perkami): screenshot.tscn -- --out=/katalog --quick
+# Zrzuty otoczenia do porównań z konceptami (Forward+ = Vulkan; w kontenerze programowy lavapipe:
+# apt-get install -y mesa-vulkan-drivers; ~25 s; bez HUD-u, wrogowie zatrzymani):
+VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot \
+    --rendering-driver vulkan --resolution 1280x720 res://tools/capture/environment.tscn -- --out=/katalog \
+    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,overview,overview_sun]
+#   + --rendering-method mobile (przed res://) = podgląd renderera telefonu
 
 # Modele broni (Blender 4.0+; odrys profili wymaga numpy + opencv-python-headless):
 python3 tools/blender/trace_ar7.py                    # profile części AR-7 z konceptu E5b -> tools/blender/ar7_profiles.json
@@ -122,23 +128,45 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   na poziomie `start_height` z bramą na krawędzi `_gate_edge`, do której prowadzi kładka z dachu komórki przed bramą.
   `BaseKit` podaje `spawn_point`, `hall_center/size` (strefa `ExtractionPoint` z `show_pad = false`) i miejsce handlarza.
   `get_base_roof_point()` = dach budynku bazy (testy linek). Drabiny są tylko ozdobą (bez kolizji).
+  Wystrój hali wg G1/G2/A6: beton `base_concrete`/`base_floor`, okna z ramami, zabite płytą albo deskami, zasłony,
+  kontener handlarza (`add_atlas_box` z `base/container`), warsztat z podnośnikiem i modelem strażnika (`add_model`),
+  tablica zleceń, graffiti, banery, piktogramy, linie i taśmy na podłodze, zacieki, lampy z ciepłymi `OmniLight3D`.
+  **Wystrój nie zużywa losowań** (`_dressing`, wybór przez `CityStyle.spot_hash(pozycja)`): `BaseKit` dzieli
+  `RooftopKit.rng`, więc zmiana liczby losowań przesuwa cały późniejszy układ (sieć patrolowa 3625 punktów / 59 łączy
+  przy domyślnym ziarnie = szybki test, że nic się nie przesunęło).
   Wnętrza buduje `InteriorKit` (`scripts/levels/interior_kit.gd`): pełne odcinki bryły, pomieszczenia z oknami,
   rdzeniem i zasłonami, tunele ze skrzyniami, balkony, portale drzwi z cyjanowym paskiem.
   Klocki dachów wg konceptów A3/D1/F2 w `RooftopKit` (`scripts/levels/rooftop_kit.gd`): kładki, schody, attyka
   z przerwami na kładki, rekwizyty, wystające belki, kable, dźwigi. Rekwizyty i wnętrza mają osobne ziarna
-  (`random_seed + 202` / `+ 303`).
+  (`random_seed + 202` / `+ 303`). Bez losowań (hash pozycji): `weather_parapet()` (zacieki na zewnątrz attyki,
+  graffiti od środka), `landing_marks()` (taśma i linie przy lądowaniu kładki), plakaty przy wyjściach i nadbudówkach.
   `get_roofs()` = dachy brył i skrzydeł poza bazą (strażnicy, zlecenia, drony).
   **Cała statyczna geometria idzie przez `CityMeshBuilder`** (`add_box`/`add_cylinder`/`add_beam`/`add_prism`/`add_collision_box`, na końcu `build()`):
   scalone siatki na materiał i kawałek mapy (90 m) + jedno `StaticBody3D` z kształtami na kawałek (budżet telefonu).
+  Z UV (bez kolizji): `add_quad(środek, prawo, góra, rozmiar, mat, uv)` (przód = prawo × góra; naklejki odsunięte
+  o `CityStyle.DECAL`), `add_polygon` (podłogi/sufity wnętrz), `add_atlas_box` (skrzynie, kontenery: komórka atlasu
+  na każdej ścianie), `add_model(węzeł, xform, {prefiks materiału: zamiennik}, [pomijane węzły])` = siatki .glb.
   Nie dodawaj geometrii miasta jako osobnych węzłów.
 - **Tekstury** (`assets/textures/`, z `tools/textures/process_textures.py`; surowe w `docs/concepts/textures/`,
   kody promptów I1–I12): `city/`, `interior/`, `base/` = kafle 1024 px bez szwów + `_n` (normal mapa) + `_em`
   (maski okien fasad), `decals/`, `fx/` (atlasy RGBA), `sky/` (panorama 2:1), `icons/skills/<id skilla>.png`
   i `icons/items/<id>.png` (sloty `slot_<slot>`, „medkit”, „scrap”…). Dostęp: `GameTextures` (`scripts/core/game_textures.gd`):
   `skill_icon(id)`, `item_icon(id)`, `get_texture(path)`, `apply_tile(mat, "city/concrete", metry_na_kafel)` =
-  albedo + normal mapa, triplanarnie w świecie (bryły i ciała bez UV). Importy: kafle VRAM + mipmapy, `_n` jako
+  albedo + normal mapa, triplanarnie w świecie (ciała bez UV). Importy: kafle VRAM + mipmapy, `_n` jako
   normal mapa, ikony bez kompresji z mipmapami. Niebo: `PanoramaSkyMaterial` z `sky/panorama_golden.jpg`,
-  słońce (`DirectionalLight3D`) ustawione na słońce z panoramy. Fasady z oknami czekają na osobne lica zewnętrzne.
+  słońce (`DirectionalLight3D`) ustawione na słońce z panoramy.
+  **Materiały miasta są w jednym miejscu**: `CityStyle` (`scripts/levels/city_style.gd`, `GrayboxCity._style`,
+  kity dostają go w konstruktorze): fasady `facades[Facade.OFFICE/APARTMENT/CORPORATE]` (`facade_for(block, rng)`,
+  ziarno `random_seed + 1111`), `base_facade`, `shell`, `interior`, `tunnel`, `concrete`, `base_concrete`,
+  `base_floor`, `steel`, `metal`, `grating`…, materiały z UV (`trim`, `floor_paint`, `banner`, `graffiti`, `grime`,
+  `pictograms`, `posters`, `billboards`, `crates`) i stałe komórek atlasów (`GRAFFITI_*`, `GRIME_*`, `PICTO_*`,
+  `CRATE_*`, pasy `TRIM_*` + `trim_uv()`, `atlas_cell()`). Bryły bez UV mają shader
+  `assets/shaders/world_surface.gdshader` (`GameTextures.world_material(ściany, kafel, góra, …)` + `set_tints`):
+  zestaw tekstur wg normalnej w świecie (ściany / góra / spód), okna fasad świecą z maski `_em` (`lit_chance`,
+  `emission_energy`, hash komórki), szum makro, brud od dołu (`grime_min`/`grime_height`), pionowe zacieki
+  (`streaks`), `ambient_occlusion`; `side_mesh_uv` = UV z siatki (okładziny wnętrz).
+  Światło i mgła: `GrayboxCity._create_environment()` (ACES, otoczenie z nieba + chłodny kolor, mgła z perspektywą
+  powietrzną i gęstnieniem poniżej 16 m, SSAO tylko gdy renderer to `forward_plus`).
 - `Player` (`scripts/player/player.gd`): CharacterBody3D, origin w stopach, wszystkie parametry ruchu jako `@export`.
 - `GrappleHook` (`scripts/player/grapple_hook.gd`): jedna linka. Stany IDLE → FLYING → ATTACHED → RETRACTING.
   Gracz woła `tick()`, `apply_forces()` i `get_correction()` w swojej pętli fizyki (kolejność ma znaczenie).

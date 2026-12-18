@@ -22,7 +22,8 @@ const SIZES: Dictionary = {
 var kit: RooftopKit
 var builder: CityMeshBuilder
 var rng: RandomNumberGenerator
-var wood: StandardMaterial3D
+var style: CityStyle
+var wood: Material
 var plant: StandardMaterial3D
 var board: StandardMaterial3D
 var paint: StandardMaterial3D
@@ -34,8 +35,8 @@ func _init(rooftop: RooftopKit) -> void:
 	kit = rooftop
 	builder = rooftop.builder
 	rng = rooftop.rng
-	wood = _plain(Color(0.8, 0.72, 0.62))
-	GameTextures.apply_tile(wood, "base/plywood", 2.4)
+	style = rooftop.style
+	wood = style.plywood
 	plant = _plain(Color(0.25, 0.42, 0.2))
 	board = _plain(Color(0.2, 0.21, 0.23))
 	paint = _plain(Color(0.85, 0.72, 0.3))
@@ -127,6 +128,13 @@ func _penthouse(size: Vector2) -> void:
 	_box(Vector3(size.x * 0.2, h + 0.75, depth * 0.4), Vector3(1.4, 1.1, 1.0), kit.metal)
 	_box(Vector3(-size.x * 0.1, h + 0.75, depth * 0.4), Vector3(1.4, 1.1, 1.0), kit.metal)
 	kit.ladder(_point(Vector3(size.x * 0.5, 0, depth * 0.5)), h, _dir(Vector3.RIGHT))
+	# Plakat obok drzwi i graffiti na boku bez drabiny (wybór z pozycji, bez losowań).
+	var spot: int = CityStyle.spot_hash(_point(Vector3.ZERO))
+	var posters: Array[StandardMaterial3D] = style.posters
+	_decal(Vector3(size.x * 0.25 + 1.25, 1.5, depth), Vector3.BACK, Vector2(0.75, 1.0), posters[spot % posters.size()],
+			Rect2(0, 0, 1, 1))
+	_decal(Vector3(-size.x * 0.5, 1.5, depth * 0.5), Vector3.LEFT, Vector2(1.6, 1.6), style.graffiti,
+			CityStyle.atlas_cell((spot >> 3) % 8, CityStyle.GRAFFITI_CELLS, 0.004))
 
 
 ## Podniesiony taras (2,1 m) przy krawędzi, szerokie schody na środku i barierki.
@@ -160,7 +168,15 @@ func _billboard(size: Vector2) -> void:
 		for z: float in [0.4, 2.6]:
 			_box(Vector3(x, (legs_h + panel_h) * 0.5, z), Vector3(0.3, legs_h + panel_h, 0.3), kit.steel)
 	_box(Vector3(0, legs_h + panel_h * 0.5, 0.5), Vector3(size.x, panel_h, 0.25), board)
-	var accent: StandardMaterial3D = kit.lamp_cyan if rng.randf() < 0.6 else kit.lamp
+	# Reklama korporacji po obu stronach tablicy (świeci jak ekran), wariant z pozycji (bez losowań).
+	var ad_h: float = panel_h - 0.5
+	var ad: StandardMaterial3D = style.billboards[CityStyle.spot_hash(_point(Vector3.ZERO)) % style.billboards.size()]
+	for side: float in [-1.0, 1.0]:
+		var normal: Vector3 = _dir(Vector3(0, 0, side))
+		var face: Vector3 = _point(Vector3(0, legs_h + panel_h * 0.5, 0.5 + side * 0.125)) + normal * 0.01
+		builder.add_quad(face, Vector3.UP.cross(normal).normalized(), Vector3.UP, Vector2(ad_h * 16.0 / 9.0, ad_h), ad,
+				Rect2(0, 0, 1, 1))
+	var accent: Material = kit.lamp_cyan if rng.randf() < 0.6 else kit.lamp
 	_box(Vector3(0, legs_h + panel_h - 0.3, 0.66), Vector3(size.x - 0.6, 0.15, 0.06), accent, false)
 	_box(Vector3(0, legs_h + 0.3, 0.66), Vector3(size.x - 0.6, 0.15, 0.06), accent, false)
 	# Pomost z barierką na wysokości 2,4 m.
@@ -265,6 +281,12 @@ func _dir(local: Vector3) -> Vector3:
 
 func _box(local: Vector3, size: Vector3, mat: Material, collide: bool = true) -> void:
 	builder.add_box(Transform3D(_xform.basis, _point(local)), size, mat, collide, collide)
+
+
+## Naklejka na licu modułu: `local` = punkt na licu, `normal` = lokalna normalna lica.
+func _decal(local: Vector3, normal: Vector3, size: Vector2, mat: Material, uv: Rect2) -> void:
+	var n: Vector3 = _dir(normal)
+	builder.add_quad(_point(local) + n * CityStyle.DECAL, Vector3.UP.cross(n).normalized(), Vector3.UP, size, mat, uv)
 
 
 func _beam(a: Vector3, b: Vector3, thickness: Vector2, mat: Material, collide: bool = true) -> void:

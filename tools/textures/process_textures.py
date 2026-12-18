@@ -78,6 +78,38 @@ def blur_wrap(h: np.ndarray, r: int) -> np.ndarray:
 	return h
 
 
+def blur_axis(h: np.ndarray, r: int, axis: int) -> np.ndarray:
+	"""Rozmycie pudełkowe wzdłuż jednej osi, z zawijaniem."""
+	acc = np.zeros_like(h)
+	for k in range(-r, r + 1):
+		acc += np.roll(h, k, axis=axis)
+	return acc / (2 * r + 1)
+
+
+def remove_spots(img: np.ndarray, threshold: float = 0.05, r: int = 8) -> np.ndarray:
+	"""Zamalowuje małe ciemne plamki (dziury po ściągach szalunku), a zostawia linie (fugi, zacieki):
+	plamka jest ciemniejsza od otoczenia i w poziomie, i w pionie, linia tylko w poprzek siebie.
+	Plamki dostają piksele z przesuniętej kopii kafla (przesunięcie bez plamek i linii), miękko wtopione."""
+	l = lum(img)
+	dark_x = blur_axis(l, r, 1) - l
+	dark_y = blur_axis(l, r, 0) - l
+	spots = ((dark_x > threshold) & (dark_y > threshold)).astype(np.float32)
+	for _ in range(6):  # z jaśniejszym brzegiem dziury
+		spots = np.maximum.reduce([spots, np.roll(spots, 1, 0), np.roll(spots, -1, 0), np.roll(spots, 1, 1),
+			np.roll(spots, -1, 1)])
+	busy = ((dark_x > threshold * 0.6) | (dark_y > threshold * 0.6)).astype(np.float32)
+	best, best_shift = None, (0, 0)
+	n = img.shape[0]
+	for sy in range(n // 16, n // 2, n // 32):
+		for sx in range(n // 16, n // 2, n // 32):
+			score = float((spots * np.roll(busy, (sy, sx), axis=(0, 1))).sum())
+			if best is None or score < best:
+				best, best_shift = score, (sy, sx)
+	soft = np.clip(blur_wrap(spots, 2) * 1.8, 0.0, 1.0)[..., None]
+	donor = np.roll(img, best_shift, axis=(0, 1))
+	return img * (1.0 - soft) + donor * soft
+
+
 def normal_map(arr: np.ndarray, strength: float) -> np.ndarray:
 	"""Normal mapa (OpenGL, +Y w górę) z jasności: jasne = wyżej. Zawija się jak kafel."""
 	h = blur_wrap(lum(arr), 1)
@@ -260,6 +292,10 @@ def do_tiles() -> None:
 		if src in EMISSION:
 			em = blend_seam(blend_seam(load(src + "_emission"), 1, SEAM), 0, SEAM)
 			save(resize(em, 512, 512), out + "_em.jpg")
+	# Posadzka: beton szalunkowy bez dziur po ściągach (fugi zostają jako szczeliny dylatacyjne).
+	floor = remove_spots(resize(blend_seam(blend_seam(load("I1a_concrete_formwork"), 1, SEAM), 0, SEAM), 1024, 1024))
+	save(floor, "city/concrete_floor.jpg")
+	save(normal_map(floor, 2.0), "city/concrete_floor_n.jpg", 95)
 	# Siatka z drutu: kafel z alfą (magenta).
 	img = blend_seam(blend_seam(load("I6e_chainlink"), 1, SEAM), 0, SEAM)
 	fence = key_magenta(resize(img, 1024, 1024))

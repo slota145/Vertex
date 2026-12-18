@@ -15,42 +15,45 @@ const DECK_THICKNESS: float = 0.25
 const RAIL_HEIGHT: float = 1.1
 const PARAPET_HEIGHT: float = 1.0
 const PARAPET_THICKNESS: float = 0.3
+## Czapa attyki: wysokość i wysunięcie poza lico (m).
+const CAP_HEIGHT: float = 0.1
+const CAP_OVERHANG: float = 0.06
 ## Wolny pas przy krawędzi dachu (attyka + zapas), w którym nie stawiamy rekwizytów.
 const EDGE_MARGIN: float = 0.7
 ## Nachylenie schodów (wysokość / długość), ok. 35°.
 const STAIR_SLOPE: float = 0.7
 
 var builder: CityMeshBuilder
-var concrete: StandardMaterial3D
-var metal: StandardMaterial3D
-var steel: StandardMaterial3D
-var crane_paint: StandardMaterial3D
-var dark: StandardMaterial3D
-var lamp: StandardMaterial3D
-var cable: StandardMaterial3D
-var glass: StandardMaterial3D
-var lamp_cyan: StandardMaterial3D
+var style: CityStyle
+var concrete: Material
+var metal: Material
+var steel: Material
+var grating: Material
+var machinery: Material
+var crane_paint: Material
+var dark: Material
+var lamp: Material
+var cable: Material
+var glass: Material
+var lamp_cyan: Material
 var rng: RandomNumberGenerator
 
 
-func _init(target: CityMeshBuilder, random: RandomNumberGenerator, base_concrete: StandardMaterial3D,
-		base_metal: StandardMaterial3D, warm_lamp: StandardMaterial3D) -> void:
+func _init(target: CityMeshBuilder, random: RandomNumberGenerator, city_style: CityStyle) -> void:
 	builder = target
 	rng = random
-	concrete = base_concrete
-	metal = base_metal
-	lamp = warm_lamp
-	steel = _plain(Color(0.52, 0.48, 0.44), 0.6, 0.5)
-	GameTextures.apply_tile(steel, "city/steel", 2.0)
-	crane_paint = _plain(Color(0.86, 0.6, 0.16), 0.6, 0.2)
-	dark = _plain(Color(0.12, 0.12, 0.13), 0.8, 0.2)
-	cable = _plain(Color(0.08, 0.08, 0.09), 0.9, 0.0)
-	glass = _plain(Color(0.55, 0.75, 0.8, 0.35), 0.1, 0.3)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lamp_cyan = _plain(Color(0.2, 0.9, 1.0), 0.5, 0.0)
-	lamp_cyan.emission_enabled = true
-	lamp_cyan.emission = Color(0.2, 0.9, 1.0)
-	lamp_cyan.emission_energy_multiplier = 3.0
+	style = city_style
+	concrete = style.concrete
+	metal = style.metal
+	steel = style.steel
+	grating = style.grating
+	machinery = style.machinery
+	lamp = style.lamp_warm
+	crane_paint = style.crane_paint
+	dark = style.dark
+	cable = style.cable
+	glass = style.glass
+	lamp_cyan = style.lamp_cyan
 
 
 ## Poziomy pomost kładki od `start` do `end` (punkty na osi pomostu, na jego wierzchu; wysokość z `start`).
@@ -74,9 +77,9 @@ func walkway(start: Vector3, end: Vector3, width: float = WALKWAY_WIDTH, style: 
 ## Schody z krawędzi dachu w głąb (`inward`) o `rise` metrów w dół: `top` to punkt na krawędzi na wysokości
 ## pomostu. Stopnie mają kolizję, a po linii ich nosków biegnie niewidoczna pochylnia (gracz wchodzi płynnie).
 ## Zwraca prostokąt (xz) zajęty na dachu.
-func stairs(top: Vector3, inward: Vector3, rise: float, width: float, mat: StandardMaterial3D = null,
+func stairs(top: Vector3, inward: Vector3, rise: float, width: float, mat: Material = null,
 		rails: bool = true) -> Rect2:
-	var material: StandardMaterial3D = concrete if mat == null else mat
+	var material: Material = concrete if mat == null else mat
 	var steps: int = maxi(1, ceili(rise / 0.25))
 	var step_h: float = rise / steps
 	var step_d: float = step_h / STAIR_SLOPE
@@ -124,12 +127,12 @@ func ladder(bottom: Vector3, height: float, facing: Vector3) -> void:
 				Vector2(0.04, 0.04), metal, false, false)
 
 
-func _truss(start: Vector3, end: Vector3, width: float, frame: StandardMaterial3D) -> void:
+func _truss(start: Vector3, end: Vector3, width: float, frame: Material) -> void:
 	var xform: Transform3D = CityMeshBuilder.beam_transform(start, end)
 	var length: float = start.distance_to(end)
 	var side: Vector3 = xform.basis.x
 	builder.add_box(Transform3D(xform.basis, xform.origin + Vector3.DOWN * DECK_THICKNESS * 0.5),
-			Vector3(width, DECK_THICKNESS, length), steel)
+			Vector3(width, DECK_THICKNESS, length), grating)
 	var posts: int = maxi(1, ceili(length / 3.0))
 	for s: float in [-1.0, 1.0]:
 		var edge: Vector3 = side * s * (width * 0.5 - 0.06)
@@ -277,8 +280,10 @@ func parapet_outline(segments: Array[Array], top: float, openings: Array[Rect2])
 					rest.append(Vector2(cut.y, piece.y))
 			pieces = rest
 		var offset: Vector2 = inward * PARAPET_THICKNESS * 0.5
+		var outward := Vector3(-inward.x, 0.0, -inward.y)
 		if axis < 0:
 			_parapet_beam(a + offset, b + offset, top)
+			weather_parapet(Vector3(a.x, top, a.y), Vector3(b.x, top, b.y), outward)
 			continue
 		for piece: Vector2 in pieces:
 			if piece.y - piece.x < 0.3:
@@ -290,6 +295,43 @@ func parapet_outline(segments: Array[Array], top: float, openings: Array[Rect2])
 			p[1 - axis] = a[1 - axis]
 			q[1 - axis] = a[1 - axis]
 			_parapet_beam(p + offset, q + offset, top)
+			weather_parapet(Vector3(p.x, top, p.y), Vector3(q.x, top, q.y), outward)
+
+
+## Zacieki spod czapy attyki na fasadę i rzadkie graffiti od strony dachu (koncept A3). `a`, `b` = zewnętrzne
+## lico na wysokości dachu, `outward` = na zewnątrz budynku. Bez losowań: wybór z pozycji.
+func weather_parapet(a: Vector3, b: Vector3, outward: Vector3) -> void:
+	var length: float = a.distance_to(b)
+	var count: int = int(length / 6.0)
+	if count == 0:
+		return
+	var along: Vector3 = (b - a) / length
+	var cells: Array[int] = [CityStyle.GRIME_LONG_DRIPS, CityStyle.GRIME_DRIPS, CityStyle.GRIME_RUST]
+	for k: int in count:
+		var p: Vector3 = a + along * (length * (k + 0.5) / count)
+		var spot: int = CityStyle.spot_hash(p)
+		if spot % 9 < 4:
+			var cell: int = cells[spot % 3]
+			var size := Vector2(0.9, 2.6) if cell == CityStyle.GRIME_RUST else Vector2(2.6, 3.2)
+			var center: Vector3 = p + Vector3.UP * (PARAPET_HEIGHT - CAP_HEIGHT - size.y * 0.5) + outward * CityStyle.DECAL
+			builder.add_quad(center, Vector3.UP.cross(outward), Vector3.UP, size, style.grime,
+					CityStyle.atlas_cell(cell, CityStyle.GRIME_CELLS))
+		elif spot % 9 == 4:
+			var inner: Vector3 = p - outward * (PARAPET_THICKNESS + CityStyle.DECAL) + Vector3.UP * 0.5
+			builder.add_quad(inner, Vector3.UP.cross(-outward), Vector3.UP, Vector2(0.85, 0.85), style.graffiti,
+					CityStyle.atlas_cell(spot % 8, CityStyle.GRAFFITI_CELLS, 0.004))
+
+
+## Oznaczenia lądowania kładki na dachu: taśma ostrzegawcza przy krawędzi i żółte linie w głąb (A3, F4).
+## `edge_point` = środek krawędzi pod kładką na wysokości dachu, `inward` = w głąb dachu.
+func landing_marks(edge_point: Vector3, inward: Vector3, width: float) -> void:
+	var right: Vector3 = inward.cross(Vector3.UP)
+	var lift := Vector3.UP * 0.02
+	builder.add_quad(edge_point + inward * 0.5 + lift, right, inward, Vector2(width, 0.35), style.trim,
+			CityStyle.trim_uv(CityStyle.TRIM_HAZARD_YELLOW, width))
+	for s: float in [-1.0, 1.0]:
+		var line: Vector3 = edge_point + inward * 1.9 + right * s * (width * 0.5 - 0.1) + lift
+		builder.add_quad(line, right, inward, Vector2(0.1, 2.4), style.floor_paint, Rect2(0, 0, 0.1, 2.4))
 
 
 ## Przerwa w attyce (Vector3(krawędź, środek, szerokość)) jako prostokąt dla `parapet_outline`.
@@ -301,9 +343,14 @@ static func gap_rect(roof: AABB, gap: Vector3) -> Rect2:
 	return RoofArea.rect_around(Vector2(point.x, point.z), size)
 
 
+## Attyka z czapą szerszą o kilka cm (koncept A3); kolizję ma sama ściana na pełną wysokość.
 func _parapet_beam(a: Vector2, b: Vector2, top: float) -> void:
 	var y: float = top + PARAPET_HEIGHT * 0.5
 	builder.add_beam(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector2(PARAPET_THICKNESS, PARAPET_HEIGHT), concrete)
+	var cap_y: float = top + PARAPET_HEIGHT - CAP_HEIGHT * 0.5 + 0.005
+	var dir: Vector2 = (b - a).normalized() * CAP_OVERHANG
+	builder.add_beam(Vector3(a.x - dir.x, cap_y, a.y - dir.y), Vector3(b.x + dir.x, cap_y, b.y + dir.y),
+			Vector2(PARAPET_THICKNESS + 2.0 * CAP_OVERHANG, CAP_HEIGHT), concrete, false)
 
 
 ## Rekwizyty w wolnych narożnikach dachu (`area` pilnuje, żeby nie weszły na schody, lądowania kładek
@@ -424,7 +471,7 @@ func _ac_units(roof: AABB, corner: Vector2) -> void:
 	var count: int = rng.randi_range(2, 3)
 	for k: int in count:
 		var x: float = (k - (count - 1) * 0.5) * 1.5
-		builder.add_box(Transform3D(Basis.IDENTITY, p + Vector3(x, 0.55, 0)), Vector3(1.35, 1.1, 1.0), metal)
+		builder.add_box(Transform3D(Basis.IDENTITY, p + Vector3(x, 0.55, 0)), Vector3(1.35, 1.1, 1.0), machinery)
 		builder.add_box(Transform3D(Basis.IDENTITY, p + Vector3(x, 0.6, -0.51 * corner.y)),
 				Vector3(0.8, 0.8, 0.04), dark, false, false)
 
@@ -439,6 +486,15 @@ func _stair_exit(roof: AABB, corner: Vector2) -> void:
 			false, false)
 	builder.add_box(Transform3D(Basis.IDENTITY, p + Vector3(1.63 * face, 2.35, 0)), Vector3(0.08, 0.15, 0.4), lamp,
 			false, false)
+	# Plakat na boku od strony środka dachu, graffiti obok drzwi.
+	var spot: int = CityStyle.spot_hash(p)
+	var side := Vector3(0, 0, -corner.y)
+	builder.add_quad(p + Vector3(0, 1.5, 0) + side * (1.8 + CityStyle.DECAL), Vector3.UP.cross(side), Vector3.UP,
+			Vector2(0.75, 1.0), style.posters[spot % style.posters.size()])
+	var front := Vector3(face, 0, 0)
+	builder.add_quad(p + Vector3(0, 1.2, 1.15 * (1.0 if spot % 2 == 0 else -1.0)) + front * (1.6 + CityStyle.DECAL),
+			Vector3.UP.cross(front), Vector3.UP, Vector2(0.9, 0.9), style.graffiti,
+			CityStyle.atlas_cell((spot >> 3) % 8, CityStyle.GRAFFITI_CELLS, 0.004))
 
 
 func _pipes(roof: AABB, corner: Vector2) -> void:
@@ -455,11 +511,17 @@ func _pipes(roof: AABB, corner: Vector2) -> void:
 
 func _crates(roof: AABB, corner: Vector2) -> void:
 	var p: Vector3 = _corner_spot(roof, corner, Vector2(1.4, 1.4))
-	builder.add_box(Transform3D(Basis.IDENTITY, p + Vector3(-0.6, 0.6, -0.5)), Vector3(1.2, 1.2, 1.2), concrete)
-	builder.add_box(Transform3D(Basis.IDENTITY, p + Vector3(0.6, 0.5, 0.3)), Vector3(1.1, 1.0, 1.4), steel)
+	# Rodzaj skrzyni z pozycji (bez losowań: kolejne rekwizyty zostają na miejscu).
+	var cells: Array[int] = [CityStyle.CRATE_MILITARY, CityStyle.CRATE_WOOD, CityStyle.CRATE_WHITE]
+	var pick: int = CityStyle.spot_hash(p)
+	builder.add_atlas_box(Transform3D(Basis.IDENTITY, p + Vector3(-0.6, 0.6, -0.5)), Vector3(1.2, 1.2, 1.2),
+			style.crates, CityStyle.atlas_cell(cells[pick % 3], CityStyle.CRATE_CELLS, 0.004))
+	builder.add_atlas_box(Transform3D(Basis.IDENTITY, p + Vector3(0.6, 0.5, 0.3)), Vector3(1.1, 1.0, 1.4),
+			style.crates, CityStyle.atlas_cell(cells[(pick + 1) % 3], CityStyle.CRATE_CELLS, 0.004))
 	if rng.randf() < 0.5:
-		builder.add_box(Transform3D(Basis(Vector3.UP, rng.randf() * 0.6), p + Vector3(-0.5, 1.6, -0.4)),
-				Vector3(1.0, 0.8, 1.0), steel)
+		builder.add_atlas_box(Transform3D(Basis(Vector3.UP, rng.randf() * 0.6), p + Vector3(-0.5, 1.6, -0.4)),
+				Vector3(1.0, 0.8, 1.0), style.crates, CityStyle.atlas_cell(CityStyle.CRATE_MILITARY,
+				CityStyle.CRATE_CELLS, 0.004))
 
 
 func _antenna(roof: AABB, corner: Vector2) -> void:
@@ -492,11 +554,9 @@ func _parapet_segment(roof: AABB, edge: int, from: float, to: float, top: float)
 			pos = Vector3(mid, top + PARAPET_HEIGHT * 0.5, roof.end.z - half)
 			size = Vector3(length, PARAPET_HEIGHT, PARAPET_THICKNESS)
 	builder.add_box(Transform3D(Basis.IDENTITY, pos), size, concrete)
-
-
-func _plain(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = roughness
-	mat.metallic = metallic
-	return mat
+	var cap: Vector3 = size + (Vector3(CAP_OVERHANG, 0.0, CAP_OVERHANG) * 2.0)
+	cap.y = CAP_HEIGHT
+	builder.add_box(Transform3D(Basis.IDENTITY, Vector3(pos.x, top + PARAPET_HEIGHT - CAP_HEIGHT * 0.5 + 0.005, pos.z)),
+			cap, concrete, false)
+	weather_parapet(CityBlock.edge_point(roof, edge, from, top), CityBlock.edge_point(roof, edge, to, top),
+			CityBlock.outward(edge))

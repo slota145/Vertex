@@ -114,9 +114,8 @@ var walkways: Array[Dictionary] = []
 var patrol_network: PatrolNetwork
 
 var _rng := RandomNumberGenerator.new()
-var _grid_texture: Texture2D
-var _materials: Array[StandardMaterial3D] = []
-var _ground_material: StandardMaterial3D
+## Materiały miasta (fasady, beton, stal, wnętrza, naklejki).
+var _style: CityStyle
 var _cyan: StandardMaterial3D
 var _orange: StandardMaterial3D
 var _blocks: Array[CityBlock] = []
@@ -134,6 +133,7 @@ var _base_kit: BaseKit
 var _gate_edge: int = RooftopKit.Edge.MIN_Z
 var _gate_block: int = -1
 var _shape_rng := RandomNumberGenerator.new()
+var _style_rng := RandomNumberGenerator.new()
 var _hub_rng := RandomNumberGenerator.new()
 var _match_rng := RandomNumberGenerator.new()
 ## Piętra zajęte przez kryjówki (bez strażników we wnętrzu).
@@ -149,11 +149,10 @@ func _ready() -> void:
 	# Osobne ziarna dla rekwizytów i wnętrz, żeby nie przesuwały układu budynków.
 	var kit_rng := RandomNumberGenerator.new()
 	kit_rng.seed = random_seed + 202
-	_kit = RooftopKit.new(_builder, kit_rng, _materials[0], _materials[1], _orange)
+	_kit = RooftopKit.new(_builder, kit_rng, _style)
 	var interior_rng := RandomNumberGenerator.new()
 	interior_rng.seed = random_seed + 303
-	_interiors = InteriorKit.new(_builder, interior_rng, _emissive_material(Color(0.85, 0.9, 1.0)),
-			_materials[3], _kit.steel)
+	_interiors = InteriorKit.new(_builder, interior_rng, _style)
 	_modules = RoofModules.new(_kit)
 	_build_ground()
 	_plan_blocks()
@@ -203,38 +202,9 @@ func _roof_areas(max_top: float = INF) -> Array[RoofArea]:
 
 
 func _create_materials() -> void:
-	var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	image.fill(Color(0.7, 0.7, 0.7))
-	for i: int in 64:
-		for k: int in 2:
-			image.set_pixel(i, k, Color(0.42, 0.42, 0.42))
-			image.set_pixel(k, i, Color(0.42, 0.42, 0.42))
-	image.generate_mipmaps()
-	_grid_texture = ImageTexture.create_from_image(image)
-
-	# Kolor = odcień kafla. [0] beton (też attyki i schody), [1] stal (też kratownice kładek), [3] blacha falista.
-	var tiles: Array[String] = ["city/concrete", "city/steel", "city/concrete", "city/corrugated"]
-	var colors: Array[Color] = [Color(0.6, 0.6, 0.62), Color(0.55, 0.57, 0.6), Color(0.66, 0.63, 0.58),
-			Color(0.62, 0.55, 0.46)]
-	for k: int in tiles.size():
-		var mat: StandardMaterial3D = _grid_material(colors[k])
-		GameTextures.apply_tile(mat, tiles[k], 4.0)
-		_materials.append(mat)
-	_ground_material = _grid_material(Color(0.6, 0.6, 0.62))
-	GameTextures.apply_tile(_ground_material, "city/asphalt", 10.0)
+	_style = CityStyle.new()
 	_cyan = _emissive_material(Color(0.2, 0.9, 1.0))
 	_orange = _emissive_material(Color(1.0, 0.5, 0.15))
-
-
-func _grid_material(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.albedo_texture = _grid_texture
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3.ONE * 0.25
-	mat.roughness = 0.9
-	return mat
 
 
 func _emissive_material(color: Color) -> StandardMaterial3D:
@@ -265,31 +235,53 @@ func _create_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+	# Otoczenie: niebo złotej godziny zmieszane z chłodnym kolorem — cienie szaroniebieskie, nie beżowe (A3).
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_color = Color(0.55, 0.62, 0.74)
+	env.ambient_light_sky_contribution = 0.5
 	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.92
 	env.glow_enabled = true
-	env.glow_bloom = 0.05
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.06
+	env.glow_hdr_threshold = 1.1
+	# Mgła: dal zlewa się z niebem (perspektywa powietrzna, jaśniej pod słońce), nisko nad ulicami
+	# gęstnieje w „morze chmur” z panoramy.
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.66, 0.6)
-	env.fog_density = 0.0045
-	env.fog_sky_affect = 0.4
+	env.fog_light_color = Color(0.6, 0.62, 0.66)
+	env.fog_density = 0.0032
+	env.fog_aerial_perspective = 0.45
+	env.fog_sun_scatter = 0.3
+	env.fog_sky_affect = 0.3
+	env.fog_height = 16.0
+	env.fog_height_density = 0.04
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		# SSAO jest tylko w Forward+ (PC): cienie kontaktowe w narożnikach, pod rekwizytami i we wnętrzach.
+		env.ssao_enabled = true
+		env.ssao_radius = 1.6
+		env.ssao_intensity = 1.8
+		env.ssao_light_affect = 0.1
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.14
+	env.adjustment_saturation = 0.9
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
+	# Słońce niżej i cieplej niż w południe: długie cienie między blokami, złote lica od strony panoramy.
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38.0, 72.0, 0.0)
-	sun.light_color = Color(1.0, 0.9, 0.78)
-	sun.light_energy = 1.0
+	sun.rotation_degrees = Vector3(-27.0, 72.0, 0.0)
+	sun.light_color = Color(1.0, 0.84, 0.64)
+	sun.light_energy = 1.7
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 180.0
+	sun.directional_shadow_max_distance = 220.0
 	add_child(sun)
 
 
 func _build_ground() -> void:
 	var extent: float = grid_size * (block_size + street_width) + 200.0
-	_add_box(Vector3(0, -0.5, 0), Vector3(extent, 1.0, extent), _ground_material)
+	_add_box(Vector3(0, -0.5, 0), Vector3(extent, 1.0, extent), _style.ground)
 
 
 # --- plan bloków ----------------------------------------------------------------------------------
@@ -393,7 +385,8 @@ func _new_block(cells: Array[Vector2i], height: float, full: bool = false) -> in
 		lo = Vector2(minf(lo.x, center.x - half.x), minf(lo.y, center.z - half.y))
 		hi = Vector2(maxf(hi.x, center.x + half.x), maxf(hi.y, center.z + half.y))
 	block.mass = AABB(Vector3(lo.x, 0.0, lo.y), Vector3(hi.x - lo.x, height, hi.y - lo.y))
-	block.material = _materials[_rng.randi() % _materials.size()]
+	# Dawny losowy materiał bloku: losowanie zostaje, żeby nie przesunąć układu miasta (fasady: `_style_blocks`).
+	_rng.randi()
 	_blocks.append(block)
 	var index: int = _blocks.size() - 1
 	for cell: Vector2i in cells:
@@ -1094,6 +1087,10 @@ func _link(a: Dictionary, b: Dictionary, c: float, style: RooftopKit.Style) -> b
 		if rise > 0.05:
 			_kit.stairs(top, -CityBlock.outward(edge), rise, RooftopKit.WALKWAY_WIDTH)
 	_kit.walkway(points[0], points[1], RooftopKit.WALKWAY_WIDTH, style)
+	for k: int in 2:
+		var end: Dictionary = [a, b][k] as Dictionary
+		if (end["roof"] as bool) and runs[k] == 0.0:
+			_kit.landing_marks(points[k], -CityBlock.outward(end["edge"] as int), RooftopKit.WALKWAY_WIDTH)
 	var both_roofs: bool = (a["roof"] as bool) and (b["roof"] as bool)
 	walkways.append({"from": a["block"], "to": b["block"], "start": points[0], "end": points[1],
 			"kind": "roof" if both_roofs else "door", "style": style,
@@ -1187,7 +1184,7 @@ func _maybe_connect(a_index: int, b_index: int, along_x: bool) -> void:
 			pos.z = lateral
 		else:
 			pos.x = lateral
-		_add_box(pos, beam, _materials[2])
+		_add_box(pos, beam, _style.concrete)
 
 
 # --- wnętrza --------------------------------------------------------------------------------------
@@ -1283,16 +1280,29 @@ func _block_at(pos: Vector3) -> int:
 # --- budowa ---------------------------------------------------------------------------------------
 
 func _build_blocks() -> void:
+	_style_blocks()
 	for index: int in _blocks.size():
 		var block: CityBlock = _blocks[index]
 		if index == _base_block:
-			_base_kit = BaseKit.new(_kit, block.material)
+			_base_kit = BaseKit.new(_kit, _style)
 			_base_kit.build(block.mass, start_height, _gate_edge, self)
 			continue
 		_interiors.build_mass(block)
+		# Węzeł: szklana wieża na biurowym cokole skrzydeł.
+		var wing_mat: Material = block.material
+		if block.is_hub():
+			wing_mat = _style.pick(CityStyle.Facade.OFFICE, _style_rng)
 		for wing: BuildingWing in block.wings:
-			_add_box(wing.box.get_center(), wing.box.size, block.material)
+			_add_box(wing.box.get_center(), wing.box.size, wing_mat)
 		_decorate_building(block)
+
+
+## Fasady bloków wg wysokości i roli (osobne ziarno: układ miasta zostaje).
+func _style_blocks() -> void:
+	_style_rng.seed = random_seed + 1111
+	for index: int in _blocks.size():
+		var block: CityBlock = _blocks[index]
+		block.material = _style.base_facade if index == _base_block else _style.facade_for(block, _style_rng)
 
 
 ## Attyki, moduły dachów, rekwizyty, wystające belki i dźwigi.
@@ -1418,22 +1428,36 @@ func _build_shaped_roof(block: CityBlock) -> void:
 
 func _decorate_building(block: CityBlock) -> void:
 	var box: AABB = block.mass
-	var mat: StandardMaterial3D = block.material
+	var mat: Material = block.material
 	var center: Vector3 = box.get_center()
 	var top: float = box.end.y
 	# Wąska „korona” na wysokich budynkach.
 	if top > 70.0 and not block.has_notches():
 		var crown := Vector3(box.size.x * 0.55, _rng.randf_range(8.0, 20.0), box.size.z * 0.55)
 		_add_box(Vector3(center.x, top + crown.y * 0.5, center.z), crown, mat)
-	# Świecący pas na fasadzie (cyjan = korporacja, pomarańcz = opór).
+	# Świecący pas na fasadzie (cyjan = korporacja, pomarańcz = opór): listwy na licach, nie płyta przez wnętrza.
 	if _rng.randf() < 0.35:
-		var band := Vector3(box.size.x + 0.2, 0.5, box.size.z + 0.2)
 		var band_mat: StandardMaterial3D = _cyan if _rng.randf() < 0.7 else _orange
-		var band_y: float = minf(_rng.randf_range(0.3, 0.9) * top, block.solid_top() - 1.0)
-		if block.has_chamfers():
-			_builder.add_prism(block.footprint(0.1), band_y - 0.25, band_y + 0.25, band_mat, false, false)
-		else:
-			_add_visual_box(Vector3(center.x, band_y, center.z), band, band_mat)
+		var band_y: float = _band_height(block, minf(_rng.randf_range(0.3, 0.9) * top, block.solid_top() - 1.0))
+		var outline: PackedVector2Array = block.footprint(0.06)
+		for k: int in outline.size():
+			var a: Vector2 = outline[k]
+			var b: Vector2 = outline[(k + 1) % outline.size()]
+			var reach: Vector2 = (b - a).normalized() * 0.06
+			_builder.add_beam(Vector3(a.x - reach.x, band_y, a.y - reach.y), Vector3(b.x + reach.x, band_y, b.y + reach.y),
+					Vector2(0.12, 0.5), band_mat, false, false)
+
+
+## Wysokość pasa na fasadzie poza piętrami z oknami (najbliższa `wanted`).
+func _band_height(block: CityBlock, wanted: float) -> float:
+	var y: float = wanted
+	for storey: InteriorFloor in block.floors:
+		if y > storey.y - 0.5 and y < storey.y + InteriorFloor.HEIGHT + 0.5:
+			var below: float = storey.y - 0.6
+			var above: float = storey.y + InteriorFloor.HEIGHT + 0.6
+			var up_ok: bool = above < block.solid_top() - 0.5
+			y = above if up_ok and (below < 2.0 or absf(above - wanted) < absf(below - wanted)) else below
+	return y
 
 
 ## Baza w hali: strefa bazy (łup, warsztat, bezpieczeństwo), handlarz, start gracza.
@@ -1957,9 +1981,5 @@ func _cell_index(cell: Vector2i) -> int:
 	return cell.x * grid_size + cell.y
 
 
-func _add_box(pos: Vector3, box_size: Vector3, mat: StandardMaterial3D) -> void:
+func _add_box(pos: Vector3, box_size: Vector3, mat: Material) -> void:
 	_builder.add_box(Transform3D(Basis.IDENTITY, pos), box_size, mat)
-
-
-func _add_visual_box(pos: Vector3, box_size: Vector3, mat: StandardMaterial3D) -> void:
-	_builder.add_box(Transform3D(Basis.IDENTITY, pos), box_size, mat, false, false)

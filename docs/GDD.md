@@ -100,8 +100,11 @@ Opór przejmuje dzielnice, a władza próbuje je odbić.
 
 - Bryły: brutalistyczny beton, megabloki, estakady, kable i rury między budynkami
   (dają punkty zaczepienia dla linek!). Proste, czytelne, twarde kształty.
-- Materiały: **prawie bez tekstur**. Płaskie kolory i gradienty z jednej palety (palette texturing),
-  plus **trim sheety** na detale (panele, kratki, paski). Mało UV, mało malowania.
+- Materiały: **kafle tekstur bez szwów** (beton, fasady z oknami, kraty, blacha; prompty I1–I12)
+  rzutowane w świecie, bez ręcznego UV, plus **trim sheety** na detale (taśmy ostrzegawcze, neony)
+  i naklejki (graffiti, zacieki, plakaty, piktogramy). Szum makro i brud od dołu łamią powtarzalność.
+  (Pierwotny plan „prawie bez tekstur”, czyli płaskie kolory z jednej palety, zastąpiło teksturowanie
+  wg konceptów A1/A3/F4/G1/G2.)
 - Klimat robi **światło, a nie detal geometrii**: gęsta mgła atmosferyczna, wolumetryczne światło,
   bloom, emisyjne neony i reklamy.
 - Paleta: przygaszony beton (szarości, ciepła ochra) i dwa kolory akcentu:
@@ -478,7 +481,7 @@ w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kon
    - ✅ Ruch oporu, etap 1: wpływy, przepustki korporacyjne, kryjówki, zbieracz, sieć informatorów.
    - 📝 Do zrobienia: więcej rodzajów zleceń (eskorta, obrona kryjówki),
      poziomy trudności.
-   - 🚧 **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
+   - ✅ **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
      jak w zwykłego FPS-a (jeśli gracz chce):
      - ✅ Pierścienie dachów „średniego poziomu” wokół bazy (koncept A3), wysokości od 18 do 75 m, kilka
        **dużych dachów** scalonych nad ulicą. Wysokości sąsiadów zwykle różnią się o 0 albo 6 m.
@@ -510,6 +513,12 @@ w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kon
      - ✅ **Strażnicy we wnętrzach wież:** sieć obejmuje pomieszczenia i tunele (łącza przez drzwi
        i kładki do drzwi). Część strażników pilnuje swojego pomieszczenia, kuca pod oknami i strzela
        na zewnątrz; w walce może wyjść drzwiami, a strażnicy z dachów potrafią wejść do środka.
+   - ✅ **Teksturowanie i światło** (koncepty A1/A3/F4/G1/G2): fasady trzech rodzajów (biurowiec, blok,
+     szklana wieża korporacji) z oknami świecącymi nocą, beton z zaciekami, wnętrza i tunele z okładzinami,
+     **baza oporu** w betonie z wystrojem (kontener handlarza, warsztat z podnośnikiem, tablica zleceń,
+     graffiti ruchu oporu, banery, zasłony w oknach, linie na podłodze, ciepłe lampy), na dachach zacieki,
+     graffiti i oznaczenia lądowisk kładek. Złota godzina: chłodne cienie, mgła z perspektywą powietrzną,
+     gęstsza nisko nad ulicami.
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

@@ -22,7 +22,8 @@ var wings: Array[BuildingWing] = []
 ## Schody między dachami skrzydeł: {"top": punkt na krawędzi wyższego, "inward": w głąb niższego, "rise",
 ## "upper": skrzydło wyżej, "lower": skrzydło niżej}.
 var wing_stairs: Array[Dictionary] = []
-var material: StandardMaterial3D
+## Materiał fasady (`CityStyle`: ściany = fasada, dach, spód), ustawia `GrayboxCity._style_blocks`.
+var material: Material
 var floors: Array[InteriorFloor] = []
 ## Przerwy w attyce dachu bryły: Vector3(krawędź, środek, szerokość).
 var mass_gaps: Array[Vector3] = []
