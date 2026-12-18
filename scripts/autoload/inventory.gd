@@ -59,7 +59,7 @@ const ULTIMATE: UltimateData = preload("res://resources/skills/ultimate.tres")
 ## Sloty aktywnych zdolności (akcje `ability_1`, `ability_2`).
 const ABILITY_SLOTS: int = 2
 ## Bronie główne do wyboru w zestawie (2 sloty); pistolet i katana są noszone zawsze.
-const PRIMARY_KINDS: Array[StringName] = [&"rifle", &"shotgun", &"dmr", &"sniper"]
+const PRIMARY_KINDS: Array[StringName] = [&"rifle", &"shotgun", &"battle", &"dmr", &"sniper"]
 const DEFAULT_LOADOUT: Array[StringName] = [&"rifle", &"shotgun"]
 const SAVE_VERSION: int = 1
 
@@ -1098,7 +1098,7 @@ func dev_add_stash_mod(kind: StringName = &"", slot: StringName = &"", rarity_id
 	return mod
 
 
-## Wszystkie bronie handlarza na stałe (DM-5, SR-9).
+## Wszystkie bronie handlarza na stałe (DM-5, SR-9, BR-4).
 func dev_unlock_weapons() -> void:
 	for offer: ShopWeaponData in SHOP.weapons:
 		if not owned_weapons.has(String(offer.kind)):

@@ -4,11 +4,13 @@ extends Weapon
 ## Obsługuje ogień, amunicję, przeładowanie, celowanie (ADS), rozrzut i odrzut.
 ## Karabin (`kind` &"rifle"), strzelba (&"shotgun": śrut `pellets`, spadek obrażeń z odległością,
 ## przeładowanie po jednym naboju, odrzut gracza w powietrzu), pistolet (&"pistol": zapas bez limitu),
-## karabin wyborowy DM-5 (&"dmr") i snajperka SR-9 (&"sniper": zamek ręczny, luneta). Zapas amunicji wg
+## karabin wyborowy DM-5 (&"dmr"), snajperka SR-9 (&"sniper": zamek ręczny, luneta) i karabin bojowy BR-4
+## (&"battle": półautomat z kolimatorem, model widoczny przy celowaniu). Zapas amunicji wg
 ## `WeaponData.ammo_type`. W dłoni modele z Blendera z ruchomymi częściami: karabin `RifleViewmodel`, strzelba
 ## `ShotgunViewmodel` (pompka, ładowanie przez okno pod komorą), pistolet `PistolViewmodel` (zamek-suwadło,
 ## zaczep), DM-5/SR-9 `DmrViewmodel`/`SniperViewmodel` (`LongGunViewmodel`: luneta, przy pełnym celowaniu
-## model i ręce znikają, zostaje maska z krzyżem); wszystkie trzymają ręce `FppArms`.
+## model i ręce znikają, zostaje maska z krzyżem), BR-4 `BattleViewmodel` (kolimator z czerwoną kropką);
+## wszystkie trzymają ręce `FppArms`.
 
 signal fired
 signal ammo_changed(in_magazine: int, reserve: int)
@@ -35,11 +37,13 @@ const UNLIMITED_RESERVE: int = 999
 ## Domyślne dane i rozmiar błysku lufy wg rodzaju broni.
 const DATA_PATHS: Dictionary = {&"rifle": "res://resources/weapons/rifle_ar7.tres",
 		&"shotgun": "res://resources/weapons/shotgun_sg12.tres", &"pistol": "res://resources/weapons/pistol_p4.tres",
-		&"dmr": "res://resources/weapons/dmr_dm5.tres", &"sniper": "res://resources/weapons/sniper_sr9.tres"}
-const FLASH_SIZES: Dictionary = {&"rifle": 0.24, &"shotgun": 0.42, &"pistol": 0.16, &"dmr": 0.28, &"sniper": 0.34}
+		&"dmr": "res://resources/weapons/dmr_dm5.tres", &"sniper": "res://resources/weapons/sniper_sr9.tres",
+		&"battle": "res://resources/weapons/battle_br4.tres"}
+const FLASH_SIZES: Dictionary = {&"rifle": 0.24, &"shotgun": 0.42, &"pistol": 0.16, &"dmr": 0.28, &"sniper": 0.34,
+		&"battle": 0.26}
 
 @export var data: WeaponData
-## Rodzaj broni dla modułów i wygląd modelu: &"rifle", &"shotgun", &"pistol", &"dmr" albo &"sniper".
+## Rodzaj broni dla modułów i wygląd modelu: &"rifle", &"shotgun", &"pistol", &"dmr", &"sniper" albo &"battle".
 @export var kind: StringName = &"rifle"
 @export var hip_position: Vector3 = Vector3(0.17, -0.17, -0.36)
 ## Pozycja przy celowaniu: kropka kolimatora (y = 0.1 w modelu) ląduje na środku ekranu.
@@ -91,7 +95,7 @@ var _viewmodel: RifleViewmodel
 var _shotgun_vm: ShotgunViewmodel
 ## Pistolet P-4: zamek-suwadło, zaczep, magazynek w rękojeści.
 var _pistol_vm: PistolViewmodel
-## DM-5 / SR-9: broń długa z lunetą (maska lunety, zamek SR-9 w 4 krokach).
+## DM-5 / SR-9 / BR-4: broń długa (maska lunety DM-5/SR-9, zamek SR-9 w 4 krokach, kolimator BR-4).
 var _long_vm: LongGunViewmodel
 ## Dojście do celowania 0..1 (maska lunety, FOV broni przy celowaniu).
 var _ads_blend: float = 0.0
@@ -339,6 +343,8 @@ func _play_shot_sound(pitch_jitter: float) -> void:
 			Fx.play_sound(Fx.PISTOL_SHOT, -4.0, pitch_jitter)
 		&"dmr":
 			Fx.play_sound(Fx.DMR_SHOT, -2.0, pitch_jitter)
+		&"battle":
+			Fx.play_sound(Fx.BATTLE_SHOT, -2.5, pitch_jitter)
 		&"sniper":
 			Fx.play_sound(Fx.SNIPER_SHOT, 0.0, pitch_jitter * 0.5)
 		_:
@@ -707,8 +713,13 @@ func _build_model() -> void:
 		_model.add_child(_pistol_vm)
 		_muzzle = _pistol_vm.get_muzzle()
 		_ejector = _pistol_vm.get_ejector()
-	elif kind == &"dmr" or kind == &"sniper":
-		_long_vm = SniperViewmodel.new() if kind == &"sniper" else DmrViewmodel.new()
+	elif kind == &"dmr" or kind == &"sniper" or kind == &"battle":
+		if kind == &"sniper":
+			_long_vm = SniperViewmodel.new()
+		elif kind == &"battle":
+			_long_vm = BattleViewmodel.new()
+		else:
+			_long_vm = DmrViewmodel.new()
 		_long_vm.casing_space = _view_space
 		_model.add_child(_long_vm)
 		_muzzle = _long_vm.get_muzzle()

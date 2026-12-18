@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="LootCatalog" load_steps=54 format=3]
+[gd_resource type="Resource" script_class="LootCatalog" load_steps=60 format=3]
 
 [ext_resource type="Script" path="res://scripts/loot/loot_catalog.gd" id="1_catalog"]
 [ext_resource type="Script" path="res://scripts/loot/affix_data.gd" id="2_affix"]
@@ -444,6 +444,66 @@ properties = PackedStringArray("crit_mult")
 min_percent = 8.0
 max_percent = 20.0
 
+[sub_resource type="Resource" id="battle_damage"]
+script = ExtResource("2_affix")
+id = &"battle_damage"
+label = "obrażeń"
+weapon_kind = &"battle"
+slots = PackedStringArray("barrel", "core")
+properties = PackedStringArray("damage")
+min_percent = 5.0
+max_percent = 15.0
+
+[sub_resource type="Resource" id="battle_fire_rate"]
+script = ExtResource("2_affix")
+id = &"battle_fire_rate"
+label = "szybkostrzelności"
+weapon_kind = &"battle"
+slots = PackedStringArray("core")
+properties = PackedStringArray("fire_rate_rpm")
+min_percent = 5.0
+max_percent = 12.0
+
+[sub_resource type="Resource" id="battle_magazine"]
+script = ExtResource("2_affix")
+id = &"battle_magazine"
+label = "pojemności magazynka"
+weapon_kind = &"battle"
+slots = PackedStringArray("core")
+properties = PackedStringArray("magazine_size")
+min_percent = 10.0
+max_percent = 30.0
+
+[sub_resource type="Resource" id="battle_reload"]
+script = ExtResource("2_affix")
+id = &"battle_reload"
+label = "czasu przeładowania"
+weapon_kind = &"battle"
+slots = PackedStringArray("core", "sight")
+properties = PackedStringArray("reload_time")
+min_percent = -8.0
+max_percent = -22.0
+
+[sub_resource type="Resource" id="battle_recoil"]
+script = ExtResource("2_affix")
+id = &"battle_recoil"
+label = "odrzutu"
+weapon_kind = &"battle"
+slots = PackedStringArray("barrel", "sight")
+properties = PackedStringArray("recoil_pitch_deg", "recoil_yaw_deg")
+min_percent = -8.0
+max_percent = -22.0
+
+[sub_resource type="Resource" id="battle_crit"]
+script = ExtResource("2_affix")
+id = &"battle_crit"
+label = "obrażeń krytycznych"
+weapon_kind = &"battle"
+slots = PackedStringArray("sight", "barrel")
+properties = PackedStringArray("crit_mult")
+min_percent = 8.0
+max_percent = 20.0
+
 [sub_resource type="Resource" id="sniper_damage"]
 script = ExtResource("2_affix")
 id = &"sniper_damage"
@@ -507,6 +567,7 @@ max_percent = 40.0
 [resource]
 script = ExtResource("1_catalog")
 weapon_slots = {
+"battle": PackedStringArray("barrel", "core", "sight"),
 "dmr": PackedStringArray("barrel", "core", "scope"),
 "katana": PackedStringArray("blade", "hilt", "core"),
 "pistol": PackedStringArray("barrel", "bolt", "sight"),
@@ -531,6 +592,7 @@ slot_names = {
 "sight": "Celownik"
 }
 kind_names = {
+"battle": "BR-4",
 "dmr": "DM-5",
 "katana": "KATANA",
 "pistol": "P-4",
@@ -539,5 +601,5 @@ kind_names = {
 "shotgun": "SG-12",
 "sniper": "SR-9"
 }
-affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut"), SubResource("shield_capacity"), SubResource("shield_absorb"), SubResource("shield_recharge_rate"), SubResource("shield_recharge_delay"), SubResource("shotgun_damage"), SubResource("shotgun_pellets"), SubResource("shotgun_spread"), SubResource("shotgun_range"), SubResource("shotgun_fire_rate"), SubResource("shotgun_reload"), SubResource("shotgun_knockback"), SubResource("shotgun_magazine"), SubResource("katana_parry"), SubResource("katana_reflect"), SubResource("katana_air_slash"), SubResource("pistol_damage"), SubResource("pistol_fire_rate"), SubResource("pistol_magazine"), SubResource("pistol_reload"), SubResource("pistol_spread"), SubResource("pistol_recoil"), SubResource("dmr_damage"), SubResource("dmr_fire_rate"), SubResource("dmr_magazine"), SubResource("dmr_reload"), SubResource("dmr_recoil"), SubResource("dmr_crit"), SubResource("sniper_damage"), SubResource("sniper_cycle"), SubResource("sniper_reload"), SubResource("sniper_crit"), SubResource("sniper_spread"), SubResource("sniper_impact")])
+affixes = Array[ExtResource("2_affix")]([SubResource("rifle_damage"), SubResource("rifle_fire_rate"), SubResource("rifle_recoil"), SubResource("rifle_spread"), SubResource("rifle_magazine"), SubResource("rifle_reload"), SubResource("rifle_impact"), SubResource("katana_damage"), SubResource("katana_speed"), SubResource("katana_momentum"), SubResource("katana_lunge"), SubResource("katana_block"), SubResource("katana_cut"), SubResource("shield_capacity"), SubResource("shield_absorb"), SubResource("shield_recharge_rate"), SubResource("shield_recharge_delay"), SubResource("shotgun_damage"), SubResource("shotgun_pellets"), SubResource("shotgun_spread"), SubResource("shotgun_range"), SubResource("shotgun_fire_rate"), SubResource("shotgun_reload"), SubResource("shotgun_knockback"), SubResource("shotgun_magazine"), SubResource("katana_parry"), SubResource("katana_reflect"), SubResource("katana_air_slash"), SubResource("pistol_damage"), SubResource("pistol_fire_rate"), SubResource("pistol_magazine"), SubResource("pistol_reload"), SubResource("pistol_spread"), SubResource("pistol_recoil"), SubResource("dmr_damage"), SubResource("dmr_fire_rate"), SubResource("dmr_magazine"), SubResource("dmr_reload"), SubResource("dmr_recoil"), SubResource("dmr_crit"), SubResource("battle_damage"), SubResource("battle_fire_rate"), SubResource("battle_magazine"), SubResource("battle_reload"), SubResource("battle_recoil"), SubResource("battle_crit"), SubResource("sniper_damage"), SubResource("sniper_cycle"), SubResource("sniper_reload"), SubResource("sniper_crit"), SubResource("sniper_spread"), SubResource("sniper_impact")])
 rarities = Array[ExtResource("3_rarity")]([SubResource("common"), SubResource("uncommon"), SubResource("rare"), SubResource("legendary")])

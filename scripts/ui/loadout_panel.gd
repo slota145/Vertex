@@ -1,8 +1,8 @@
 class_name LoadoutPanel
 extends VBoxContainer
 ## Zakładka ARSENAŁ w oknie bazy (także w kryjówce): wybór 2 broni głównych do slotów 1 i 3 spośród
-## posiadanych (AR-7, SG-12, DM-5, SR-9). Katana (klawisz 2) i pistolet P-4 (klawisz 4) są noszone zawsze.
-## Zmiana działa tylko w bazie albo w kryjówce (`Inventory.loadout_block_reason`). Niekupioną broń (DM-5, SR-9)
+## posiadanych (AR-7, SG-12, BR-4, DM-5, SR-9). Katana (klawisz 2) i pistolet P-4 (klawisz 4) są noszone zawsze.
+## Zmiana działa tylko w bazie albo w kryjówce (`Inventory.loadout_block_reason`). Niekupioną broń (BR-4, DM-5, SR-9)
 ## kupuje się tu od razu (`Inventory.buy_weapon`, kredyty ze schowka) i trafia ona do slotu, w którego kolumnie kliknięto.
 
 const COLOR_WEAPON := Color(1.0, 0.82, 0.45)
@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 14)
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(UiStyle.make_label("Nosisz 2 bronie główne (klawisze 1 i 3), katanę (2) i pistolet P-4 (4, zapas bez "
-			+ "limitu). Bronie DM-5 i SR-9 kupisz tutaj albo u handlarza (kredyty ze schowka).", UiStyle.COLOR_DIM))
+			+ "limitu). Bronie BR-4, DM-5 i SR-9 kupisz tutaj albo u handlarza (kredyty ze schowka).", UiStyle.COLOR_DIM))
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 24)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL

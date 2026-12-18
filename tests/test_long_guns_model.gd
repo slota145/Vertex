@@ -1,5 +1,6 @@
 extends Node
-## Test modeli broni długich w dłoni (bez rozgrywki): DM-5 (`DmrViewmodel`) i SR-9 (`SniperViewmodel`).
+## Test modeli broni długich w dłoni (bez rozgrywki): DM-5 (`DmrViewmodel`), SR-9 (`SniperViewmodel`) i BR-4
+## (`BattleViewmodel`: kolimator z czerwoną kropką, cykl zamka, zaczep zamka, przeładowania, celowanie bez maski).
 ## Modele: węzły, znaczniki i budżet trójkątów. DM-5: cykl zamka z wyrzutem łuski, zaczep zamka po ostatnim
 ## naboju i jego zwolnienie przeładowaniem z pustego (rączka napinająca). SR-9: 4 kroki zamka po strzale
 ## (w górę, w tył z wyrzutem łuski, w przód, w dół), dłoń na kulce, blokada strzału, łuska w komorze po
@@ -9,6 +10,8 @@ extends Node
 
 const STEP: float = 1.0 / 60.0
 const MAX_TRIANGLES: int = 8000
+## BR-4: łoże z gniazdami M-LOK i szyną boczną, kolimator z pokrętłami.
+const MAX_TRIANGLES_BR4: int = 10000
 
 var _failures: int = 0
 
@@ -27,8 +30,12 @@ func _run() -> void:
 	_test_sniper_cycle()
 	_test_sniper_empty()
 	_test_sniper_caps()
+	_test_battle_model()
+	_test_battle_cycle()
+	_test_battle_reload()
 	await _test_preview(ViewmodelPreview.Gun.DM5)
 	await _test_preview(ViewmodelPreview.Gun.SR9)
+	await _test_preview(ViewmodelPreview.Gun.BR4)
 
 	if _failures == 0:
 		print("TESTS PASSED")
@@ -43,8 +50,12 @@ func _test_models() -> void:
 				["bolt", "charging_handle", "dust_cover", "magazine", "mag_round", "trigger", "core"]],
 			["res://assets/models/weapons/sniper_sr9.glb",
 				["bolt", "bolt_handle", "bolt_knob", "magazine", "mag_round", "bipod_l", "bipod_r",
-				"scope_cap_front", "scope_cap_rear", "trigger", "chamber_round", "core"]]]:
+				"scope_cap_front", "scope_cap_rear", "trigger", "chamber_round", "core"]],
+			["res://assets/models/weapons/battle_br4.glb",
+				["bolt", "charging_handle", "dust_cover", "magazine", "mag_round", "trigger", "selector", "core",
+				"optic_lens", "red_dot"]]]:
 		var path: String = entry[0]
+		var scoped_model: bool = not path.ends_with("battle_br4.glb")
 		var scene := load(path) as PackedScene
 		_check(scene != null, "model się ładuje: " + path)
 		if scene == null:
@@ -52,10 +63,14 @@ func _test_models() -> void:
 		var root := scene.instantiate() as Node3D
 		for part: String in entry[1] as Array:
 			_check(root.find_child(part, true, false) != null, "%s ma węzeł %s" % [path.get_file(), part])
-		for marker: String in ["muzzle", "ejector", "sight_eye", "scope_eyepiece"]:
+		var markers: Array[String] = ["muzzle", "ejector", "sight_eye"]
+		if scoped_model:
+			markers.append("scope_eyepiece")
+		for marker: String in markers:
 			_check(root.find_child(marker, true, false) != null, "%s ma znacznik %s" % [path.get_file(), marker])
 		var tris: int = _count_triangles(root)
-		_check(tris > 1000 and tris < MAX_TRIANGLES, "%s ma %d trójkątów (< %d)" % [path.get_file(), tris, MAX_TRIANGLES])
+		var limit: int = MAX_TRIANGLES if scoped_model else MAX_TRIANGLES_BR4
+		_check(tris > 1000 and tris < limit, "%s ma %d trójkątów (< %d)" % [path.get_file(), tris, limit])
 		root.free()
 	var dmr := DmrViewmodel.new()
 	add_child(dmr)
@@ -71,6 +86,95 @@ func _test_models() -> void:
 	_check(sniper.get_bolt_step() == SniperViewmodel.Step.CLOSED, "SR-9: zamek na starcie zamknięty")
 	_check(sniper.get_caps_open() == 0.0, "SR-9: klapki lunety na starcie zamknięte")
 	sniper.queue_free()
+
+
+func _test_battle_model() -> void:
+	var vm := BattleViewmodel.new()
+	add_child(vm)
+	var dmr := DmrViewmodel.new()
+	add_child(dmr)
+	var rifle := RifleViewmodel.new()
+	add_child(rifle)
+	var length: float = vm.get_muzzle().position.z
+	_check(length > dmr.get_muzzle().position.z and length < rifle.get_muzzle().position.z,
+			"BR-4: lufa między AR-7 a DM-5 (wylot z = %.3f, AR-7 %.3f, DM-5 %.3f)" % [length,
+			rifle.get_muzzle().position.z, dmr.get_muzzle().position.z])
+	_check(vm.get_ejector().position.x > 0.0, "BR-4: okno wyrzutowe po prawej")
+	var sight: Vector3 = vm.get_sight_offset()
+	var dot: Vector3 = vm.get_red_dot().position
+	_check(absf(sight.y - dot.y) < 0.0005 and absf(sight.x - dot.x) < 0.0005 and absf(dot.x) < 0.0005,
+			"BR-4: oko na osi kropki kolimatora (oko %.4f, kropka %.4f)" % [sight.y, dot.y])
+	_check(dot.z < sight.z - 0.15 and dot.y > 0.05, "BR-4: kropka przed okiem i nad osią lufy (%.3f m)" % (sight.z - dot.z))
+	_check(vm.get_lens().position.z < dot.z, "BR-4: kropka za szybką od strony oka")
+	_check(vm.get_scope_mask() == null and not vm.is_scoped(), "BR-4: bez maski lunety")
+	_check(vm.get_ads_fov_mult() > 0.7 and vm.get_ads_fov_mult() < 0.9, "BR-4: lekkie powiększenie (%.2f)" % vm.get_ads_fov_mult())
+	vm.ads_amount = 1.0
+	_step(vm, 2, 1.0)
+	_check(not vm.is_scoped(), "BR-4: przy pełnym celowaniu model zostaje")
+	_check(is_zero_approx(vm.get_bolt_offset()) and not vm.bolt_locked, "BR-4: zamek na starcie z przodu")
+	var dot_mat := (vm.get_red_dot() as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D
+	_check(dot_mat != null and dot_mat.emission_enabled and dot_mat.emission.r > dot_mat.emission.g * 4.0,
+			"BR-4: kropka świeci na czerwono")
+	vm.queue_free()
+	dmr.queue_free()
+	rifle.queue_free()
+
+
+func _test_battle_cycle() -> void:
+	var vm := BattleViewmodel.new()
+	add_child(vm)
+	vm.on_fired(60.0 / 360.0, false)
+	var peak: float = 0.0
+	for i: int in 6:
+		_step(vm, 1, 0.9)
+		peak = maxf(peak, vm.get_bolt_offset())
+	_check(peak > 0.9, "BR-4: zamek cofa się po strzale (%.2f)" % peak)
+	_check(vm.get_casing_count() == 1, "BR-4: strzał wyrzuca łuskę")
+	_step(vm, 20, 0.9)
+	_check(vm.get_bolt_offset() < 0.01 and not vm.is_busy(), "BR-4: zamek wraca do przodu")
+	_check(vm.get_dust_cover_open() > 0.99, "BR-4: pokrywa okna otwarta po strzale")
+	vm.on_fired(60.0 / 360.0, true)
+	_step(vm, 30, 0.0)
+	_check(vm.bolt_locked and vm.is_busy() and vm.get_bolt_offset() > 0.99, "BR-4: po ostatnim naboju zamek na zaczepie")
+	_check(vm.wants_empty_reload(0), "BR-4: przeładowanie z pustego")
+	vm.queue_free()
+
+
+func _test_battle_reload() -> void:
+	var vm := BattleViewmodel.new()
+	add_child(vm)
+	var dropped: int = get_tree().get_nodes_in_group(&"dropped_magazine").size()
+	var states: Array[StringName] = []
+	var t: float = 0.0
+	while t <= 1.0:
+		_step(vm, 1, 0.3, t, false)
+		if states.is_empty() or states[-1] != vm.get_magazine_state():
+			states.append(vm.get_magazine_state())
+		t += 0.02
+	var expected: Array[StringName] = [&"gun", &"hand", &"hidden", &"hand", &"gun"]
+	_check(states == expected, "BR-4: magazynek w przeładowaniu taktycznym %s" % [states])
+	_check(get_tree().get_nodes_in_group(&"dropped_magazine").size() == dropped + 1, "BR-4: stary magazynek spada")
+	_check(vm.get_reload_track(false).event_time(&"bolt_pull") < 0.0, "BR-4: taktyczne bez rączki napinającej")
+	# Z pustego: zaczep, rączka napinająca po wsunięciu magazynka, zamek zwolniony.
+	vm.on_fired(0.17, true)
+	_step(vm, 30, 0.0)
+	var track: ReloadTrack = vm.get_reload_track(true)
+	var pull: float = track.event_time(&"bolt_pull")
+	var release: float = track.event_time(&"bolt_release")
+	_check(pull > track.event_time(&"mag_in") and release > pull, "BR-4: rączka napinająca po wsunięciu magazynka")
+	var charging: float = 0.0
+	t = 0.0
+	while t < release:
+		_step(vm, 1, 0.0 if t < 0.5 else 1.0, t, true)
+		charging = maxf(charging, vm.get_charging_offset())
+		t += 0.01
+	_check(charging > 0.9, "BR-4: rączka napinająca jedzie do tyłu (%.2f)" % charging)
+	_step(vm, 1, 1.0, release + 0.02, true)
+	_step(vm, 20, 1.0)
+	_check(not vm.bolt_locked and vm.get_bolt_offset() < 0.01 and vm.get_charging_offset() < 0.01,
+			"BR-4: po przeładowaniu zamek i rączka z przodu")
+	_check(vm.position.length() < 0.005, "BR-4: po przeładowaniu broń wraca do chwytu")
+	vm.queue_free()
 
 
 func _test_dmr_cycle() -> void:
@@ -217,7 +321,8 @@ func _test_sniper_caps() -> void:
 
 
 func _test_preview(gun: ViewmodelPreview.Gun) -> void:
-	var label: String = "DM-5" if gun == ViewmodelPreview.Gun.DM5 else "SR-9"
+	var label: String = ["DM-5", "SR-9", "BR-4"][gun]
+	var scoped_gun: bool = gun != ViewmodelPreview.Gun.BR4
 	var cam := Camera3D.new()
 	cam.fov = 75.0
 	cam.near = 0.05
@@ -230,7 +335,7 @@ func _test_preview(gun: ViewmodelPreview.Gun) -> void:
 	var arms: FppArms = preview.get_arms()
 	_check(arms != null and arms.get_parent() == preview.get_view_space(), "%s: ręce w przestrzeni widoku" % label)
 	_check(vm.get_parent().get_parent() == preview.get_view_space(), "%s: model w przestrzeni widoku" % label)
-	_check(preview.rounds == (10 if gun == ViewmodelPreview.Gun.DM5 else 5), "%s: pełny magazynek (%d)" % [label, preview.rounds])
+	_check(preview.rounds == [10, 5, 20][gun], "%s: pełny magazynek (%d)" % [label, preview.rounds])
 	for pair: Array in [[&"r", &"grip_r"], [&"l", &"handguard_l"]]:
 		var side: StringName = pair[0]
 		var anchor: Transform3D = preview.get_view_space().global_transform.affine_inverse() \
@@ -240,12 +345,25 @@ func _test_preview(gun: ViewmodelPreview.Gun) -> void:
 				"%s: nadgarstek %s na chwycie (%.4f m)" % [label, side, wrist.origin.distance_to(anchor.origin)])
 		var fore: float = arms.get_elbow(side).distance_to(wrist.origin)
 		_check(is_equal_approx(snappedf(fore, 0.001), FppArms.FORE_LEN), "%s: przedramię %s ma stałą długość" % [label, side])
-	# Celowanie przez lunetę: model i ręce chowają się, zostaje maska z krzyżem.
 	preview.set_aiming(true)
 	await _seconds(0.8)
-	_check(vm.is_scoped() and vm.get_scope_mask().is_visible_in_tree(), "%s: przy celowaniu widok przez lunetę" % label)
-	_check(not arms.visible, "%s: ręce ukryte w widoku przez lunetę" % label)
-	_check(cam.fov < 75.0 * 0.5, "%s: luneta powiększa (FOV %.1f)" % [label, cam.fov])
+	if scoped_gun:
+		# Celowanie przez lunetę: model i ręce chowają się, zostaje maska z krzyżem.
+		_check(vm.is_scoped() and vm.get_scope_mask().is_visible_in_tree(), "%s: przy celowaniu widok przez lunetę" % label)
+		_check(not arms.visible, "%s: ręce ukryte w widoku przez lunetę" % label)
+		_check(cam.fov < 75.0 * 0.5, "%s: luneta powiększa (FOV %.1f)" % [label, cam.fov])
+	else:
+		# Kolimator: model i ręce zostają, czerwona kropka na środku ekranu, lekkie powiększenie.
+		var battle := vm as BattleViewmodel
+		_check(not vm.is_scoped() and vm.is_visible_in_tree() and arms.visible, "%s: przy celowaniu model i ręce widoczne" % label)
+		_check(battle.get_red_dot().is_visible_in_tree() and battle.get_lens().is_visible_in_tree(),
+				"%s: szybka i kropka kolimatora widoczne" % label)
+		var dot: Vector2 = cam.unproject_position(battle.get_red_dot().global_position)
+		var center: Vector2 = get_viewport().get_visible_rect().size * 0.5
+		var off: float = dot.distance_to(center) / get_viewport().get_visible_rect().size.y
+		_check(off < 0.01, "%s: kropka na środku ekranu (odchylenie %.4f wysokości)" % [label, off])
+		_check(not cam.is_position_behind(battle.get_red_dot().global_position), "%s: kropka przed okiem" % label)
+		_check(cam.fov < 75.0 * 0.9 and cam.fov > 75.0 * 0.7, "%s: kolimator lekko powiększa (FOV %.1f)" % [label, cam.fov])
 	preview.set_aiming(false)
 	await _seconds(0.8)
 	_check(not vm.is_scoped() and arms.visible and is_equal_approx(cam.fov, 75.0), "%s: po celowaniu zwykły widok" % label)

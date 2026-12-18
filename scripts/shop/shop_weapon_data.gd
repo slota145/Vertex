@@ -1,6 +1,6 @@
 class_name ShopWeaponData
 extends Resource
-## Broń kupowana raz, na stałe, u handlarza (DM-5, SR-9).
+## Broń kupowana raz, na stałe, u handlarza (BR-4, DM-5, SR-9).
 ## **`kind` trafia do zapisu** (`Inventory.owned_weapons`) — nie zmieniaj, dodawaj nowe.
 
 ## Rodzaj broni (`HitscanWeapon.kind`, klucz slotów modułów w katalogu łupu).

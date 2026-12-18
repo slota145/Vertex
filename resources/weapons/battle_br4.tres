@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "BR-4"
+damage = 32.0
+fire_rate_rpm = 360.0
+automatic = false
+magazine_size = 20
+reload_time = 1.7
+reload_empty_mult = 1.35
+max_range = 270.0
+impact_force = 5.0
+crit_mult = 1.1
+base_spread_deg = 0.25
+spread_per_shot_deg = 0.6
+max_spread_deg = 3.2
+spread_recovery_deg = 7.5
+ads_spread_mult = 0.2
+recoil_pitch_deg = 1.6
+recoil_yaw_deg = 0.4
+recoil_recovery = 0.65
+viewmodel_kick = 0.058
+ads_recoil_mult = 0.65
+shake_per_shot = 0.13
+ads_fov_mult = 0.8
+ads_sensitivity_mult = 0.65

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ShopData" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="ShopData" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/shop/shop_data.gd" id="1_shop"]
 [ext_resource type="Script" path="res://scripts/shop/shop_upgrade_data.gd" id="2_upgrade"]
@@ -48,6 +48,13 @@ max_level = 3
 base_price = 100
 price_mult = 2.0
 
+[sub_resource type="Resource" id="weapon_battle"]
+script = ExtResource("3_weapon")
+kind = &"battle"
+title = "Karabin bojowy BR-4"
+description = "Półautomat z kolimatorem: 32 obr. na strzał, 20 naboi karabinowych"
+price = 150
+
 [sub_resource type="Resource" id="weapon_dmr"]
 script = ExtResource("3_weapon")
 kind = &"dmr"
@@ -96,4 +103,4 @@ mod_sell_prices = {
 }
 scrap_sell_price = 2
 upgrades = Array[ExtResource("2_upgrade")]([SubResource("up_armor"), SubResource("up_gas"), SubResource("up_ammo"), SubResource("up_shells")])
-weapons = Array[ExtResource("3_weapon")]([SubResource("weapon_dmr"), SubResource("weapon_sniper")])
+weapons = Array[ExtResource("3_weapon")]([SubResource("weapon_battle"), SubResource("weapon_dmr"), SubResource("weapon_sniper")])

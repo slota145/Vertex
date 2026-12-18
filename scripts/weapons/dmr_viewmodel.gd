@@ -141,24 +141,63 @@ var _cover_open: bool = false
 
 
 ## Model budowany od razu (przed wejściem do drzewa), żeby wołający mógł wziąć znaczniki lufy i wyrzutu.
+## Podklasy (`BattleViewmodel`) podmieniają model, chwyty i choreografię przez metody `_model_*` (wołane stąd).
 func _init() -> void:
-	_setup(SCENE_PATH, EYEPIECE_RADIUS)
+	_setup(_model_path(), _model_eyepiece_radius())
 	_bolt = _part("bolt")
 	_charging = _part("charging_handle")
 	_dust_cover = _part("dust_cover")
 	_bolt_rest = _bolt.position
 	_charging_rest = _charging.position
-	_casing_radius = CASING_RADIUS
-	_casing_length = CASING_LENGTH
-	_casing_dir = Vector3(1.0, 0.7, -0.15)
-	_casing_speed = Vector2(1.6, 2.2)
-	_add_anchor(&"grip_r", _root, GRIP_R)
-	_add_anchor(&"handguard_l", _root, HANDGUARD_L)
-	_mag_hand = _frame(MAG_HAND_L)
-	_charging_hand = _frame(CHARGING_L)
-	_pouch_hand = _frame(POUCH_L)
-	_tracks[false] = ReloadTrack.new(TRACKS[&"tactical"])
-	_tracks[true] = ReloadTrack.new(TRACKS[&"empty"])
+	var casing: Array = _model_casing()
+	_casing_radius = casing[0]
+	_casing_length = casing[1]
+	_casing_dir = casing[2]
+	_casing_speed = casing[3]
+	var frames: Dictionary = _model_frames()
+	_add_anchor(&"grip_r", _root, frames[&"grip_r"] as Array)
+	_add_anchor(&"handguard_l", _root, frames[&"handguard_l"] as Array)
+	_mag_hand = _frame(frames[&"mag_l"] as Array)
+	_charging_hand = _frame(frames[&"charging_l"] as Array)
+	_pouch_hand = _frame(frames[&"pouch_l"] as Array)
+	_tracks[false] = ReloadTrack.new(_model_tracks()[&"tactical"] as Dictionary)
+	_tracks[true] = ReloadTrack.new(_model_tracks()[&"empty"] as Dictionary)
+	_on_model_ready()
+
+
+## Model z Blendera i promień szkła okularu (0 = bez lunety).
+func _model_path() -> String:
+	return SCENE_PATH
+
+
+func _model_eyepiece_radius() -> float:
+	return EYEPIECE_RADIUS
+
+
+## Skok suwadła i rączki napinającej (m).
+func _bolt_travel() -> float:
+	return BOLT_TRAVEL
+
+
+## Łuska: [promień, długość, kierunek wyrzutu (układ broni), prędkość min/max].
+func _model_casing() -> Array:
+	return [CASING_RADIUS, CASING_LENGTH, Vector3(1.0, 0.7, -0.15), Vector2(1.6, 2.2)]
+
+
+## Chwyty dłoni: grip_r, handguard_l, mag_l, charging_l, pouch_l ([środek dłoni, palce, grzbiet]).
+func _model_frames() -> Dictionary:
+	return {&"grip_r": GRIP_R, &"handguard_l": HANDGUARD_L, &"mag_l": MAG_HAND_L, &"charging_l": CHARGING_L,
+		&"pouch_l": POUCH_L}
+
+
+## Po zbudowaniu modelu (podklasy biorą swoje węzły; w `_init` podklasy model jeszcze nie istnieje).
+func _on_model_ready() -> void:
+	pass
+
+
+## Choreografia przeładowań: {&"tactical": ścieżki, &"empty": ścieżki} (`ReloadTrack`).
+func _model_tracks() -> Dictionary:
+	return TRACKS
 
 
 func get_hip_position() -> Vector3:
@@ -203,12 +242,12 @@ func get_reload_track(empty: bool) -> ReloadTrack:
 
 ## Położenie suwadła: 0 = z przodu (zamknięte), 1 = w pełni cofnięte.
 func get_bolt_offset() -> float:
-	return (_bolt.position.z - _bolt_rest.z) / BOLT_TRAVEL
+	return (_bolt.position.z - _bolt_rest.z) / _bolt_travel()
 
 
 ## Położenie rączki napinającej: 0 = spoczynek, 1 = pełny skok do tyłu.
 func get_charging_offset() -> float:
-	return (_charging.position.z - _charging_rest.z) / BOLT_TRAVEL
+	return (_charging.position.z - _charging_rest.z) / _bolt_travel()
 
 
 ## Otwarcie pokrywy okna wyrzutowego 0..1.
@@ -241,9 +280,9 @@ func _animate_action(delta: float, ammo_ratio: float, reload: float) -> void:
 		_charging_offset = charging
 	else:
 		_charging_offset = move_toward(_charging_offset, 0.0, delta / CHARGING_RETURN_TIME)
-	_charging.position = _charging_rest + Vector3(0.0, 0.0, BOLT_TRAVEL * _charging_offset)
+	_charging.position = _charging_rest + Vector3(0.0, 0.0, _bolt_travel() * _charging_offset)
 	if bolt_override >= 0.0:
-		_bolt.position = _bolt_rest + Vector3(0.0, 0.0, BOLT_TRAVEL * bolt_override)
+		_bolt.position = _bolt_rest + Vector3(0.0, 0.0, _bolt_travel() * bolt_override)
 	else:
 		_update_bolt(delta)
 	_cover = move_toward(_cover, 1.0 if _cover_open else 0.0, delta / DUST_COVER_TIME)
@@ -266,7 +305,7 @@ func _update_bolt(delta: float) -> void:
 	if _release_t < 1.0:
 		_release_t = minf(1.0, _release_t + delta / BOLT_RELEASE_TIME)
 		offset = _release_from * (1.0 - _ease_in(_release_t))
-	_bolt.position = _bolt_rest + Vector3(0.0, 0.0, BOLT_TRAVEL * offset)
+	_bolt.position = _bolt_rest + Vector3(0.0, 0.0, _bolt_travel() * offset)
 
 
 func _on_extra_event(event: StringName) -> void:

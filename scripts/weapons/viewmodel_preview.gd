@@ -1,6 +1,6 @@
 class_name ViewmodelPreview
 extends Node3D
-## Samodzielny podgląd broni długiej w dłoni (DM-5 / SR-9) BEZ rozgrywki: bez `WeaponData`, slotów gracza,
+## Samodzielny podgląd broni długiej w dłoni (DM-5 / SR-9 / BR-4) BEZ rozgrywki: bez `WeaponData`, slotów gracza,
 ## obrażeń i amunicji z `Inventory`. Węzeł wiesza się pod kamerą (jak broń gracza) i ma własną przestrzeń widoku
 ## `_view_space` z osobnym FOV broni (skala x/y = tan(fov kamery/2) / tan(fov broni/2), jak w `HitscanWeapon`),
 ## w niej model (`_model`: pozycja biodro/celowanie, odrzut) z `LongGunViewmodel` i ramiona `FppArms`.
@@ -9,11 +9,13 @@ extends Node3D
 ## do `ads_viewmodel_fov` (okular wypełnia ekran), FOV kamery do `ads_fov_mult` × bazowy (powiększenie), a po
 ## dojściu do celowania model pokazuje maskę lunety. Używa go `tools/capture/long_guns.gd` i test modeli.
 ##
-## W rozgrywce DM-5/SR-9 to `HitscanWeapon` z `kind` &"dmr"/&"sniper" (węzły `Dmr`/`Sniper` w `player.tscn`, dane
-## `resources/weapons/dmr_dm5.tres`/`sniper_sr9.tres`, zestaw broni w `Inventory.loadout`); ten podgląd zostaje do zrzutów
-## i testu modeli.
+## BR-4 (kolimator) nie ma maski: przy celowaniu oko stoi na osi okienka (kropka na środku ekranu).
+##
+## W rozgrywce DM-5/SR-9/BR-4 to `HitscanWeapon` z `kind` &"dmr"/&"sniper"/&"battle" (węzły `Dmr`/`Sniper`/`Battle`
+## w `player.tscn`, dane `resources/weapons/*.tres`, zestaw broni w `Inventory.loadout`); ten podgląd zostaje do
+## zrzutów i testu modeli.
 
-enum Gun { DM5, SR9 }
+enum Gun { DM5, SR9, BR4 }
 
 @export var gun: Gun = Gun.DM5
 ## Kadr: wartości z modelu broni (`get_hip_position()` itd.), chyba że `use_gun_framing = false`.
@@ -110,7 +112,8 @@ func fire() -> bool:
 	_flash.visible = true
 	_flash.rotation.z = randf() * TAU
 	if is_inside_tree():
-		Fx.play_sound(Fx.SNIPER_SHOT if gun == Gun.SR9 else Fx.DMR_SHOT, 1.0, 0.04)
+		var sound: AudioStream = Fx.SNIPER_SHOT if gun == Gun.SR9 else (Fx.BATTLE_SHOT if gun == Gun.BR4 else Fx.DMR_SHOT)
+		Fx.play_sound(sound, 1.0, 0.04)
 	return true
 
 
@@ -171,7 +174,13 @@ func _build() -> void:
 	_model.name = &"Model"
 	_model.scale = Vector3.ONE * model_scale
 	_view_space.add_child(_model)
-	_viewmodel = SniperViewmodel.new() if gun == Gun.SR9 else DmrViewmodel.new()
+	match gun:
+		Gun.SR9:
+			_viewmodel = SniperViewmodel.new()
+		Gun.BR4:
+			_viewmodel = BattleViewmodel.new()
+		_:
+			_viewmodel = DmrViewmodel.new()
 	_viewmodel.casing_space = _view_space
 	_model.add_child(_viewmodel)
 	if use_gun_framing:
@@ -181,9 +190,9 @@ func _build() -> void:
 		viewmodel_fov = _viewmodel.get_viewmodel_fov()
 		ads_viewmodel_fov = _viewmodel.get_ads_viewmodel_fov()
 		ads_fov_mult = _viewmodel.get_ads_fov_mult()
-		magazine_size = 5 if gun == Gun.SR9 else 10
-		fire_interval = 1.2 if gun == Gun.SR9 else 0.3
-		reload_time = 2.8 if gun == Gun.SR9 else 2.2
+		magazine_size = [10, 5, 20][gun]
+		fire_interval = [0.3, 1.2, 60.0 / 360.0][gun]
+		reload_time = [2.2, 2.8, 1.7][gun]
 	_model.position = hip_position
 	_model.rotation = hip_rotation_deg * (PI / 180.0)
 	_arms = FppArms.new()
@@ -199,7 +208,8 @@ func _add_flash() -> void:
 	mat.albedo_texture = Fx.get_flash_texture()
 	mat.albedo_color = Color(1.0, 0.75, 0.35)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.34, 0.34) if gun == Gun.SR9 else Vector2(0.28, 0.28)
+	var flash_size: float = [0.28, 0.34, 0.26][gun]
+	quad.size = Vector2(flash_size, flash_size)
 	quad.material = mat
 	_flash = MeshInstance3D.new()
 	_flash.mesh = quad

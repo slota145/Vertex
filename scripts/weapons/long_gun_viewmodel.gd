@@ -1,6 +1,7 @@
 class_name LongGunViewmodel
 extends WeaponViewmodel
-## Wspólna baza modeli broni długiej z lunetą w dłoni (`DmrViewmodel` = DM-5, `SniperViewmodel` = SR-9):
+## Wspólna baza modeli broni długiej w dłoni (`DmrViewmodel` = DM-5, `SniperViewmodel` = SR-9, z lunetą;
+## `BattleViewmodel` = BR-4, z kolimatorem, bez maski lunety):
 ## magazynek (stan w przeładowaniu, magazynek w lewej dłoni, zrzucony magazynek jako ciało fizyczne), spust,
 ## świecący rdzeń z błyskiem po strzale, przechył broni z kluczy `ReloadTrack`, lewa dłoń po kluczach
 ## przeładowania, prawa na chwycie (podklasy mogą ją zabrać, np. do zamka), łuski lecące w przestrzeni widoku
@@ -158,13 +159,14 @@ func animate(delta: float, ammo_ratio: float, trigger_held: bool, reload: float,
 	_magazine.visible = _mag_state != &"hidden"
 	_mag_round.visible = ammo_ratio > 0.0
 	var scoped: bool = is_scoped(reload)
-	_scope_view.visible = scoped
+	if _scope_view != null:
+		_scope_view.visible = scoped
 	_root.visible = not scoped
 
 
 ## Czy widać widok przez lunetę (pełne celowanie poza przeładowaniem); model broni jest wtedy ukryty.
 func is_scoped(reload: float = _reload_t) -> bool:
-	return ads_amount >= SCOPE_MASK_FROM and reload < 0.0
+	return _scope_view != null and ads_amount >= SCOPE_MASK_FROM and reload < 0.0
 
 
 ## Ręce trzymające broń: nadgarstki z punktów chwytu, przeliczone do przestrzeni `space` (rodzic ramion).
@@ -189,12 +191,12 @@ func drive_arms(arms: FppArms, space: Node3D, delta: float) -> void:
 
 
 ## Ładuje model, bierze wspólne węzły i buduje maskę lunety (pierścień o promieniu wewnętrznym `eyepiece_radius`).
+## `eyepiece_radius` <= 0 = broń bez lunety (BR-4: kolimator), model zostaje widoczny przy celowaniu.
 func _setup(path: String, eyepiece_radius: float) -> void:
 	_load_model(path)
 	_magazine = _part("magazine")
 	_mag_round = _part("mag_round")
 	_trigger = _part("trigger")
-	_eyepiece = _part("scope_eyepiece")
 	_mag_rest = _magazine.transform
 	var core := _part("core") as MeshInstance3D
 	for i: int in core.mesh.get_surface_count():
@@ -203,6 +205,9 @@ func _setup(path: String, eyepiece_radius: float) -> void:
 			_core_material = mat.duplicate() as StandardMaterial3D
 			_core_energy = mat.emission_energy_multiplier
 			core.set_surface_override_material(i, _core_material)
+	if eyepiece_radius <= 0.0:
+		return
+	_eyepiece = _part("scope_eyepiece")
 	# Widok przez lunetę wisi pod samym modelem (nie pod `_root`, który się wtedy chowa), w miejscu okularu.
 	_scope_view = Node3D.new()
 	_scope_view.name = &"scope_view"

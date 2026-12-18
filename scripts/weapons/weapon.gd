@@ -42,7 +42,7 @@ func get_display_name() -> String:
 	return ""
 
 
-## Rodzaj broni dla modułów (&"rifle", &"shotgun", &"pistol", &"dmr", &"sniper", &"katana").
+## Rodzaj broni dla modułów (&"rifle", &"shotgun", &"pistol", &"dmr", &"sniper", &"battle", &"katana").
 func get_kind() -> StringName:
 	return &""
 

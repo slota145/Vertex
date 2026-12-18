@@ -1,6 +1,6 @@
 class_name WeaponData
 extends Resource
-## Statystyki broni palnej (karabin, strzelba, pistolet, DM-5, SR-9). Moduły modyfikują kopię tego zasobu.
+## Statystyki broni palnej (karabin, strzelba, pistolet, DM-5, SR-9, BR-4). Moduły modyfikują kopię tego zasobu.
 
 @export var display_name: String = "AR-7"
 @export var damage: float = 14.0

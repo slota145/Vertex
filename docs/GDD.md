@@ -171,15 +171,18 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   HUD: okrąg celownika = stożek śrutu, jedna zbiorcza liczba obrażeń na strzał.
 - ✅ **Arsenał i zestaw („2 główne + pistolet”).** Gracz nosi naraz **2 bronie główne** (klawisze 1 i 3),
   **katanę** (2) i **pistolet P-4** (4); kółko / poprzednia–następna przełącza wszystkie cztery.
-  Bronie główne do wyboru: AR-7, SG-12, DM-5, SR-9 — wybór w zakładce **ARSENAŁ** okna bazy, tylko w bazie
+  Bronie główne do wyboru: AR-7, SG-12, BR-4, DM-5, SR-9 — wybór w zakładce **ARSENAŁ** okna bazy, tylko w bazie
   albo w kryjówce (domyślnie AR-7 + SG-12). Wybrana broń z drugiego slotu zamienia się miejscami.
-  - **Od startu:** AR-7, SG-12, P-4 i katana. **Kupno raz, na stałe, u handlarza:** DM-5 za 250 kr,
-    SR-9 za 450 kr. Moduły DM-5/SR-9 wypadają (z wrogów, w ofercie handlarza, w nagrodach) dopiero po zakupie.
-  - **Amunicja:** P-4 ma **zapas bez limitu** (liczy się tylko magazynek; HUD „/ ∞”), DM-5 strzela
+  - **Od startu:** AR-7, SG-12, P-4 i katana. **Kupno raz, na stałe, u handlarza:** BR-4 za 150 kr,
+    DM-5 za 250 kr, SR-9 za 450 kr. Moduły BR-4/DM-5/SR-9 wypadają (z wrogów, w ofercie handlarza, w nagrodach) dopiero po zakupie.
+  - **Amunicja:** P-4 ma **zapas bez limitu** (liczy się tylko magazynek; HUD „/ ∞”), BR-4 i DM-5 strzelają
     **amunicją karabinu**, SR-9 ma **osobne naboje** (10 na start, limit 25, paczka 5 za 30 kr u handlarza,
     z wrogów: mech 80%, wieżyczka 25%; niebieska skrzyneczka).
   - **P-4:** 26 obr., półautomat (min. 0,14 s między strzałami), 12 naboi, przeładowanie 1,3 s
     (z pustego ×1,25, zamek na zaczepie), lekki odrzut. Sloty **lufa / zamek / celownik**.
+  - **BR-4** (karabin bojowy, między AR-7 a DM-5): 32 obr. (krytyk ×1,1), półautomat (do 360 strz./min),
+    20 naboi, przeładowanie 1,7 s (z pustego ×1,35, zamek na zaczepie), umiarkowany odrzut, **kolimator** bez
+    powiększenia lunety (celowanie ~×1,25, broń i ręce zostają na ekranie). Sloty **lufa / rdzeń / celownik**.
   - **DM-5:** 60 obr. (krytyk ×1,2), półautomat (0,3 s), 10 naboi, przeładowanie 2,2 s, mocny odrzut,
     luneta ~×3. Sloty **lufa / rdzeń / luneta**.
   - **SR-9:** 150 obr. (krytyk ×1,6), zamek ręczny (cykl ~1,2 s; strzał zablokowany, póki zamek jest
@@ -212,7 +215,7 @@ na rendererze Mobile, dzięki czemu buildy testowe na S25 Ultra wyglądają przy
   - ❌ Odrzucone: strojenie wartości, podnoszenie rzadkości, wytwarzanie zapasów ze złomu.
   - Ceny w `resources/loot/crafting.tres`.
 - ✅ Kryjówki w mieście i zbieracz łupu — patrz „Ruch oporu — etap 1”.
-- ✅ ~~Ile broni na starcie i jak je odblokowujemy?~~ Od startu AR-7, SG-12, P-4 i katana; DM-5 i SR-9
+- ✅ ~~Ile broni na starcie i jak je odblokowujemy?~~ Od startu AR-7, SG-12, P-4 i katana; BR-4, DM-5 i SR-9
   kupuje się raz, na stałe, u handlarza (patrz „Arsenał i zestaw”).
 
 ### Śmierć i ekstrakcja ✅

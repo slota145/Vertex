@@ -558,6 +558,19 @@ def dmr_shot() -> np.ndarray:
     return crack + body + thump + tail + echo
 
 
+def battle_shot() -> np.ndarray:
+    """Strzał z BR-4: między AR-7 a DM-5 — ostry trzask, pełniejszy dół niż karabin, krótszy pogłos niż DM-5."""
+    d = 0.7
+    t = t_axis(d)
+    crack = highpass(noise(d), 2400) * env(t, 0.009) * 1.3
+    body = lowpass(noise(d), 1650) * env(t, 0.05) * 1.6
+    thump = sweep(t, 130, 45, 0.035) * env(t, 0.1, 0.002) * 1.75
+    tail = lowpass(noise(d), 550) * env(t, 0.26, 0.012) * 0.4
+    echo = lowpass(noise(d), 950) * env(np.maximum(t - 0.15, 0), 0.1, 0.01) * (t > 0.15) * 0.16
+    mech = highpass(noise(d), 4000) * env(np.maximum(t - 0.055, 0), 0.006) * (t > 0.055) * 0.22
+    return crack + body + thump + tail + echo + mech
+
+
 def sniper_shot() -> np.ndarray:
     """Strzał z SR-9: ciężki huk z głębokim dołem i długim, toczącym się ogonem (odbicia od miasta)."""
     d = 1.8
@@ -669,6 +682,7 @@ if __name__ == "__main__":
     save("pistol_shot", pistol_shot(), 0.9)
     save("dmr_shot", dmr_shot())
     save("sniper_shot", sniper_shot())
+    save("battle_shot", battle_shot())
     save("bolt_open", bolt_open(), 0.7)
     save("bolt_close", bolt_close(), 0.75)
     save("pistol_slide_rack", pistol_slide_rack(), 0.6)

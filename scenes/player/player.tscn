@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/grapple_hook.gd" id="2_hook"]
@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://resources/weapons/pistol_p4.tres" id="9_pistol"]
 [ext_resource type="Resource" path="res://resources/weapons/dmr_dm5.tres" id="10_dmr"]
 [ext_resource type="Resource" path="res://resources/weapons/sniper_sr9.tres" id="11_sniper"]
+[ext_resource type="Resource" path="res://resources/weapons/battle_br4.tres" id="12_battle"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 resource_local_to_scene = true
@@ -98,6 +99,18 @@ model_scale = 1.0
 hip_rotation_deg = Vector3(3, 6, -4)
 viewmodel_fov = 55.0
 ads_viewmodel_fov = 42.0
+
+[node name="Battle" type="Node3D" parent="Head/Camera"]
+unique_name_in_owner = true
+script = ExtResource("4_weapon")
+data = ExtResource("12_battle")
+kind = &"battle"
+hip_position = Vector3(0.15, -0.14, -0.37)
+ads_position = Vector3(0, -0.07716, -0.17)
+model_scale = 1.0
+hip_rotation_deg = Vector3(3, 6, -4)
+viewmodel_fov = 55.0
+ads_viewmodel_fov = 40.0
 
 [node name="HookLeft" type="Node3D" parent="."]
 unique_name_in_owner = true
