@@ -379,6 +379,20 @@ E15b: mechanizm snajperki
 Technical exploded-view sheet of the SR-9 bolt-action sniper rifle from the attached image, showing its moving parts separated from the receiver: the bolt with its handle, locking lugs and firing pin, the 5-round magazine pulled out with visible large rounds, the trigger, the safety, the scope with its rings, and the bipod with its legs unfolded. Below it, four small right side views of the same rifle showing the bolt cycle: bolt closed and locked; bolt handle lifted up; bolt pulled fully back with a spent casing flying out of the open receiver; bolt pushed forward chambering a new round. Same design language: dark graphite with orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
 ```
 
+### H10. Karabin bojowy BR-4 (półautomat z kolimatorem, 20 naboi)
+
+Między AR-7 a DM-5: ta sama rodzina, ognia pojedynczego, bez lunety. Kolejność: E16, potem E16b z wynikiem E16.
+
+E16: ortho karabinu bojowego (dołącz `weapons/E5_rifle_ortho.jpg` i `weapons/E14_dmr_ortho.jpg`)
+```
+Orthographic modeling reference sheet of a new weapon, the BR-4 semi-automatic battle rifle, from the same weapon family as the two attached rifles: the AR-7 assault rifle and the DM-5 marksman rifle. Its size sits between them: a little longer and heavier than the AR-7, clearly shorter and lighter than the DM-5. Same design language: dark graphite metal and polymer, orange accent panels, a small glowing orange energy core on the receiver. Distinct features: a medium-length barrel with a compact angular muzzle brake, a straight 20-round box magazine, a slim forend with short side rails, a fixed adjustable stock, a charging handle on the right side, and no magnified scope: a compact enclosed red-dot reflex sight on a low mount, with a squared hood, a front lens and a rear lens, plus small folding backup iron sights. Top half: one large left side view filling the full width of the image. Bottom half, smaller and aligned on a common horizontal axis: right side view with the ejection port, top view, front view and rear view. No perspective distortion, neutral flat even lighting, no shadows, plain light gray background, simple flat colors, crisp clean edges, game asset modeling reference, no text, no labels, no dimension lines.
+```
+
+E16b: mechanizm karabinu bojowego (dołącz wynik E16)
+```
+Technical exploded-view sheet of the BR-4 battle rifle from the attached image, showing its moving parts separated from the receiver: the bolt carrier with the bolt, the charging handle, the dust cover over the ejection port, the 20-round magazine pulled out with visible rounds, the trigger, the safety selector, and the red-dot reflex sight lifted off its mount with a small glowing red dot visible on the lens. Below it, two small right side views of the same rifle: bolt forward and closed, and bolt locked back after the last shot with the ejection port open. Same design language: dark graphite with orange accents, chunky readable near-future shapes. Neutral flat lighting, plain light gray background, flat colors, game asset reference, no text, no labels.
+```
+
 ## I. Tekstury i paczki tekstur
 
 Kierunek z GDD (rozdz. 5): **prawie bez tekstur**. Płaskie kolory z palety, trim sheety na detal, a klimat
