@@ -289,8 +289,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			_set_mouse_captured(true)
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("pause") and not Platform.is_mobile:
-		_set_mouse_captured(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED)
 
 
 func _physics_process(delta: float) -> void:
@@ -298,6 +296,8 @@ func _physics_process(delta: float) -> void:
 	# Spowolnienie czasu (ultimate): świat zwalnia, gracz żyje w tempie rzeczywistym.
 	var time_mult: float = ultimate.get_player_time_mult()
 	delta *= time_mult
+	if DevCheats.infinite_gas:
+		gas = gas_max
 	var look: Vector2 = Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look != Vector2.ZERO:
 		add_look_input(look * gamepad_look_speed * _sensitivity_mult() * delta)
@@ -399,7 +399,10 @@ func _physics_process(delta: float) -> void:
 		_safe_position = global_position
 	_update_camera_effects(delta)
 	if global_position.y < fall_death_y and health.is_alive():
-		health.kill()
+		if DevCheats.god_mode:
+			teleport_to(Transform3D(global_basis, _safe_position + Vector3.UP * 0.5))
+		else:
+			health.kill()
 
 
 func get_hooks() -> Array[GrappleHook]:
@@ -596,7 +599,7 @@ func end_lunge() -> void:
 
 
 func take_damage(amount: float, from: Vector3, source: Node3D = null) -> void:
-	if not health.is_alive() or ultimate.is_invulnerable():
+	if not health.is_alive() or ultimate.is_invulnerable() or DevCheats.god_mode:
 		return
 	var original: float = amount
 	amount = current_weapon.filter_damage(amount, from, source)
@@ -678,6 +681,38 @@ func respawn() -> void:
 	psi.reset()
 	_trauma = 0.0
 	_recoil_pending = Vector2.ZERO
+
+
+# --- Dev / cheats (panel trybu deweloperskiego) ----------------------------------
+
+## Punkt odrodzenia w bazie oporu (bez kryjówek).
+func get_base_spawn() -> Transform3D:
+	return _spawn_transform
+
+
+## Przenosi gracza w miejsce `target`: puszcza linki, zeruje prędkość i ruchy specjalne (bez leczenia).
+func teleport_to(target: Transform3D) -> void:
+	for hook: GrappleHook in get_hooks():
+		hook.release()
+	global_transform = target
+	_safe_position = target.origin
+	velocity = Vector3.ZERO
+	_mantling = false
+	_wall_running = false
+	_wall_walking = false
+	_lunge_time = 0.0
+	_slide_left = 0.0
+	_pounding = false
+	_parkour_left = 0.0
+
+
+## Pełne zdrowie, tarcza i gaz (tylko żywy gracz).
+func restore_full() -> void:
+	if not health.is_alive():
+		return
+	health.heal(health.max_health)
+	shield.restore(shield.data.capacity)
+	gas = gas_max
 
 
 ## Sprawdza, czy można wejść na krawędź: przy lince blisko kotwicy albo przy ścianie z wciśniętym „do przodu”.

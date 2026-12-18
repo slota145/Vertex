@@ -483,6 +483,14 @@ func alert() -> void:
 		_alert()
 
 
+# --- Dev / cheats ------------------------------------------------------------
+
+## Natychmiastowe zniszczenie (tryb deweloperski) zwykłą drogą obrażeń: łup, XP i ładunek ultimate jak zawsze.
+func kill_instantly() -> void:
+	if is_alive():
+		apply_push(Vector3.ZERO, 0.0, get_health() + 1.0)
+
+
 # --- wspólna logika ---------------------------------------------------------
 
 func _find_player() -> bool:
@@ -499,8 +507,9 @@ func _alert() -> void:
 
 
 ## Gracz w bazie oporu albo martwy: maszyny go nie widzą i nie gonią (baza = bezpieczna strefa).
+## Tryb deweloperski: `DevCheats.enemies_blind` = gracz niewidzialny wszędzie.
 func _player_safe() -> bool:
-	return Inventory.in_base or not _player.health.is_alive()
+	return Inventory.in_base or not _player.health.is_alive() or DevCheats.enemies_blind
 
 
 ## Wróg traci gracza: przestaje strzelać i wraca do zwykłego zachowania.

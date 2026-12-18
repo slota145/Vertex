@@ -176,6 +176,9 @@ func _draw() -> void:
 	_draw_boss_bar()
 	_text(Vector2(24, 40), "FPS %d" % Engine.get_frames_per_second(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20,
 			COLOR_TEXT)
+	if DevCheats.any_active():
+		_text(Vector2(40, 232.0) if Platform.is_mobile else Vector2(24, 66), "DEV · " + DevCheats.get_summary(),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.4))
 
 
 ## Promienie przy brzegach ekranu w szybkim locie, zbiegające się w punkcie, do którego lecimy.

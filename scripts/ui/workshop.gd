@@ -60,6 +60,7 @@ var _refresh_queued: bool = false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(PauseMenu.MODAL_GROUP)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	_build()
@@ -70,6 +71,9 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	# Menu pauzy (albo inne okno) jest na wierzchu: okno bazy nie reaguje.
+	if not is_open and PauseMenu.is_modal_open(get_tree(), self):
+		return
 	if Input.is_action_just_pressed("interact"):
 		if is_open:
 			close()

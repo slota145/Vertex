@@ -21,7 +21,7 @@ godot -- --mobile                 # odpal na PC w trybie mobilnym (Platform.is_m
 
 # Zrzuty ekranu bez edytora (software rendering, wolne, ale działa w kontenerze):
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --resolution 1920x1080 \
-    res://tools/capture/screenshot.tscn -- --out=/katalog [--mobile]
+    res://tools/capture/screenshot.tscn -- --out=/katalog [--mobile] [--quick | --pause-menu]   # --pause-menu: menu pauzy, panel DEV, znacznik w HUD
 # Broń w dłoni (biodro, seria, celowanie, zaczep zamka, przeładowanie; --quick = tylko biodro i celowanie):
 xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --resolution 1920x1080 --fixed-fps 60 \
     res://tools/capture/viewmodel.tscn -- --out=/katalog [--quick]
@@ -81,7 +81,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, test_arsenal — bronie od startu, slot 4 = pistolet, zakup DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, test_arsenal — bronie od startu, slot 4 = pistolet, zakup DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis, test_dev_menu — menu pauzy pod Esc (nie przy oknie bazy), kody trybu deweloperskiego, zasoby i moduły do schowka, odblokowania, zabicie wrogów w pobliżu, tempo gry, reset flag)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), textures/ (obróbka tekstur), klucz debug Androida
@@ -93,7 +93,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, pistolet, DM-5, SR-9, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, pistolet, DM-5, SR-9, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate), menu pauzy z trybem deweloperskim
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
@@ -523,6 +523,23 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   Cięcia i meteor: `is_invulnerable()` (`Player.take_damage`). `blocks_weapon()` = broń bez `tick`.
   HUD: `_draw_ultimate` (pasek/slot), `_draw_ultimate_effects`, `_draw_marks`; dotyk: przycisk ULT; ROZWÓJ:
   przycisk „WYBIERZ JAKO ULTIMATE”.
+- **Menu pauzy** = `PauseMenu` (`scenes/ui/pause_menu.tscn`, `scripts/ui/pause_menu.gd`, węzeł `%PauseMenu` w `UI` miasta):
+  akcja `pause` (Esc, na dotyku przycisk „II” u góry) otwiera je, pauzuje drzewo i zwalnia mysz (jak okno bazy,
+  `PROCESS_MODE_ALWAYS`); Esc/WZNÓW zamyka i łapie mysz. Okna modalne są w grupie `PauseMenu.MODAL_GROUP`
+  (właściwość `is_open`, `PauseMenu.is_modal_open(tree, except)`): przy otwartym oknie bazy Esc zamyka okno bazy,
+  a menu się nie otwiera (`process_priority = -10`: menu sprawdza Esc przed warsztatem), a spod menu nie otwiera
+  się okno bazy. Esc na stronie trybu deweloperskiego wraca do strony głównej. WYJDŹ DO PULPITU = zapis
+  (gdy `Inventory.autosave`) + `quit()`. `Player` nie przełącza już myszy na Esc (kliknięcie w grę dalej ją łapie).
+- **Tryb deweloperski** = `DevPanel` (`scripts/ui/dev_panel.gd`, strona menu pauzy; ukrywa go
+  `DevCheats.DEV_MENU_ENABLED`). Flagi w `DevCheats` (`scripts/core/dev_cheats.gd`, statyczne, bez autoloadu i zapisu,
+  `reset()` w `PauseMenu._ready`, czyli przy każdym starcie poziomu): `god_mode` (`Player.take_damage` nic nie robi,
+  upadek pod `fall_death_y` = `teleport_to` bezpiecznej pozycji), `infinite_gas` (`Player._physics_process`),
+  `infinite_psi` (`PsiAbilities.tick`), `enemies_blind` (`Enemy._player_safe`). Tempo gry: `Fx.set_game_speed()`
+  (mnożnik na spowolnienie: `Engine.time_scale = slow_motion × game_speed`, Martwe oko i ultimate go nie kasują).
+  Akcje idą przez sekcje „Dev / cheats”: `Inventory.dev_*` (kredyty, złom, przepustki **do schowka**, wpływy do
+  następnego poziomu, `dev_add_levels` = XP na poziomy/punkty, amunicja, apteczki i kanistry, `dev_add_stash_mod(kind,
+  slot, rarity_id)`, bronie, kryjówki, projekty, `dev_reset_progress`), `Player.restore_full/teleport_to/get_base_spawn`,
+  `Enemy.kill_instantly()` (zwykłe obrażenia: łup i XP). HUD: znacznik „DEV · …” pod FPS, gdy `DevCheats.any_active()`.
 - **Amunicja żyje w `Inventory.ammo`** (zapisywana, limit `get_ammo_cap()`, nie przepada po śmierci);
   naboje do strzelby w `Inventory.shells` (`get_shell_cap()`, `add_shells`, `buy_shell_*`, ulepszenie `shell_belt`);
   naboje do SR-9 w `Inventory.sniper_ammo` (`get_sniper_cap()`, `add_sniper_ammo`, `buy_sniper_*`, zapis „sniper_ammo”;
@@ -586,7 +603,7 @@ Silnik fizyki: **Jolt**. 60 ticków/s.
 ## Input (zdefiniowane w `project.godot`)
 
 `move_forward/back/left/right`, `look_left/right/up/down` (gamepad), `jump`, `sprint`, `crouch`,
-`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..4` (1/3 = bronie główne z zestawu, 2 = katana, 4 = pistolet; pad: wiosło P1, poza tym krzyżak lewo/prawo), `inventory`, `pause`,
+`fire`, `aim`, `reload`, `interact` (F), `grapple_left` (Q / LB), `grapple_right` (E / RB), `weapon_next/prev`, `weapon_slot_1..4` (1/3 = bronie główne z zestawu, 2 = katana, 4 = pistolet; pad: wiosło P1, poza tym krzyżak lewo/prawo), `inventory`, `pause` (Esc: menu pauzy albo zamknięcie okna bazy),
 `use_medkit` (H / krzyżak góra), `use_gas_can` (G / krzyżak dół), `ability_1` (Z / prawa gałka),
 `ability_2` (X / przycisk „share”/misc), `ultimate` (V / View-Back; `inventory` ma już tylko Tab/I).
 Klawiatura+mysz i gamepad. Rozglądanie myszą obsługujemy w kodzie (`InputEventMouseMotion`).

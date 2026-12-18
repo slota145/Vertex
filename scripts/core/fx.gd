@@ -77,6 +77,9 @@ static var _batch_hits: int = 0
 static var _flash_texture: Texture2D
 ## Bazowe tempo czasu (spowolnienie, np. Martwe oko); hitstop wraca do niego, a nie do 1.
 static var _slow_scale: float = 1.0
+## Tempo gry z trybu deweloperskiego (`DevPanel`): mnoży spowolnienie, więc Martwe oko i ultimate
+## (które wracają do 1) go nie kasują.
+static var _game_speed: float = 1.0
 static var _hitstops: int = 0
 
 
@@ -271,24 +274,39 @@ static func flash_light(position: Vector3, color: Color, energy: float = 4.0, li
 static func hitstop(duration: float = 0.06, time_scale: float = 0.05) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	_hitstops += 1
-	Engine.time_scale = minf(time_scale, _slow_scale)
+	Engine.time_scale = minf(time_scale, _get_time_scale())
 	await tree.create_timer(duration, true, false, true).timeout
 	_hitstops -= 1
 	if _hitstops <= 0:
 		_hitstops = 0
-		Engine.time_scale = _slow_scale
+		Engine.time_scale = _get_time_scale()
 
 
 ## Spowolnienie świata (1 = normalnie): tempo czasu i lekko obniżony dźwięk.
 static func set_slow_motion(scale: float) -> void:
 	_slow_scale = clampf(scale, 0.01, 1.0)
 	if _hitstops == 0:
-		Engine.time_scale = _slow_scale
+		Engine.time_scale = _get_time_scale()
 	AudioServer.playback_speed_scale = lerpf(1.0, _slow_scale, 0.5)
 
 
 static func get_slow_motion() -> float:
 	return _slow_scale
+
+
+## Tempo gry (tryb deweloperski, 1 = normalnie): mnożnik nałożony na spowolnienie.
+static func set_game_speed(speed: float) -> void:
+	_game_speed = clampf(speed, 0.05, 4.0)
+	if _hitstops == 0:
+		Engine.time_scale = _get_time_scale()
+
+
+static func get_game_speed() -> float:
+	return _game_speed
+
+
+static func _get_time_scale() -> float:
+	return _slow_scale * _game_speed
 
 
 ## Zamienia węzeł wizualny w fizyczny złom: dostaje bryłę, impuls i znika po chwili.

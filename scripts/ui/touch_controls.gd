@@ -82,6 +82,8 @@ func _ready() -> void:
 	var ult: TouchButton = _add_button(&"ultimate", "ULT", Vector2(1, 1), Vector2(-400, -720), 55.0, false)
 	ult.enabled_check = func() -> bool: return Inventory.get_ultimate() != &""
 	Inventory.skills_changed.connect(queue_redraw)
+	# Menu pauzy (jak Esc): mały przycisk u góry, obok licznika amunicji.
+	_add_button(&"pause", "II", Vector2(1, 0), Vector2(-330, 64), 40.0, false)
 
 
 func _process(_delta: float) -> void:
