@@ -1,10 +1,11 @@
 class_name ShopPanel
 extends HBoxContainer
-## Zakładka HANDLARZ w oknie bazy: kupno (amunicja, apteczki, kanistry, ulepszenia, moduły)
+## Zakładka HANDLARZ w oknie bazy: kupno (amunicja, apteczki, kanistry, bronie na stałe, ulepszenia, moduły)
 ## i sprzedaż (złom, moduły ze schowka). Płaci się kredytami ze schowka.
 ## W kryjówce (`supplies_only`) tylko zaopatrzenie: amunicja, apteczki, kanistry.
 
 const COLOR_UPGRADE := Color(0.55, 0.8, 1.0)
+const COLOR_WEAPON := Color(1.0, 0.82, 0.45)
 const SCRAP_BATCH: int = 10
 
 var _buy_list: VBoxContainer
@@ -38,6 +39,7 @@ func _ready() -> void:
 	Inventory.shop_changed.connect(_queue_refresh)
 	Inventory.ammo_changed.connect(func(_a: int) -> void: _queue_refresh())
 	Inventory.shells_changed.connect(func(_a: int) -> void: _queue_refresh())
+	Inventory.sniper_ammo_changed.connect(func(_a: int) -> void: _queue_refresh())
 	visibility_changed.connect(_queue_refresh)
 
 
@@ -77,6 +79,12 @@ func _build_buy() -> void:
 			shop.shell_pack_price, Color.WHITE, shells_full, Inventory.buy_shell_pack)
 	_offer(_buy_list, "UZUPEŁNIJ NABOJE DO PEŁNA (+%d)" % (shell_cap - Inventory.shells),
 			Inventory.get_shell_fill_price(), Color.WHITE, shells_full, Inventory.buy_shell_fill)
+	var sniper_cap: int = Inventory.get_sniper_cap()
+	var sniper_full: bool = Inventory.sniper_ammo >= sniper_cap
+	_offer(_buy_list, "NABOJE DO SR-9 +%d   (zapas %d/%d)" % [shop.sniper_pack_size, Inventory.sniper_ammo, sniper_cap],
+			shop.sniper_pack_price, Color.WHITE, sniper_full, Inventory.buy_sniper_pack)
+	_offer(_buy_list, "UZUPEŁNIJ NABOJE DO SR-9 DO PEŁNA (+%d)" % (sniper_cap - Inventory.sniper_ammo),
+			Inventory.get_sniper_fill_price(), Color.WHITE, sniper_full, Inventory.buy_sniper_fill)
 	_offer(_buy_list, "APTECZKA — leczy %d HP, klawisz [H]   (masz %d/%d)" % [
 			roundi(shop.medkit_heal), Inventory.medkits, shop.max_consumables],
 			shop.medkit_price, Color.WHITE, Inventory.medkits >= shop.max_consumables, Inventory.buy_medkit)
@@ -87,6 +95,16 @@ func _build_buy() -> void:
 		_buy_list.add_child(UiStyle.make_label("Kredyty ze schowka (KREDYTY: %d). Ulepszenia, moduły i skup — u handlarza w bazie."
 				% credits, UiStyle.COLOR_DIM))
 		return
+
+	_section(_buy_list, "BROŃ (na stałe; zestaw wybierasz w zakładce ARSENAŁ)")
+	for weapon: ShopWeaponData in shop.weapons:
+		var title: String = "%s\n%s" % [weapon.title.to_upper(), weapon.description]
+		if Inventory.owns_weapon(weapon.kind):
+			var owned: Button = UiStyle.make_button(title + "\nKUPIONA", COLOR_WEAPON)
+			owned.disabled = true
+			_buy_list.add_child(owned)
+		else:
+			_offer(_buy_list, title, weapon.price, COLOR_WEAPON, false, Inventory.buy_weapon.bind(weapon.kind))
 
 	_section(_buy_list, "ULEPSZENIA (na stałe)")
 	for upgrade: ShopUpgradeData in shop.upgrades:
@@ -152,7 +170,8 @@ func _sale(list: VBoxContainer, text: String, price: int, color: Color, blocked:
 
 
 func _mod_text(mod: ModItem, catalog: LootCatalog) -> String:
-	return "%s\n%s" % [mod.get_display_name(catalog), ", ".join(mod.get_affix_lines())]
+	return "%s · %s\n%s" % [catalog.get_kind_name(mod.weapon_kind), mod.get_display_name(catalog),
+			", ".join(mod.get_affix_lines())]
 
 
 func _clear(list: VBoxContainer) -> void:

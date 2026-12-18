@@ -1,10 +1,11 @@
 class_name WeaponData
 extends Resource
-## Statystyki broni palnej (karabin, strzelba). Moduły modyfikują kopię tego zasobu.
+## Statystyki broni palnej (karabin, strzelba, pistolet, DM-5, SR-9). Moduły modyfikują kopię tego zasobu.
 
 @export var display_name: String = "AR-7"
 @export var damage: float = 14.0
 @export var fire_rate_rpm: float = 620.0
+## false = półautomat: jeden strzał na wciśnięcie (odstęp nie krótszy niż 60 / `fire_rate_rpm`).
 @export var automatic: bool = true
 @export var magazine_size: int = 30
 @export var reload_time: float = 1.5
@@ -13,8 +14,12 @@ extends Resource
 @export var max_range: float = 220.0
 ## Siła wybicia odstrzelonych części.
 @export var impact_force: float = 4.0
-## Rodzaj amunicji z `Inventory`: &"rifle" (naboje karabinowe) albo &"shells" (śrut).
+## Rodzaj amunicji z `Inventory`: &"rifle" (naboje karabinowe), &"shells" (śrut) albo &"sniper" (SR-9).
 @export var ammo_type: StringName = &"rifle"
+## Zapas bez limitu (pistolet): liczy się tylko magazynek, broń nie bierze nic z `Inventory`.
+@export var unlimited_reserve: bool = false
+## Mnożnik obrażeń w strefę krytyczną (głowa, sensor, rdzeń) ponad mnożnik samej części.
+@export var crit_mult: float = 1.0
 ## Śruciny na strzał (każda to osobny promień z `damage`).
 @export var pellets: int = 1
 ## Przeładowanie po jednym naboju (`reload_time` = czas na nabój); strzał przerywa przeładowanie.

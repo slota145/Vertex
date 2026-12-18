@@ -4,10 +4,12 @@ extends RefCounted
 
 
 ## Losuje moduł. `kind` / `slot` puste = losowe, `rarity` null = losowa.
+## `kinds` = rodzaje do losowania (puste = wszystkie z katalogu), np. bez broni jeszcze niekupionych.
 static func roll(rng: RandomNumberGenerator, catalog: LootCatalog, kind: StringName = &"",
-		slot: StringName = &"", rarity: RarityData = null) -> ModItem:
+		slot: StringName = &"", rarity: RarityData = null, kinds: PackedStringArray = PackedStringArray()) -> ModItem:
 	var item := ModItem.new()
-	var kinds: Array = catalog.weapon_slots.keys()
+	if kinds.is_empty():
+		kinds = PackedStringArray(catalog.weapon_slots.keys())
 	item.weapon_kind = kind if kind != &"" else StringName(str(kinds[rng.randi() % kinds.size()]))
 	var slots: PackedStringArray = catalog.get_slots(item.weapon_kind)
 	item.slot = slot if slot != &"" else StringName(slots[rng.randi() % slots.size()])

@@ -7,11 +7,28 @@ extends Enemy
 ## Z siecią patrolową (`PatrolNetwork`, daje ją miasto) chodzi po dachach, kładkach i schodach, a po
 ## wykryciu gracza biegnie do osłony od jego strony: za niską kuca i wstaje do serii, zza wysokiej
 ## wychyla się w bok. Bez sieci tylko stoi i przesuwa się w `patrol_bounds`.
-## Ciało budowane w kodzie (prototyp, do czasu modeli z Blendera).
+## Ciało = model `guard.glb` (`tools/blender/build_guard.py`): człony z originami w stawach, pozy (chód, bieg,
+## kucanie, celowanie, odrzut broni, zachwianie) liczy `_animate` przez IK nóg i rąk.
 
 enum State { PATROL, MOVE_TO_COVER, HIDE, PEEK, EXPOSED }
 
-const LEG_HEIGHT: float = 0.9
+const MODEL_PATH: String = "res://assets/models/enemies/guard.glb"
+## Jasny pancerz (koncept E1); elita zostaje złota.
+const COLOR_ARMOR := Color(0.8, 0.82, 0.85)
+## Wysokość originu miednicy w spoczynku i w przyklęku, wysokość kostki.
+const REST_PELVIS_Y: float = 0.94
+const CROUCH_PELVIS_Y: float = 0.5
+const ANKLE_Y: float = 0.1
+## Pozy broni w układzie tułowia (origin = środek chwytu prawej dłoni, lufa = -Z): nisko w patrolu,
+## jedną ręką przy biegu, w górę za osłoną.
+const RIFLE_LOW := Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, -0.45), Vector3(0.14, 0.03, -0.26))
+const RIFLE_RUN := Transform3D(Basis(Vector3.UP, 0.1) * Basis(Vector3.RIGHT, -1.05), Vector3(0.3, -0.08, -0.06))
+const RIFLE_HIDE := Transform3D(Basis(Vector3.UP, 0.45) * Basis(Vector3.RIGHT, 1.15) * Basis(Vector3.BACK, -0.3),
+		Vector3(0.1, 0.1, -0.2))
+## Kolba przy celowaniu: przesunięcie od barku (układ tułowia).
+const SHOULDER_POCKET := Vector3(-0.07, -0.07, -0.03)
+## Środek pięści względem nadgarstka (dłoń w spoczynku zwisa w dół).
+const PALM_OFFSET := Vector3(0.0, -0.065, 0.0)
 
 @export_group("Parts")
 @export var head_health: float = 45.0
@@ -60,11 +77,32 @@ var _was_firing: bool = false
 var _network_checked: bool = false
 var _cover_retry: float = 0.0
 
+## Ułożenie dłoni na broni (w układzie broni): prawa na chwycie, lewa pod łożem dłonią do góry.
+static var _hand_r_grip: Basis = EnemyLimbIK.aim(Vector3.DOWN, Vector3.LEFT, Vector3(0.0, -0.35, -1.0).normalized(), Vector3.LEFT)
+static var _hand_l_grip: Basis = EnemyLimbIK.aim(Vector3.DOWN, Vector3.RIGHT, Vector3(0.15, 0.0, -1.0).normalized(), Vector3.UP)
+
+## Człony modelu: nazwa -> węzeł, część, staw w spoczynku (układ wroga).
+var _nodes: Dictionary = {}
+var _node_part: Dictionary = {}
+var _rest: Dictionary = {}
+var _gait: float = 0.0
+var _run_w: float = 0.0
+var _aim_w: float = 0.0
+var _hide_w: float = 0.0
+var _recoil: float = 0.0
+var _prev_burst: int = 0
+## Zachwianie: kierunek (układ wroga) × siła.
+var _flinch: Vector3 = Vector3.ZERO
+var _aim_dir: Vector3 = Vector3.FORWARD
+var _rifle_pose: Transform3D = Transform3D.IDENTITY
+var _rifle_pose_set: bool = false
+
 
 func _physics_process(delta: float) -> void:
 	if _dead or not _find_player():
 		return
 	if _update_knockback(delta):
+		_animate(delta)
 		return
 	if network == null and not _network_checked:
 		_try_join_network()
@@ -88,6 +126,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 	move_and_slide()
+	_animate(delta)
 
 
 ## Podłącza strażnika do sieci patrolowej (miasto woła po jej zbudowaniu; strażnicy ze zleceń sami).
@@ -139,6 +178,18 @@ func _can_fire() -> bool:
 	if not super._can_fire():
 		return false
 	return network == null or state == State.PEEK or state == State.EXPOSED
+
+
+func on_part_hit(part: EnemyPart, result: HitResult, normal: Vector3, impulse: Vector3) -> void:
+	super(part, result, normal, impulse)
+	if is_alive():
+		var dir: Vector3 = impulse if impulse.length_squared() > 0.01 else -normal
+		_add_flinch(dir, clampf(result.damage / 40.0, 0.12, 0.7) + (0.5 if result.part_destroyed else 0.0))
+
+
+func on_parried(stagger: float) -> void:
+	super(stagger)
+	_add_flinch(global_basis.z, 1.0)
 
 
 func _on_part_broken(part: EnemyPart) -> void:
@@ -388,18 +439,12 @@ func _can_see_player_from(eye: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-## Kucanie: tułów i głowa zjeżdżają w dół, nogi się skracają (ciało zostaje nad dachem).
+## Kucanie: strefy trafień zjeżdżają w dół o `crouch_depth`, a model przyklęka i garbi się (`_animate`).
 func _update_crouch(delta: float) -> void:
 	_crouch = move_toward(_crouch, _crouch_target, delta * 4.0)
 	if _rig == null:
 		return
-	var drop: float = crouch_depth * _crouch
-	_rig.position.y = -drop
-	var legs: EnemyPart = get_part(&"legs")
-	if legs != null and not legs.destroyed and legs.visual != null:
-		var squash: float = (LEG_HEIGHT - drop) / LEG_HEIGHT
-		legs.visual.scale.y = squash
-		legs.visual.position.y = drop - LEG_HEIGHT * 0.5 * (1.0 - squash)
+	_rig.position.y = -crouch_depth * _crouch
 
 
 func _face_direction(dir: Vector3, delta: float) -> void:
@@ -442,32 +487,281 @@ func _inside_bounds(point: Vector3) -> bool:
 	return point.x > min_p.x and point.x < max_p.x and point.z > min_p.z and point.z < max_p.z
 
 
+
+
 func _build_body() -> void:
 	var dark: StandardMaterial3D = _material(COLOR_DARK)
+	var model: Node3D = _load_model(MODEL_PATH)
+	_nodes.clear()
+	_node_part.clear()
 
 	var legs: EnemyPart = _add_part(&"legs", Vector3(0, 0.45, 0), Vector3(0.5, 0.9, 0.32), 0.75, false, -1.0)
-	_add_mesh(legs, Vector3(0.17, 0.85, 0.2), Vector3(-0.14, -0.02, 0), legs.flash_material)
-	_add_mesh(legs, Vector3(0.17, 0.85, 0.2), Vector3(0.14, -0.02, 0), legs.flash_material)
-	_add_mesh(legs, Vector3(0.44, 0.14, 0.26), Vector3(0, 0.4, 0), dark)
-
 	var torso: EnemyPart = _add_part(&"torso", Vector3(0, 1.2, 0), Vector3(0.62, 0.62, 0.4), 1.0, false, -1.0)
-	_add_mesh(torso, Vector3(0.62, 0.58, 0.38), Vector3.ZERO, torso.flash_material)
-	_add_mesh(torso, Vector3(0.3, 0.2, 0.06), Vector3(0, 0.08, -0.2), dark)
-	_add_mesh(torso, Vector3(0.18, 0.04, 0.02), Vector3(0, 0.08, -0.235), _eye_material)
-	_add_mesh(torso, Vector3(0.36, 0.3, 0.12), Vector3(0, 0.05, 0.24), dark)
-
 	var head: EnemyPart = _add_part(&"head", Vector3(0, 1.67, 0), Vector3(0.32, 0.28, 0.32), 2.2, true, head_health)
-	_add_mesh(head, Vector3(0.3, 0.26, 0.3), Vector3.ZERO, head.flash_material)
-	_add_mesh(head, Vector3(0.24, 0.06, 0.02), Vector3(0, 0.02, -0.155), _eye_material)
-	_add_mesh(head, Vector3(0.04, 0.22, 0.04), Vector3(0.1, 0.2, 0.06), dark)
-
 	var arm_l: EnemyPart = _add_part(&"arm_l", Vector3(-0.43, 1.18, 0), Vector3(0.18, 0.64, 0.2), 0.8, false, arm_health)
-	_add_mesh(arm_l, Vector3(0.16, 0.62, 0.18), Vector3.ZERO, arm_l.flash_material)
-
 	var arm_r: EnemyPart = _add_part(&"arm_r", Vector3(0.42, 1.28, -0.3), Vector3(0.2, 0.22, 0.8), 0.8, false, arm_health)
-	_add_mesh(arm_r, Vector3(0.16, 0.16, 0.45), Vector3(0, 0, 0.1), arm_r.flash_material)
-	_add_mesh(arm_r, Vector3(0.1, 0.14, 0.45), Vector3(0, -0.02, -0.2), dark)
-	_add_mesh(arm_r, Vector3(0.11, 0.03, 0.2), Vector3(0, 0.06, -0.2), _eye_material)
-	_muzzle = Node3D.new()
-	_muzzle.position = Vector3(0, -0.02, -0.45)
-	arm_r.visual.add_child(_muzzle)
+	for part: EnemyPart in [legs, torso, head, arm_l, arm_r]:
+		if not is_elite:
+			part.flash_material.albedo_color = COLOR_ARMOR
+		_attach(model, String(part.part_name), part, dark)
+	_attach(model, "rifle", arm_r, dark)
+	_muzzle = _nodes.get(&"muzzle") as Node3D
+	if _muzzle == null:
+		_muzzle = Node3D.new()
+		_muzzle.position = Vector3(0, -0.02, -0.45)
+		arm_r.visual.add_child(_muzzle)
+	if model != null:
+		model.free()
+	_reset_animation()
+	_animate(0.0)
+
+
+## Przenosi węzeł modelu do części i zapamiętuje jego człony (i znaczniki) z pozycjami spoczynkowymi.
+func _attach(model: Node3D, node_name: String, part: EnemyPart, dark: Material) -> void:
+	var node: Node3D = _attach_model_node(model, node_name, part, dark)
+	if node == null:
+		return
+	_collect(node, part, part.position + node.transform.origin)
+
+
+func _collect(node: Node3D, part: EnemyPart, pivot: Vector3) -> void:
+	var key := StringName(node.name)
+	_nodes[key] = node
+	_node_part[key] = part
+	_rest[key] = pivot
+	for child: Node in node.get_children():
+		var child_3d := child as Node3D
+		if child_3d != null:
+			_collect(child_3d, part, pivot + child_3d.transform.origin)
+
+
+# --- animacja ---------------------------------------------------------------
+# Pozy liczone w układzie wroga (metry, stopy = 0, przód = -Z), potem przeliczane na układ rodzica węzła.
+# Miednica -> tułów -> głowa i barki (FK), nogi i ręce przez IK do stóp i chwytów broni (`EnemyLimbIK`).
+
+func _reset_animation() -> void:
+	_gait = 0.0
+	_recoil = 0.0
+	_flinch = Vector3.ZERO
+	_aim_w = 0.0
+	_hide_w = 0.0
+	_run_w = 0.0
+	_prev_burst = 0
+	_rifle_pose = Transform3D.IDENTITY
+	_rifle_pose_set = false
+	_aim_dir = Vector3.FORWARD
+
+
+## Wołane co klatkę fizyki (też w locie po odrzucie). `delta` = 0 ustawia pozę od razu.
+func _animate(delta: float) -> void:
+	var pelvis: Node3D = _nodes.get(&"legs") as Node3D
+	if pelvis == null or _dead:
+		return
+	var k: float = 1.0 if delta <= 0.0 else 1.0 - exp(-10.0 * delta)
+	var local_vel: Vector3 = global_basis.inverse() * velocity if is_inside_tree() else Vector3.ZERO
+	local_vel.y = 0.0
+	var speed: float = local_vel.length()
+	var airborne: bool = is_inside_tree() and not is_on_floor() and (is_stunned() or _held)
+	var move_w: float = clampf(speed / 0.8, 0.0, 1.0)
+	_run_w = lerpf(_run_w, clampf((speed - 2.4) / 1.8, 0.0, 1.0), k)
+	var aiming: bool = _is_firing() or (is_alert and is_armed and (network == null or state == State.PEEK
+			or state == State.EXPOSED))
+	_aim_w = lerpf(_aim_w, 1.0 if aiming and not airborne else 0.0, 1.0 if delta <= 0.0 else 1.0 - exp(-8.0 * delta))
+	_hide_w = lerpf(_hide_w, 1.0 if state == State.HIDE and is_alert else 0.0, k)
+	var crouch: float = _crouch
+	if _burst_left < _prev_burst:
+		_recoil = 1.0
+	_prev_burst = _burst_left
+	_recoil = move_toward(_recoil, 0.0, delta * 7.0)
+	_flinch = _flinch.move_toward(Vector3.ZERO, delta * (1.6 if (is_stunned() or _held) else 3.2))
+	if is_stunned() or _held:
+		_flinch = _flinch.normalized() * maxf(_flinch.length(), 0.8) if _flinch.length_squared() > 0.01 else Vector3.BACK * 0.8
+	var cycle: float = lerpf(1.15, 1.9, _run_w)
+	_gait = fmod(_gait + speed * delta / cycle * TAU, TAU)
+	var flinch_back: float = _flinch.z
+	var flinch_side: float = _flinch.x
+
+	# miednica
+	var bob: float = move_w * (0.012 + 0.025 * _run_w) * (0.5 - 0.5 * cos(2.0 * _gait))
+	var stand_y: float = REST_PELVIS_Y - 0.025 * move_w - 0.045 * _run_w - 0.035 * _aim_w - bob
+	var pelvis_pos := Vector3(flinch_side * 0.06, lerpf(stand_y, CROUCH_PELVIS_Y, crouch), flinch_back * 0.06)
+	var pelvis_yaw: float = sin(_gait) * 0.1 * move_w - 0.25 * _aim_w * (1.0 - crouch)
+	var pelvis_x := Transform3D(EnemyLimbIK.ypr(pelvis_yaw, -0.25 * crouch, -flinch_side * 0.08), pelvis_pos)
+
+	# tułów i głowa
+	var lean: float = 0.05 * move_w + 0.24 * _run_w + 0.55 * crouch + 0.04 * _aim_w - flinch_back * 0.6
+	var torso_yaw: float = -sin(_gait) * 0.14 * move_w * (1.0 - _aim_w) + 0.25 * _aim_w * (1.0 - crouch)
+	var torso_x: Transform3D = pelvis_x * Transform3D(EnemyLimbIK.ypr(torso_yaw, -lean, -flinch_side * 0.45),
+			_rest[&"torso"] - _rest[&"legs"])
+	var head_pitch: float = lean * 0.75 + 0.1 * _aim_w + flinch_back * 0.5
+	var head_x: Transform3D = torso_x * Transform3D(EnemyLimbIK.ypr(-torso_yaw * 0.6, head_pitch, flinch_side * 0.4),
+			_rest[&"head"] - _rest[&"torso"])
+	_place(&"legs", pelvis_x)
+	_place(&"torso", torso_x)
+	_place(&"head", head_x)
+
+	_animate_legs(pelvis_x, local_vel, speed, move_w, crouch, airborne)
+	_animate_arms(torso_x, delta, k, crouch)
+
+
+func _animate_legs(pelvis_x: Transform3D, local_vel: Vector3, speed: float, move_w: float, crouch: float,
+		airborne: bool) -> void:
+	var dir: Vector3 = local_vel / speed if speed > 0.05 else Vector3.ZERO
+	var stance: float = lerpf(0.6, 0.42, _run_w)
+	var half: float = minf(lerpf(1.15, 1.9, _run_w) * stance * 0.5, 0.33)
+	var lift: float = lerpf(0.08, 0.16, _run_w)
+	for i: int in 2:
+		var side: float = -1.0 if i == 0 else 1.0
+		var tag: String = "l" if i == 0 else "r"
+		var thigh := StringName("thigh_" + tag)
+		if not _nodes.has(thigh):
+			continue
+		var base := Vector3(0.13 * side, ANKLE_Y, -0.035 * side)
+		base = base.lerp(Vector3(0.17 * side, ANKLE_Y, 0.18 if side > 0.0 else -0.2), _aim_w * (1.0 - crouch))
+		var foot_pitch: float = 0.0
+		if side > 0.0:
+			base = base.lerp(Vector3(0.14, 0.13, 0.4), crouch)
+			foot_pitch = -0.55 * crouch
+		else:
+			base = base.lerp(Vector3(-0.15, ANKLE_Y, -0.3), crouch)
+		var t: float = fmod(_gait + (0.0 if i == 0 else PI), TAU) / TAU
+		var offset: float
+		var up: float = 0.0
+		if t < stance:
+			offset = lerpf(half, -half, t / stance)
+		else:
+			var u: float = (t - stance) / (1.0 - stance)
+			offset = lerpf(-half, half, smoothstep(0.0, 1.0, u))
+			up = sin(u * PI) * lift
+			foot_pitch += sin(u * PI) * 0.35 * move_w
+		var ankle: Vector3 = base + (dir * offset + Vector3.UP * up) * move_w * (1.0 - crouch)
+		var hip: Vector3 = pelvis_x * (_rest[thigh] - _rest[&"legs"])
+		if airborne:
+			ankle = hip + Vector3(0.02 * side, -0.68, 0.12 * side + _flinch.z * 0.2)
+		var shin := StringName("shin_" + tag)
+		var foot := StringName("foot_" + tag)
+		var l1: float = (_rest[thigh] - _rest[shin]).length()
+		var l2: float = (_rest[shin] - _rest[foot]).length()
+		var pole: Vector3 = pelvis_x.basis * Vector3(0.12 * side, 0.0, -1.0)
+		var knee: Vector3 = EnemyLimbIK.two_bone(hip, ankle, l1, l2, pole)
+		ankle = knee + (ankle - knee).normalized() * l2 if knee.distance_to(ankle) > l2 + 0.001 else ankle
+		var thigh_x: Transform3D = EnemyLimbIK.bone(hip, knee, Vector3.DOWN, Vector3.FORWARD, pole)
+		var shin_x: Transform3D = EnemyLimbIK.bone(knee, ankle, Vector3.DOWN, Vector3.FORWARD, pole)
+		var foot_x := Transform3D(Basis(Vector3.UP, pelvis_x.basis.get_euler().y * 0.5) * Basis(Vector3.RIGHT, foot_pitch), ankle)
+		_place(thigh, thigh_x, pelvis_x)
+		_place(shin, shin_x, thigh_x)
+		_place(foot, foot_x, shin_x)
+
+
+func _animate_arms(torso_x: Transform3D, delta: float, k: float, crouch: float) -> void:
+	var has_rifle: bool = _nodes.has(&"rifle") and not (_node_part[&"rifle"] as EnemyPart).destroyed
+	var shoulder_r: Vector3 = torso_x * (_rest[&"arm_r"] - _rest[&"torso"])
+	var shoulder_l: Vector3 = torso_x * (_rest[&"arm_l"] - _rest[&"torso"])
+	var rifle_x: Transform3D = torso_x
+	if has_rifle:
+		var target: Transform3D = RIFLE_LOW
+		target = EnemyLimbIK.blend(target, RIFLE_RUN, _run_w * (1.0 - _aim_w))
+		target = EnemyLimbIK.blend(target, RIFLE_HIDE, _hide_w * (1.0 - _aim_w))
+		target = EnemyLimbIK.blend(target, _aim_pose(torso_x, shoulder_r, delta), _aim_w)
+		if _flinch.length_squared() > 0.0001:
+			target = EnemyLimbIK.blend(target, RIFLE_LOW.rotated_local(Vector3.RIGHT, -0.4), minf(_flinch.length(), 1.0) * 0.6)
+		_rifle_pose = target if not _rifle_pose_set else EnemyLimbIK.blend(_rifle_pose, target, k)
+		_rifle_pose_set = true
+		rifle_x = torso_x * _rifle_pose
+		# odrzut: broń cofa się wzdłuż lufy i podbija w górę
+		rifle_x = rifle_x * Transform3D(Basis(Vector3.RIGHT, 0.09 * _recoil), Vector3(0.0, 0.0, 0.05 * _recoil))
+		_place(&"rifle", rifle_x)
+	var run_swing: float = sin(_gait) * _run_w
+	# prawa ręka: chwyt pistoletowy (bez broni wisi)
+	if _nodes.has(&"arm_r") and not (_node_part[&"arm_r"] as EnemyPart).destroyed:
+		if has_rifle:
+			_solve_arm(&"r", shoulder_r, rifle_x.basis * _hand_r_grip, rifle_x.origin, torso_x, 1.0)
+		else:
+			_free_arm(&"r", shoulder_r, torso_x, -run_swing, 1.0)
+	if _nodes.has(&"arm_l") and not (_node_part[&"arm_l"] as EnemyPart).destroyed:
+		var support: float = (1.0 - _run_w * (1.0 - _aim_w)) if has_rifle else 0.0
+		if _flinch.length() > 0.5:
+			support = 0.0
+		if support > 0.5:
+			var grip: Vector3 = rifle_x * (_rest[&"grip_l"] - _rest[&"rifle"])
+			_solve_arm(&"l", shoulder_l, rifle_x.basis * _hand_l_grip, grip, torso_x, -1.0)
+		else:
+			_free_arm(&"l", shoulder_l, torso_x, run_swing, -1.0)
+
+
+## Broń przy ramieniu, lufą w cel (kolba w zagłębieniu barku); w układzie tułowia.
+func _aim_pose(torso_x: Transform3D, shoulder: Vector3, delta: float) -> Transform3D:
+	var want: Vector3 = Vector3.FORWARD
+	if _player != null and is_inside_tree():
+		var from: Vector3 = global_transform * shoulder
+		var to: Vector3 = _target_pos() + Vector3(0, 1.1, 0) - from
+		if to.length_squared() > 0.01:
+			want = global_basis.inverse() * to.normalized()
+	want = (torso_x.basis.inverse() * want).normalized()
+	want.y = clampf(want.y, -0.8, 0.8)
+	_aim_dir = want if delta <= 0.0 else _aim_dir.slerp(want.normalized(), 1.0 - exp(-12.0 * delta)).normalized()
+	var basis := Basis.looking_at(_aim_dir, Vector3.UP)
+	var pocket: Vector3 = (shoulder - torso_x.origin) * torso_x.basis + SHOULDER_POCKET
+	var stock: Vector3 = _rest[&"stock"] - _rest[&"rifle"]
+	return Transform3D(basis, pocket - basis * stock)
+
+
+## Ręka do chwytu: nadgarstek za środkiem dłoni, łokieć w stronę `elbow_pole` (w dół i na zewnątrz).
+func _solve_arm(tag: StringName, shoulder: Vector3, hand_basis: Basis, palm: Vector3, torso_x: Transform3D,
+		side: float) -> void:
+	var upper := StringName("arm_" + tag)
+	var fore := StringName("fore_" + tag)
+	var hand := StringName("hand_" + tag)
+	var l1: float = (_rest[upper] - _rest[fore]).length()
+	var l2: float = (_rest[fore] - _rest[hand]).length()
+	var wrist: Vector3 = palm - hand_basis * PALM_OFFSET
+	var pole: Vector3 = torso_x.basis * Vector3(0.7 * side, -0.6, 0.5)
+	var elbow: Vector3 = EnemyLimbIK.two_bone(shoulder, wrist, l1, l2, pole)
+	var reach: Vector3 = elbow + (wrist - elbow).normalized() * l2
+	var upper_x: Transform3D = EnemyLimbIK.bone(shoulder, elbow, Vector3.DOWN, Vector3.BACK, pole)
+	var fore_x: Transform3D = EnemyLimbIK.bone(elbow, reach, Vector3.DOWN, Vector3.BACK, pole)
+	_place(upper, upper_x)
+	_place(fore, fore_x, upper_x)
+	_place(hand, Transform3D(hand_basis, reach), fore_x)
+
+
+## Wolna ręka: zwisa albo pracuje w biegu; przy zachwianiu odlatuje w bok.
+func _free_arm(tag: StringName, shoulder: Vector3, torso_x: Transform3D, swing: float, side: float) -> void:
+	var local := Vector3(0.05 * side, -0.5, 0.02).lerp(Vector3(0.04 * side, -0.33, -0.12 - 0.2 * swing), _run_w)
+	var fl: float = minf(_flinch.length(), 1.0)
+	local = local.lerp(Vector3(0.38 * side, -0.25, 0.05), fl)
+	var wrist: Vector3 = shoulder + torso_x.basis * local
+	var upper := StringName("arm_" + tag)
+	var fore := StringName("fore_" + tag)
+	var hand := StringName("hand_" + tag)
+	var l1: float = (_rest[upper] - _rest[fore]).length()
+	var l2: float = (_rest[fore] - _rest[hand]).length()
+	var pole: Vector3 = torso_x.basis * Vector3(0.3 * side, 0.0, 1.0)
+	var elbow: Vector3 = EnemyLimbIK.two_bone(shoulder, wrist, l1, l2, pole)
+	var reach: Vector3 = elbow + (wrist - elbow).normalized() * l2
+	var upper_x: Transform3D = EnemyLimbIK.bone(shoulder, elbow, Vector3.DOWN, Vector3.BACK, pole)
+	var fore_x: Transform3D = EnemyLimbIK.bone(elbow, reach, Vector3.DOWN, Vector3.BACK, pole)
+	_place(upper, upper_x)
+	_place(fore, fore_x, upper_x)
+	_place(hand, Transform3D(fore_x.basis, reach), fore_x)
+
+
+## Ustawia człon w pozie `xform` (układ wroga). Bez `parent_x` węzeł siedzi w `part.visual`.
+func _place(key: StringName, xform: Transform3D, parent_x: Variant = null) -> void:
+	var node: Node3D = _nodes.get(key) as Node3D
+	var part: EnemyPart = _node_part.get(key) as EnemyPart
+	if node == null or part == null or part.destroyed or part.visual == null:
+		return
+	if parent_x == null:
+		node.transform = (_rig.transform * part.transform).affine_inverse() * xform
+	else:
+		node.transform = (parent_x as Transform3D).affine_inverse() * xform
+
+
+## Zachwianie od trafienia: tułów odchyla się w stronę lotu pocisku (w układzie wroga).
+func _add_flinch(direction: Vector3, amount: float) -> void:
+	var local: Vector3 = global_basis.inverse() * direction
+	local.y = 0.0
+	if local.length_squared() < 0.0001:
+		local = Vector3.BACK
+	_flinch = (_flinch + local.normalized() * amount).limit_length(1.2)

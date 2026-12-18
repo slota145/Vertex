@@ -534,6 +534,87 @@ def ult_activate() -> np.ndarray:
     return (sweep * 0.6 + sub * 0.7 + shimmer * 0.35) * np.clip(t / 0.01, 0, 1)
 
 
+def pistol_shot() -> np.ndarray:
+    """Strzał z pistoletu: ostry, krótki trzask, mniej dołu niż karabin i szybki ogon."""
+    d = 0.4
+    t = t_axis(d)
+    crack = highpass(noise(d), 3000) * env(t, 0.006) * 1.3
+    body = lowpass(noise(d), 2400) * env(t, 0.03) * 1.2
+    thump = sweep(t, 190, 70, 0.02) * env(t, 0.05, 0.002) * 1.1
+    tail = lowpass(noise(d), 800) * env(t, 0.12, 0.01) * 0.25
+    slide = highpass(noise(d), 3500) * env(np.maximum(t - 0.045, 0), 0.005) * (t > 0.045) * 0.3
+    return crack + body + thump + tail + slide
+
+
+def dmr_shot() -> np.ndarray:
+    """Strzał z DM-5: mocniejszy i głębszy niż karabin, dłuższy pogłos między budynkami."""
+    d = 0.8
+    t = t_axis(d)
+    crack = highpass(noise(d), 2200) * env(t, 0.01) * 1.4
+    body = lowpass(noise(d), 1500) * env(t, 0.06) * 1.7
+    thump = sweep(t, 120, 42, 0.04) * env(t, 0.12, 0.002) * 1.9
+    tail = lowpass(noise(d), 500) * env(t, 0.3, 0.015) * 0.45
+    echo = lowpass(noise(d), 900) * env(np.maximum(t - 0.18, 0), 0.12, 0.01) * (t > 0.18) * 0.2
+    return crack + body + thump + tail + echo
+
+
+def sniper_shot() -> np.ndarray:
+    """Strzał z SR-9: ciężki huk z głębokim dołem i długim, toczącym się ogonem (odbicia od miasta)."""
+    d = 1.8
+    t = t_axis(d)
+    crack = highpass(noise(d), 1800) * env(t, 0.014) * 1.6
+    body = lowpass(noise(d), 1100) * env(t, 0.09) * 2.2
+    thump = sweep(t, 95, 30, 0.06) * env(t, 0.22, 0.002) * 2.6
+    tail = lowpass(noise(d), 350) * env(t, 0.6, 0.02) * 0.7
+    echo1 = lowpass(noise(d), 700) * env(np.maximum(t - 0.25, 0), 0.2, 0.02) * (t > 0.25) * 0.35
+    echo2 = lowpass(noise(d), 500) * env(np.maximum(t - 0.55, 0), 0.3, 0.03) * (t > 0.55) * 0.22
+    return crack + body + thump + tail + echo1 + echo2
+
+
+def bolt_open() -> np.ndarray:
+    """SR-9: obrót rączki w górę (suchy klik ryglowania) i zgrzyt zamka jadącego do tyłu."""
+    d = 0.32
+    t = t_axis(d)
+    scrape = highpass(lowpass(noise(d), 4500), 900) * env(np.maximum(t - 0.07, 0), 0.06, 0.02) * (t > 0.07) * 0.45
+    stop = np.concatenate([np.zeros(int(SR * 0.2)), metal_clang(d, 540, 0.025)])[: len(t)]
+    return click(d, 0.0, 1500) * 1.2 + scrape + click(d, 0.2, 1200) * 0.8 + stop * 0.3
+
+
+def bolt_close() -> np.ndarray:
+    """SR-9: zamek do przodu (szurnięcie i dosłanie naboju), rączka w dół: ciężkie kłapnięcie ryglowania."""
+    d = 0.34
+    t = t_axis(d)
+    slide = highpass(lowpass(noise(d), 4000), 700) * env(t, 0.04, 0.01) * 0.4
+    chamber = np.concatenate([np.zeros(int(SR * 0.09)), metal_clang(d, 700, 0.03)])[: len(t)]
+    lock = np.concatenate([np.zeros(int(SR * 0.17)), metal_clang(d, 480, 0.05)])[: len(t)]
+    return slide + click(d, 0.09, 1100) + chamber * 0.3 + click(d, 0.17, 900) * 1.3 + lock * 0.45
+
+
+def pistol_slide_rack() -> np.ndarray:
+    """P-4: zamek-suwadło dociągnięty do tyłu: krótki zgrzyt sprężyny i lekki stuk."""
+    d = 0.18
+    t = t_axis(d)
+    scrape = highpass(lowpass(noise(d), 6000), 1800) * env(t, 0.035, 0.01) * 0.45
+    return scrape + click(d, 0.045, 2200) * 0.9
+
+
+def pistol_slide_release() -> np.ndarray:
+    """P-4: zamek puszczony z zaczepu: jasne, metaliczne kłapnięcie (lżejsze niż karabin)."""
+    d = 0.24
+    t = t_axis(d)
+    slide = highpass(lowpass(noise(d), 5000), 1200) * env(t, 0.008) * 0.3
+    clang = np.concatenate([np.zeros(int(SR * 0.02)), metal_clang(d, 980, 0.035)])[: len(t)]
+    return slide + click(d, 0.02, 1600) * 1.2 + clang * 0.45
+
+
+def scope_cap_flip() -> np.ndarray:
+    """Klapka lunety: sprężynka i plastikowe pyknięcie."""
+    d = 0.16
+    t = t_axis(d)
+    spring = np.sin(2 * np.pi * 2300 * t) * env(t, 0.02) * 0.25
+    return click(d, 0.0, 2800) * 0.8 + spring + click(d, 0.035, 1900) * 0.5
+
+
 if __name__ == "__main__":
     save("rifle_shot", rifle_shot())
     save("enemy_shot", enemy_shot(), 0.8)
@@ -585,3 +666,11 @@ if __name__ == "__main__":
     save("black_hole", black_hole(), 0.8)
     save("ult_ready", ult_ready(), 0.7)
     save("ult_activate", ult_activate(), 0.9)
+    save("pistol_shot", pistol_shot(), 0.9)
+    save("dmr_shot", dmr_shot())
+    save("sniper_shot", sniper_shot())
+    save("bolt_open", bolt_open(), 0.7)
+    save("bolt_close", bolt_close(), 0.75)
+    save("pistol_slide_rack", pistol_slide_rack(), 0.6)
+    save("pistol_slide_release", pistol_slide_release(), 0.7)
+    save("scope_cap_flip", scope_cap_flip(), 0.5)

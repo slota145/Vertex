@@ -1,8 +1,8 @@
 extends Control
-## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach karabinu, katany i tarczy,
+## Okno bazy oporu: warsztat (montowanie modułów ze schowka w 3 slotach każdej broni i tarczy,
 ## ulepszanie, przekucie cechy i rozbiórka modułów za złom, porównanie z zamontowanym),
 ## tablica zleceń (zakładka ZLECENIA), drzewko rozwoju (zakładka ROZWÓJ, `SkillPanel`)
-## i handlarz (zakładka HANDLARZ, `ShopPanel`).
+## handlarz (zakładka HANDLARZ, `ShopPanel`) i zestaw broni (zakładka ARSENAŁ, `LoadoutPanel`, także w kryjówce).
 ## Otwierany akcją `interact`, gdy gracz stoi w bazie (przy handlarzu — od razu na jego zakładce). Pauzuje grę.
 ## Interfejs budowany w kodzie ze zwykłych kontrolek (działa myszą i dotykiem).
 
@@ -17,11 +17,14 @@ const TAB_CONTRACTS: StringName = &"contracts"
 const TAB_SHOP: StringName = &"shop"
 const TAB_RESISTANCE: StringName = &"resistance"
 const TAB_SKILLS: StringName = &"skills"
-const TABS: Array[StringName] = [&"rifle", &"shotgun", &"katana", &"shield", &"skills", &"contracts",
-		&"resistance", &"shop"]
-const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"shotgun": "STRZELBA", &"katana": "KATANA",
-		&"shield": "TARCZA", &"skills": "ROZWÓJ",
-		&"contracts": "ZLECENIA", &"resistance": "RUCH OPORU", &"shop": "HANDLARZ"}
+const TAB_LOADOUT: StringName = &"loadout"
+const TABS: Array[StringName] = [&"rifle", &"shotgun", &"dmr", &"sniper", &"pistol", &"katana", &"shield",
+		&"loadout", &"skills", &"contracts", &"resistance", &"shop"]
+const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"shotgun": "STRZELBA", &"dmr": "DM-5",
+		&"sniper": "SR-9", &"pistol": "PISTOLET", &"katana": "KATANA", &"shield": "TARCZA", &"loadout": "ARSENAŁ",
+		&"skills": "ROZWÓJ", &"contracts": "ZLECENIA", &"resistance": "RUCH OPORU", &"shop": "HANDLARZ"}
+## Bronie palne z podsumowaniem statystyk w warsztacie (dane bazowe + moduły).
+const FIREARM_TABS: Array[StringName] = [&"shotgun", &"dmr", &"sniper", &"pistol"]
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_SCRAP := Color(0.85, 0.75, 0.55)
 const COLOR_BETTER := Color(0.45, 0.95, 0.6)
@@ -48,6 +51,7 @@ var _board_scroll: ScrollContainer
 var _shop: ShopPanel
 var _resistance: ResistancePanel
 var _skills: SkillPanel
+var _loadout: LoadoutPanel
 var _title: Label
 ## Okno otwarte w kryjówce: tylko zaopatrzenie (mini-handlarz).
 var _supplies_only: bool = false
@@ -155,13 +159,14 @@ func open_supplies() -> void:
 
 
 func _is_weapon_tab(kind: StringName) -> bool:
-	return kind != TAB_CONTRACTS and kind != TAB_SHOP and kind != TAB_RESISTANCE and kind != TAB_SKILLS
+	return kind != TAB_CONTRACTS and kind != TAB_SHOP and kind != TAB_RESISTANCE and kind != TAB_SKILLS \
+			and kind != TAB_LOADOUT
 
 
 func _refresh_header() -> void:
 	if _scrap_label != null:
-		_scrap_label.text = "ZŁOM: %d · KREDYTY: %d · AMUNICJA: %d · NABOJE: %d" % [Inventory.stash_scrap,
-				Inventory.stash_credits, Inventory.ammo, Inventory.shells]
+		_scrap_label.text = "ZŁOM: %d · KREDYTY: %d · AMUNICJA: %d · NABOJE: %d · SR-9: %d" % [
+				Inventory.stash_scrap, Inventory.stash_credits, Inventory.ammo, Inventory.shells, Inventory.sniper_ammo]
 
 
 func _select_slot(slot: StringName) -> void:
@@ -179,7 +184,7 @@ func _refresh() -> void:
 	_refresh_header()
 	for kind: StringName in TABS:
 		(_kind_buttons[kind] as Button).button_pressed = kind == _kind
-		(_kind_buttons[kind] as Button).visible = not _supplies_only or kind == TAB_SHOP
+		(_kind_buttons[kind] as Button).visible = not _supplies_only or kind == TAB_SHOP or kind == TAB_LOADOUT
 	_title.text = "KRYJÓWKA · ZAOPATRZENIE" if _supplies_only else "BAZA OPORU"
 	_shop.supplies_only = _supplies_only
 	_columns.visible = _is_weapon_tab(_kind)
@@ -187,6 +192,10 @@ func _refresh() -> void:
 	_shop.visible = _kind == TAB_SHOP
 	_resistance.visible = _kind == TAB_RESISTANCE
 	_skills.visible = _kind == TAB_SKILLS
+	_loadout.visible = _kind == TAB_LOADOUT
+	if _kind == TAB_LOADOUT:
+		_loadout.refresh()
+		return
 	if _kind == TAB_SKILLS:
 		_skills.refresh()
 		return
@@ -236,8 +245,8 @@ func _refresh() -> void:
 	_summary.text = _summary_text(Inventory.get_equipped_mods(_kind))
 	if _kind == EnergyShield.KIND:
 		_summary.text = _shield_stats_text() + "\n" + _summary.text
-	elif _kind == &"shotgun":
-		_summary.text = _shotgun_stats_text() + "\n" + _summary.text
+	elif FIREARM_TABS.has(_kind):
+		_summary.text = _firearm_stats_text(_kind) + "\n" + _summary.text
 
 
 ## Panel wybranego modułu: cechy, porównanie z zamontowanym i akcje warsztatu (złom).
@@ -409,12 +418,20 @@ func _shield_stats_text() -> String:
 			data.recharge_delay]
 
 
-## Wynikowe statystyki strzelby z zamontowanymi modułami.
-func _shotgun_stats_text() -> String:
-	var base: WeaponData = preload("res://resources/weapons/shotgun_sg12.tres")
-	var data := ModGenerator.apply_mods(base, Inventory.get_equipped_mods(&"shotgun")) as WeaponData
-	return "SG-12: %d × %d obr. · pełne do %d m · %d naboi · odrzut w locie %.1f" % [data.pellets,
-			roundi(data.damage), roundi(data.falloff_start), data.magazine_size, data.air_knockback]
+## Wynikowe statystyki broni palnej (strzelba, DM-5, SR-9, pistolet) z zamontowanymi modułami.
+func _firearm_stats_text(kind: StringName) -> String:
+	var base := load(HitscanWeapon.DATA_PATHS[kind] as String) as WeaponData
+	var data := ModGenerator.apply_mods(base, Inventory.get_equipped_mods(kind)) as WeaponData
+	if kind == &"shotgun":
+		return "SG-12: %d × %d obr. · pełne do %d m · %d naboi · odrzut w locie %.1f" % [data.pellets,
+				roundi(data.damage), roundi(data.falloff_start), data.magazine_size, data.air_knockback]
+	var text: String = "%s: %d obr. · %d/min · %d naboi · przeładowanie %.1f s" % [data.display_name,
+			roundi(data.damage), roundi(data.fire_rate_rpm), data.magazine_size, data.reload_time]
+	if data.crit_mult > 1.0:
+		text += " · krytyk ×%.2f" % data.crit_mult
+	if not Inventory.owns_weapon(kind):
+		text += "\nBroń do kupienia u handlarza (moduły do niej wypadają dopiero po zakupie)."
+	return text
 
 
 func _summary_text(mods: Array[ModItem]) -> String:
@@ -469,13 +486,16 @@ func _build() -> void:
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
 
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 12)
+	# Zakładki zawijają się do drugiego rzędu, gdy nie mieszczą się w jednym.
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 12)
+	tabs.add_theme_constant_override("v_separation", 8)
 	root.add_child(tabs)
 	for kind: StringName in TABS:
 		var tab: Button = _make_button(KIND_NAMES[kind] as String, Color.WHITE)
 		tab.toggle_mode = true
-		tab.custom_minimum_size = Vector2(190, 64)
+		tab.autowrap_mode = TextServer.AUTOWRAP_OFF
+		tab.custom_minimum_size = Vector2(120, 56)
 		tab.pressed.connect(_select_kind.bind(kind))
 		tabs.add_child(tab)
 		_kind_buttons[kind] = tab
@@ -504,6 +524,9 @@ func _build() -> void:
 	_skills = SkillPanel.new()
 	_skills.visible = false
 	root.add_child(_skills)
+	_loadout = LoadoutPanel.new()
+	_loadout.visible = false
+	root.add_child(_loadout)
 
 	_slot_column = VBoxContainer.new()
 	_slot_column.add_theme_constant_override("separation", 12)

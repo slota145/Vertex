@@ -54,6 +54,8 @@ func _ready() -> void:
 	_add_button(&"aim", "CEL", Vector2(1, 1), Vector2(-620, -310), 55.0, true)
 	_add_button(&"reload", "PRZEŁ.", Vector2(1, 1), Vector2(-600, -130), 50.0, false)
 	_add_button(&"weapon_next", "BROŃ", Vector2(1, 1), Vector2(-620, -480), 50.0, false)
+	# Pistolet (slot 4) od razu, bez przewijania przez wszystkie bronie.
+	_add_button(&"weapon_slot_4", "PIST.", Vector2(1, 1), Vector2(-770, -430), 42.0, false)
 	var workshop: TouchButton = _add_button(&"interact", "BAZA", Vector2(0.5, 1), Vector2(0, -150), 70.0, false)
 	workshop.enabled_check = func() -> bool: return Inventory.in_base
 	# Ten sam przycisk interakcji poza bazą przyjmuje sygnał ze zleceniem.

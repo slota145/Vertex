@@ -71,6 +71,9 @@ func _ready() -> void:
 	Inventory.carried_lost.connect(_on_carried_lost)
 	Inventory.ammo_picked_up.connect(_on_ammo_picked_up)
 	Inventory.shells_picked_up.connect(_on_shells_picked_up)
+	Inventory.sniper_ammo_picked_up.connect(func(amount: int) -> void:
+		if amount > 0:
+			_toast("+%d naboi do SR-9" % amount, COLOR_CRIT))
 	Inventory.recovered.connect(_on_recovered)
 	Inventory.keycards_picked_up.connect(func(amount: int) -> void:
 		_toast("+ PRZEPUSTKA KORPORACYJNA" + (" ×%d" % amount if amount > 1 else ""), COLOR_KEYCARD))
@@ -89,7 +92,7 @@ func _process(delta: float) -> void:
 	if _player == null:
 		_player = get_tree().get_first_node_in_group("player") as Player
 		if _player != null:
-			for weapon: Weapon in _player.get_weapons():
+			for weapon: Weapon in _player.get_all_weapons():
 				weapon.hit_landed.connect(_on_hit_landed)
 			_player.damaged.connect(_on_player_damaged)
 			_player.shield.hit.connect(_on_shield_hit)
@@ -549,6 +552,9 @@ func _draw_crosshair(center: Vector2) -> void:
 		_draw_melee_crosshair(center, katana)
 		return
 	var weapon: HitscanWeapon = _player.get_firearm()
+	if weapon.is_scoped():
+		# Luneta: krzyż celowniczy jest w masce lunety.
+		return
 	var half_fov: float = deg_to_rad(_player.camera.fov * 0.5)
 	var spread_px: float = tan(deg_to_rad(weapon.get_spread_deg())) / tan(half_fov) * size.y * 0.5
 	if weapon.data.pellets > 1:
@@ -967,9 +973,13 @@ func _draw_ammo() -> void:
 	var low: bool = weapon.ammo_in_magazine <= weapon.data.magazine_size / 4
 	var color: Color = COLOR_KILL if empty else (COLOR_CRIT if low else COLOR_TEXT)
 	_text(pos, "%d" % weapon.ammo_in_magazine, HORIZONTAL_ALIGNMENT_RIGHT, 150, 48, color)
-	var reserve: int = weapon.reserve_ammo
-	var reserve_color: Color = COLOR_KILL if reserve == 0 else (COLOR_CRIT if reserve < weapon.get_reserve_cap() / 6 else COLOR_TEXT)
-	_text(pos + Vector2(156, 0), "/ %d" % reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, reserve_color)
+	if weapon.has_unlimited_reserve():
+		# Pistolet: zapas bez limitu.
+		_text(pos + Vector2(156, 0), "/ ∞", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
+	else:
+		var reserve: int = weapon.reserve_ammo
+		var reserve_color: Color = COLOR_KILL if reserve == 0 else (COLOR_CRIT if reserve < weapon.get_reserve_cap() / 6 else COLOR_TEXT)
+		_text(pos + Vector2(156, 0), "/ %d" % reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, reserve_color)
 	_text(pos + Vector2(0, -50), weapon.data.display_name, HORIZONTAL_ALIGNMENT_RIGHT, 150, 18, COLOR_IDLE)
 
 

@@ -41,6 +41,46 @@ const POSES: Dictionary = {
 	## Szczypta: kciuk i palec wskazujący ściskają rączkę zamka.
 	&"pinch": {&"thumb": [25.0, 25.0, 20.0], &"index": [40.0, 50.0, 35.0], &"middle": [70.0, 80.0, 50.0],
 		&"ring": [75.0, 82.0, 50.0], &"pinky": [78.0, 82.0, 50.0]},
+	## Nabój strzelby w palcach: kciuk naprzeciw wskazującego i środkowego, reszta podwinięta.
+	&"shell": {&"thumb": [28.0, 22.0, 12.0], &"index": [38.0, 42.0, 28.0], &"middle": [42.0, 46.0, 30.0],
+		&"ring": [72.0, 80.0, 50.0], &"pinky": [76.0, 80.0, 50.0]},
+	## Kciuk wpycha nabój do okna ładowania: kciuk wyprostowany, palce luźno podwinięte.
+	&"thumb_push": {&"thumb": [-5.0, 0.0, 0.0], &"index": [40.0, 45.0, 30.0], &"middle": [45.0, 50.0, 30.0],
+		&"ring": [55.0, 60.0, 35.0], &"pinky": [60.0, 60.0, 35.0]},
+	# katana
+	## Rękojeść katany w prawej dłoni (przy tsubie): wszystkie palce zaciśnięte, kciuk owinięty.
+	&"katana_r": {&"thumb": [28.0, 38.0, 32.0], &"index": [64.0, 74.0, 46.0], &"middle": [72.0, 80.0, 50.0],
+		&"ring": [76.0, 82.0, 50.0], &"pinky": [80.0, 84.0, 50.0]},
+	## Lewa przy kashirze: chwyt odrobinę luźniejszy, mały palec najmocniej (jak w kendo).
+	&"katana_l": {&"thumb": [24.0, 32.0, 28.0], &"index": [56.0, 66.0, 40.0], &"middle": [66.0, 76.0, 46.0],
+		&"ring": [74.0, 80.0, 50.0], &"pinky": [82.0, 84.0, 52.0]},
+	## Otwarta dłoń wsparta o grzbiet głowni w bloku (E6c): palce proste, lekko rozłożone, kciuk odwiedziony.
+	&"katana_palm": {&"thumb": [-8.0, 5.0, 5.0, 12.0], &"index": [4.0, 6.0, 4.0, 4.0], &"middle": [4.0, 6.0, 4.0],
+		&"ring": [6.0, 8.0, 5.0, -4.0], &"pinky": [8.0, 10.0, 6.0, -8.0]},
+	## Rozcapierzona dłoń po rzucie i przed złapaniem ostrza (E6c, kadr 7).
+	&"katana_catch": {&"thumb": [-12.0, 0.0, 0.0, 18.0], &"index": [8.0, 10.0, 6.0, 8.0], &"middle": [10.0, 12.0, 8.0],
+		&"ring": [12.0, 14.0, 8.0, -6.0], &"pinky": [14.0, 16.0, 10.0, -12.0]},
+	# pistol
+	## Rękojeść pistoletu: palec wskazujący wyprostowany na spuście, reszta zaciśnięta na przodzie rękojeści,
+	## kciuk wyprostowany do przodu po lewym boku szkieletu (chwyt „kciuki do przodu”).
+	&"pistol_grip": {&"thumb": [40.0, 10.0, 5.0, -10.0], &"index": [30.0, 45.0, 30.0], &"middle": [80.0, 80.0, 45.0],
+		&"ring": [82.0, 82.0, 45.0], &"pinky": [84.0, 82.0, 45.0]},
+	## Lewa dłoń obejmuje prawą na rękojeści: palce owijają palce prawej dłoni, kciuk do przodu pod zamkiem.
+	&"pistol_support": {&"thumb": [0.0, 5.0, 5.0, -40.0], &"index": [48.0, 45.0, 25.0], &"middle": [52.0, 48.0, 26.0],
+		&"ring": [55.0, 50.0, 28.0], &"pinky": [58.0, 52.0, 30.0]},
+	## Chwyt nakładkowy zamka-suwadła: palce zagięte przez górę na prawy bok, kciuk przy lewym boku.
+	&"overhand": {&"thumb": [30.0, 20.0, 15.0], &"index": [55.0, 60.0, 35.0], &"middle": [58.0, 62.0, 36.0],
+		&"ring": [60.0, 64.0, 38.0], &"pinky": [62.0, 64.0, 38.0]},
+	## Dobicie magazynka od spodu otwartą, lekko napiętą dłonią.
+	&"mag_slap": {&"thumb": [5.0, 10.0, 8.0], &"index": [15.0, 18.0, 10.0], &"middle": [16.0, 18.0, 10.0],
+		&"ring": [18.0, 20.0, 12.0], &"pinky": [20.0, 22.0, 14.0]},
+	# long guns
+	## Kulka rączki zamka (SR-9): palce obejmują kulkę od przodu, kciuk z tyłu.
+	&"bolt_knob": {&"thumb": [30.0, 35.0, 25.0], &"index": [48.0, 55.0, 35.0], &"middle": [55.0, 60.0, 38.0],
+		&"ring": [62.0, 66.0, 40.0], &"pinky": [66.0, 66.0, 40.0]},
+	## Rączka napinająca „T” (DM-5): wskazujący i środkowy zahaczają skrzydełko, reszta podwinięta.
+	&"charging_hook": {&"thumb": [15.0, 20.0, 15.0], &"index": [70.0, 80.0, 45.0], &"middle": [72.0, 82.0, 45.0],
+		&"ring": [80.0, 85.0, 50.0], &"pinky": [82.0, 85.0, 50.0]},
 }
 
 var _root: Node3D

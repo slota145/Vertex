@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "P-4"
+damage = 26.0
+fire_rate_rpm = 430.0
+automatic = false
+magazine_size = 12
+reload_time = 1.3
+reload_empty_mult = 1.25
+max_range = 120.0
+impact_force = 3.0
+ammo_type = &"pistol"
+unlimited_reserve = true
+base_spread_deg = 0.45
+spread_per_shot_deg = 0.6
+max_spread_deg = 3.0
+spread_recovery_deg = 10.0
+ads_spread_mult = 0.4
+recoil_pitch_deg = 1.3
+recoil_yaw_deg = 0.35
+recoil_recovery = 0.8
+viewmodel_kick = 0.03
+ads_recoil_mult = 0.7
+shake_per_shot = 0.07
+ads_fov_mult = 0.85
+ads_sensitivity_mult = 0.85

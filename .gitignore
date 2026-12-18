@@ -24,3 +24,4 @@ Thumbs.db
 # instalowały się jako aktualizacja bez odinstalowywania. Nie do releasu!
 !tools/android/debug.keystore
 __pycache__/
+.claude/worktrees/

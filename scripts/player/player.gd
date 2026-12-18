@@ -2,7 +2,9 @@ class_name Player
 extends CharacterBody3D
 ## Kontroler gracza FPP z dwiema linkami z bioder (prototyp ruchu).
 ## Origin ciała jest w stopach. Spacja w powietrzu odpala doładowanie gazem.
-## Trzyma bronie (`%Rifle`, `%Katana`; aktywna jest jedna) i zdrowie (`%Health`).
+## Trzyma bronie (aktywna jest jedna) i zdrowie (`%Health`). Wszystkie bronie wiszą pod kamerą (`%Rifle`,
+## `%Shotgun`, `%Dmr`, `%Sniper`, `%Pistol`, `%Katana`), ale noszone są 4: 2 główne z zestawu
+## (`Inventory.loadout`, klawisze 1 i 3), katana (2) i pistolet (4) — `get_weapons()`.
 ## Odpowiada za odrzut, wstrząsy kamery i doskok przy cięciu.
 ## Z linką zaczepioną wyżej na ścianie i „do przodu” gracz wbiega pionowo po ścianie.
 ## Perki mobilności progu II: Proca (puszczenie linki, gdy bujanie wynosi w górę), Podwójne linki
@@ -170,6 +172,8 @@ var _shake_time: float = 0.0
 var _recoil_pending: Vector2 = Vector2.ZERO
 var _look_delta: Vector2 = Vector2.ZERO
 var current_weapon: Weapon
+## Noszone bronie z ostatniej zmiany zestawu (do podmiany aktywnej broni).
+var _carried: Array[Weapon] = []
 var _lunge_time: float = 0.0
 var _lunge_velocity: Vector3 = Vector3.ZERO
 var _mantling: bool = false
@@ -217,6 +221,9 @@ var _walk_normal: Vector3 = Vector3.ZERO
 @onready var rifle: HitscanWeapon = %Rifle
 @onready var katana: MeleeWeapon = %Katana
 @onready var shotgun: HitscanWeapon = %Shotgun
+@onready var pistol: HitscanWeapon = %Pistol
+@onready var dmr: HitscanWeapon = %Dmr
+@onready var sniper: HitscanWeapon = %Sniper
 ## Tarcza energetyczna (tworzona w `_ready`), pochłania część obrażeń przed zdrowiem.
 var shield: EnergyShield
 ## Psi-energia i aktywne zdolności psioniki (tworzone w `_ready`).
@@ -254,13 +261,15 @@ func _ready() -> void:
 	ultimate.name = "Ultimate"
 	add_child(ultimate)
 	ultimate.setup(self)
-	for weapon: Weapon in get_weapons():
+	for weapon: Weapon in get_all_weapons():
 		weapon.setup(self, camera)
 		weapon.unequip()
-	current_weapon = rifle
-	rifle.equip()
+	_carried = get_weapons()
+	current_weapon = _carried[0]
+	current_weapon.equip()
 	_apply_all_mods()
 	Inventory.equipped_changed.connect(_on_equipped_changed)
+	Inventory.loadout_changed.connect(_on_loadout_changed)
 	health.died.connect(_on_died)
 	Inventory.shop_changed.connect(_apply_upgrades)
 	Inventory.skills_changed.connect(_apply_skills)
@@ -523,14 +532,32 @@ func add_trauma(amount: float) -> void:
 	_trauma = minf(1.0, _trauma + amount)
 
 
+## Noszone bronie w kolejności klawiszy 1–4: główna 1, katana, główna 2, pistolet.
 func get_weapons() -> Array[Weapon]:
-	return [rifle, katana, shotgun]
+	return [get_primary(0), katana, get_primary(1), pistol]
 
 
-## Broń palna do HUD: aktywna, a przy katanie — karabin.
+## Wszystkie bronie gracza (także te, które zostały w bazie): moduły, sygnały trafień.
+func get_all_weapons() -> Array[Weapon]:
+	return [rifle, katana, shotgun, pistol, dmr, sniper]
+
+
+## Broń główna w slocie zestawu (0 = klawisz 1, 1 = klawisz 3), wg `Inventory.loadout`.
+func get_primary(slot: int) -> HitscanWeapon:
+	match Inventory.get_primary(slot):
+		&"shotgun":
+			return shotgun
+		&"dmr":
+			return dmr
+		&"sniper":
+			return sniper
+	return rifle
+
+
+## Broń palna do HUD: aktywna, a przy katanie — pierwsza broń główna.
 func get_firearm() -> HitscanWeapon:
 	var firearm := current_weapon as HitscanWeapon
-	return firearm if firearm != null else rifle
+	return firearm if firearm != null else get_primary(0)
 
 
 func switch_weapon(index: int) -> void:
@@ -754,7 +781,7 @@ func _rotate_view(delta_radians: Vector2) -> void:
 
 
 func _apply_all_mods() -> void:
-	for weapon: Weapon in get_weapons():
+	for weapon: Weapon in get_all_weapons():
 		weapon.apply_mods(Inventory.get_equipped_mods(weapon.get_kind()))
 	shield.apply_mods(Inventory.get_equipped_mods(EnergyShield.KIND))
 
@@ -763,9 +790,21 @@ func _on_equipped_changed(kind: StringName) -> void:
 	if kind == EnergyShield.KIND:
 		shield.apply_mods(Inventory.get_equipped_mods(kind))
 		return
-	for weapon: Weapon in get_weapons():
+	for weapon: Weapon in get_all_weapons():
 		if weapon.get_kind() == kind:
 			weapon.apply_mods(Inventory.get_equipped_mods(kind))
+
+
+## Nowy zestaw broni: aktywna broń, której już nie nosimy, ustępuje tej z tego samego slotu.
+func _on_loadout_changed() -> void:
+	var index: int = maxi(0, _carried.find(current_weapon))
+	_carried = get_weapons()
+	if _carried.has(current_weapon):
+		return
+	current_weapon.unequip()
+	current_weapon = _carried[index]
+	current_weapon.equip()
+	weapon_switched.emit(current_weapon)
 
 
 ## Stałe ulepszenia od handlarza: większe zdrowie i zbiornik gazu.
@@ -802,6 +841,8 @@ func _update_weapon_switch() -> void:
 		switch_weapon(1)
 	elif Input.is_action_just_pressed("weapon_slot_3"):
 		switch_weapon(2)
+	elif Input.is_action_just_pressed("weapon_slot_4"):
+		switch_weapon(3)
 	elif Input.is_action_just_pressed("weapon_next"):
 		switch_weapon(index + 1)
 	elif Input.is_action_just_pressed("weapon_prev"):
