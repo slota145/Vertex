@@ -63,6 +63,23 @@ narodowych ani istniejących marek**.
 sieć informacyjną (odkrywa zlecenia na mapie) i warsztaty (odblokowują ulepszenia).
 Opór przejmuje dzielnice, a władza próbuje je odbić.
 
+### Mapa świata i dzielnice 🚧
+
+✅ **Jedna duża mapa** (ok. 1 km), układ wg konceptu J1 (`docs/concepts/districts/J1_city_map.jpg`).
+Gra jest na PC; telefon służy tylko do testów, więc jego budżet nie ogranicza mapy.
+- ✅ **Środek: Pustostany** (obecna dzielnica: dachy, węzły, kładki, baza oporu, posterunki).
+- ✅ Wokół: NW neonowa, N korporacyjna, E przemysłowa z bocznicą kolejową, SE złomowisko i port,
+  SW **slumsy z Górnym Miastem**.
+- ✅ **Wiadukty wyznaczają granice dzielnic:** drogowa obwodnica na wiadukcie wokół Pustostanów
+  z odnogami do dzielnic i wiadukt kolejowy (nad drogowym przy skrzyżowaniach, koncept J11) od
+  przemysłowej, wzdłuż południa, między slumsy a port. Pociągiem można jechać.
+- ✅ **Górne Miasto jest nad slumsami, nie nad Pustostanami**, i zajmuje **tyle samo miejsca co slumsy**:
+  płyta na wysokości ok. 1/3 wież przykrywa całą dzielnicę (z dziurami, przez które widać slumsy),
+  a nie tylko kilka placków jak na J1. Dolne piętra wież należą do slumsów, górne do Górnego Miasta
+  (przekrój J2, widoki J3/J4).
+- 📝 Kolejność: plan świata z pustymi dzielnicami i wiadukty, potem slumsy z Górnym Miastem,
+  potem pozostałe dzielnice.
+
 ### Ruch oporu — etap 1 ✅
 - **Wpływy** (poziomy 1–8, progi 0/60/150/300/500/800/1200/1700): drugi licznik obok kredytów.
   Rosną za dostarczony łup (moduł 2/4/8/15 wg rzadkości, 1 za 10 złomu, 1 za 25 kr, 5 za przepustkę),
