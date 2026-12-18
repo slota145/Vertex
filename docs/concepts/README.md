@@ -95,3 +95,18 @@ Surowe obrazy z Gemini leżą w `textures/`. Gotowe tekstury w `assets/textures/
 | textures/I10c_distant_towers | Sylwetki wież (magenta) | ✅ Atlas 6×1 z alfą (`sky/distant_towers`). |
 | textures/I11a–h | Efekty: ogień z lufy, iskry, dym i wybuch 4×4, pierścienie, psionika, smugi, heksy tarczy | ✅ Atlasy z alfą (`fx/`), czekają na podpięcie w `Fx`. |
 | textures/I12a–e | Ikony: broń, walka wręcz, psionika, mobilność, przedmioty i sloty | ✅ **W grze**: drzewko ROZWÓJ i sloty PSI/ULT w HUD (`icons/skills/<id>`). Ikony przedmiotów: `icons/items/`. |
+| districts/J1_city_map | Mapa miasta z dzielnicami | ✅ **Wzorzec układu dużej mapy.** W środku obecna dzielnica (dachy z węzłami) otoczona obwodnicą na wiadukcie; NW neonowa, N korporacyjna, E przemysłowa z bocznicą kolejową, SE złomowisko i port, SW slumsy z ogromnymi wieżami w kształcie X (Górne Miasto). Kanały i tory na granicach dzielnic. |
+| districts/J2_two_level_cutaway | Przekrój: slumsy i Górne Miasto | ✅ **Wzorzec dzielnicy dwupoziomowej.** Płyta wiaduktów ok. 1/3 wysokości wież, dziury w płycie nad slumsami, dolne piętra wież zaniedbane, górne czyste, kładki między wieżami, latające auta. |
+| districts/J3_slums_fpp | Slumsy pod wiaduktami FPP | ✅ Filary, kapiąca woda, budy z blachy, lampiony, beczki z ogniem, pasek nieba między wiaduktami. |
+| districts/J4_upper_city_fpp | Górne Miasto FPP | ✅ Szklane balustrady, donice z drzewami, dziura w płycie z widokiem na slumsy, dron patrolowy. |
+| districts/J5_industrial_aerial | Dzielnica przemysłowa z góry | ✅ Hale z dachem shed, kominy, chłodnie kominowe, mosty rurowe, suwnica, żurawie, kontenery, ufortyfikowany skład z wieżą (baza wrogów). |
+| districts/J6_industrial_fpp | Przemysłowa FPP | ✅ Pomosty z żółtymi barierkami, most rurowy, żuraw, pociąg towarowy na wiadukcie. |
+| districts/J7_corporate | Dzielnica korporacyjna | ✅ Biel, szkło, cyjan; punkt kontrolny z bramkami i strażnikami (wejście na przepustki), fontanny, banery z emblematem. |
+| districts/J8_neon | Dzielnica neonowa | ✅ Klimat dobry. Uwaga: szyld po prawej (trójkąty nałożone na siebie) przypomina heksagram, w grze go nie powtarzać (jak przy A4). |
+| districts/J9_scrapyard_port | Złomowisko i port | ✅ Hałdy złomu, dźwigi z magnesem, statek w suchym doku, suwnice kontenerowe, obozy zbieraczy. |
+| districts/J10_quarantine | Zalana strefa kwarantanny | ✅ Mur z wieżami i reflektorami, zalane bloki, zawalone kładki, pajęcze maszyny na dachach. |
+| districts/J11_viaducts_train | Wiadukty i pociąg | ✅ Wiadukt kolejowy nad drogowym, pomost serwisowy z żółtą barierką, trakcja (kotwice), bazar pod filarami. |
+| districts/J12_vehicles | Pojazdy | ✅ Kierunek. Limuzyna ma atrapę zbyt podobną do prawdziwej marki: w modelu własny przód. |
+| districts/J13_pedestrians | Przechodnie | ✅ 4 grupy po 3: slumsy, robotnicy, neon, korporacja. |
+| districts/J14_enemy_outpost | Posterunek wrogów na dachu | ✅ **Wzorzec bazy wrogów.** Moduły prefabrykowane, wieża z reflektorami, wieżyczki w narożnikach, lądowisko dronów, bariery i worki, kontener z łupem; sąsiednie dachy puste. |
+| districts/J15_loot_containers | Skrzynki i sejfy | ✅ 3 rzędy = 3 poziomy: zwykłe (skrzynka, pudło, torba, apteczka ścienna), lepsze (zrzut oporu, amunicja, walizka kurierska, automat), rzadkie w bazach (sejf na przepustkę, sejf do hakowania, skarbiec korporacji, szafka na broń). |
