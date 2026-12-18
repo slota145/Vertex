@@ -110,6 +110,33 @@ def remove_spots(img: np.ndarray, threshold: float = 0.05, r: int = 8) -> np.nda
 	return img * (1.0 - soft) + donor * soft
 
 
+def remove_lane_line(img: np.ndarray, pad: int = 5, feather: int = 18) -> np.ndarray:
+	"""Usuwa wpieczoną pionową linię pasa ruchu (jasne kolumny): pas z linią dostaje piksele z kopii kafla
+	przesuniętej w poziomie (przesunięcie najlepiej pasujące na brzegach pasa, wyrównana jasność), miękko
+	wtopione. Oznakowanie dróg rysuje gra (`RoadKit`)."""
+	col = lum(img).mean(axis=0)
+	bright = np.nonzero(col > np.median(col) + 0.08)[0]
+	if bright.size == 0:
+		return img
+	lo, hi = int(bright.min()) - pad, int(bright.max()) + pad
+	n = img.shape[1]
+	x = np.arange(n, dtype=np.float32)
+	mask = np.clip(np.minimum(x - (lo - feather), (hi + feather) - x) / feather, 0.0, 1.0)
+	edges = ((mask > 0.0) & (mask < 1.0)).astype(np.float32)[None, :, None]
+	best, best_shift = None, n // 3
+	for shift in range(n // 10, n - n // 10, 4):
+		donor = np.roll(img, shift, axis=1)
+		if np.any(col[(np.arange(lo, hi) - shift) % n] > np.median(col) + 0.05):
+			continue  # dawca nie może zawierać linii
+		cost = float((((img - donor) ** 2) * edges).sum())
+		if best is None or cost < best:
+			best, best_shift = cost, shift
+	donor = np.roll(img, best_shift, axis=1)
+	band = mask > 0.0
+	donor = donor - donor[:, band].mean(axis=(0, 1)) + img[:, ~band].mean(axis=(0, 1))
+	return img * (1.0 - mask[None, :, None]) + donor * mask[None, :, None]
+
+
 def normal_map(arr: np.ndarray, strength: float) -> np.ndarray:
 	"""Normal mapa (OpenGL, +Y w górę) z jasności: jasne = wyżej. Zawija się jak kafel."""
 	h = blur_wrap(lum(arr), 1)
@@ -287,6 +314,8 @@ def do_tiles() -> None:
 	for src, (out, strength) in TILES.items():
 		img = blend_seam(blend_seam(load(src), 1, SEAM), 0, SEAM)
 		img = resize(img, 1024, 1024)
+		if src == "I1d_asphalt":
+			img = remove_lane_line(img)
 		save(img, out + ".jpg")
 		save(normal_map(img, strength), out + "_n.jpg", 95)
 		if src in EMISSION:
@@ -333,6 +362,29 @@ def do_decals() -> None:
 	frames = [fit_square(t, 512, 0.0) for t in towers]
 	save(atlas(frames, 6, 512), "sky/distant_towers.png")
 	do_emblem()
+	do_road_paint()
+
+
+def wrap_noise(n: int, cells_count: int, rng: np.random.Generator) -> np.ndarray:
+	"""Gładki szum wartości bez szwów (0..1): siatka losowych wartości 3x3 skalowana dwusześciennie,
+	środkowa kopia (sąsiednie dają zawinięcie)."""
+	grid = np.tile(rng.random((cells_count, cells_count)).astype(np.float32), (3, 3))
+	big = Image.fromarray(grid, mode="F").resize((n * 3, n * 3), Image.BICUBIC)
+	return np.clip(np.asarray(big, dtype=np.float32)[n:2 * n, n:2 * n], 0.0, 1.0)
+
+
+def do_road_paint() -> None:
+	"""Farba oznakowania dróg (proceduralnie, bez źródła z Gemini): jasna szarość z brudem, alfa = przetarcia
+	(łaty i drobne dziurki). Gra mnoży ją przez biel albo żółć (`CityStyle.paint_*`, alpha scissor)."""
+	rng = np.random.default_rng(1337)
+	n = 512
+	broad = wrap_noise(n, 6, rng) * 0.6 + wrap_noise(n, 18, rng) * 0.3 + wrap_noise(n, 60, rng) * 0.1
+	alpha = np.clip((broad - 0.3) / 0.08, 0.0, 1.0)
+	alpha *= (wrap_noise(n, 140, rng) > 0.12).astype(np.float32)
+	worn = np.clip((broad - 0.3) / 0.3, 0.0, 1.0)
+	shade = 0.8 + 0.14 * wrap_noise(n, 40, rng) - 0.12 * (1.0 - worn)
+	rgb = np.repeat(shade[..., None], 3, axis=2)
+	save(np.concatenate([rgb, alpha[..., None]], axis=-1), "decals/road_paint.png")
 
 
 def do_emblem() -> None:

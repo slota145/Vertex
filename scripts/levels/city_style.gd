@@ -84,7 +84,16 @@ var robot_armor: ShaderMaterial
 var corrugated: ShaderMaterial
 var plywood: ShaderMaterial
 var crane_paint: ShaderMaterial
-var ground: ShaderMaterial
+## Ziemia kwartałów (`RoadKit`): jezdnia, chodnik, beton zaułków i podwórek, krawężnik.
+var asphalt: ShaderMaterial
+var sidewalk: ShaderMaterial
+var yard: ShaderMaterial
+var curb: ShaderMaterial
+## Oznakowanie dróg: przetarta farba (`decals/road_paint`, alpha scissor), UV w metrach / 4.
+var paint_white: StandardMaterial3D
+var paint_yellow: StandardMaterial3D
+## Klosz latarni ulicznej.
+var street_lamp: StandardMaterial3D
 var crates: StandardMaterial3D
 var trim: StandardMaterial3D
 ## Farba na posadzkach i dachach (żółte linie, oznaczenia).
@@ -220,9 +229,20 @@ func _create_buildings() -> void:
 	tunnel.set_shader_parameter("ambient_occlusion", 0.45)
 	GameTextures.set_tints(tunnel, Color(0.9, 0.9, 0.9), Color(0.7, 0.68, 0.66), Color(0.6, 0.6, 0.6))
 
-	ground = GameTextures.world_material("city/concrete", Vector2(4.0, 4.0), "city/asphalt", 10.0)
-	GameTextures.set_tints(ground, Color(0.7, 0.7, 0.7), Color(0.75, 0.75, 0.78))
-	ground.set_shader_parameter("macro_strength", 0.25)
+	# Ziemia kwartałów (`RoadKit`): asfalt jezdni (bez wpieczonych linii, oznakowanie rysuje gra), chodniki
+	# z płyt, beton zaułków i podwórek, jaśniejszy krawężnik.
+	asphalt = GameTextures.world_material("city/concrete", Vector2(4.0, 4.0), "city/asphalt", 9.0)
+	GameTextures.set_tints(asphalt, Color(0.7, 0.7, 0.7), Color(0.8, 0.8, 0.82))
+	asphalt.set_shader_parameter("macro_strength", 0.3)
+	sidewalk = GameTextures.world_material("city/concrete", Vector2(4.0, 4.0), "city/paving", 3.0)
+	GameTextures.set_tints(sidewalk, Color(0.8, 0.78, 0.75), Color(0.82, 0.8, 0.77))
+	sidewalk.set_shader_parameter("macro_strength", 0.28)
+	yard = GameTextures.world_material("city/concrete", Vector2(4.0, 4.0), "city/concrete_floor", 6.0)
+	GameTextures.set_tints(yard, Color(0.7, 0.68, 0.66), Color(0.62, 0.6, 0.58))
+	yard.set_shader_parameter("macro_strength", 0.42)
+	yard.set_shader_parameter("macro_scale", 11.0)
+	curb = GameTextures.world_material("city/concrete", Vector2(2.0, 2.0))
+	GameTextures.set_tints(curb, Color(0.78, 0.77, 0.75), Color(0.86, 0.85, 0.83))
 
 
 func _create_kit() -> void:
@@ -274,6 +294,7 @@ func _create_kit() -> void:
 	neon_cyan = _glow(Color(0.05, 0.75, 1.0), 1.5)
 	lamp_warm = _glow(Color(1.0, 0.5, 0.15), 3.0)
 	lamp_white = _glow(Color(0.85, 0.9, 1.0), 3.0)
+	street_lamp = _glow(Color(1.0, 0.86, 0.66), 1.6)
 	window_warm = _glow(Color(1.0, 0.6, 0.28), 1.3)
 	bulb = _glow(Color(1.0, 0.66, 0.3), 2.0)
 	fire = _glow(Color(1.0, 0.45, 0.12), 3.2)
@@ -317,6 +338,8 @@ func _create_decals() -> void:
 	grime = _uv_material("decals/grime_atlas.png")
 	grime.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	grime.roughness = 0.95
+	paint_white = _paint(Color(0.92, 0.92, 0.88))
+	paint_yellow = _paint(Color(1.0, 0.74, 0.2))
 	pictograms = _uv_material("decals/pictograms.jpg")
 	corp_emblem = _uv_material("decals/corp_emblem.png")
 	corp_emblem.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -361,6 +384,16 @@ func _uv_material(path: String) -> StandardMaterial3D:
 	mat.albedo_texture = GameTextures.get_texture(path)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mat.roughness = 0.8
+	return mat
+
+
+## Farba na asfalcie: przetarcia z alfy tekstury (alpha scissor działa też na telefonie).
+func _paint(color: Color) -> StandardMaterial3D:
+	var mat: StandardMaterial3D = _uv_material("decals/road_paint.png")
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.5
+	mat.roughness = 0.75
 	return mat
 
 

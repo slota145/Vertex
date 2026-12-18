@@ -26,6 +26,8 @@ const MAX_SPAN: float = 30.0
 ## Girlandy żarówek: najniższy zaczep (m, nad budami) i odstęp żarówek (m).
 const BULB_MIN_Y: float = 6.0
 const BULB_STEP: float = 0.9
+## Przerwa węższa niż tyle metrów to zaułek (girlandy częściej).
+const ALLEY_GAP: float = 9.0
 ## Rury na fasadach: promień głównej i bocznej, odstęp od lica, co ile obejma.
 const PIPE: float = 0.16
 const PIPE_THIN: float = 0.08
@@ -174,7 +176,8 @@ func _crossing(box_a: AABB, box_b: AABB, edge: int, lateral: Vector2, top: float
 			_cable(p + shift + Vector3.UP * s * 0.1, q + shift * 0.7, gap * (CABLE_SAG + 0.02 * s))
 		builder.add_box(Transform3D(Basis.IDENTITY, p), Vector3(0.3, 0.3, 0.3), style.metal, false, false)
 		builder.add_box(Transform3D(Basis.IDENTITY, q), Vector3(0.3, 0.3, 0.3), style.metal, false, false)
-	if (h >> 3) % 3 == 0:
+	# Nad wąskimi zaułkami kwartałów girlandy częściej (A5: przejścia między budami).
+	if (h >> 3) % 3 == 0 or (gap < ALLEY_GAP and (h >> 3) % 3 == 1):
 		_bulb_strings(box_a, box_b, edge, lateral, middle, walkways)
 	if h % 5 != 0:
 		return

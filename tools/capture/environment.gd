@@ -7,7 +7,7 @@ extends Node
 ## Bez Vulkana: --rendering-driver opengl3 (renderer Compatibility, bez SSAO/SSIL/mgły objętościowej).
 
 const VIEWS: Array[String] = ["base_hall", "base_mezz", "base_gate", "base_outside", "roof", "roof_sun", "room",
-		"tunnel", "street", "canyon", "alley", "overview", "overview_sun"]
+		"tunnel", "street", "canyon", "alley", "yard", "overview", "overview_sun", "plan", "plan_base"]
 const SUN_DIR := Vector3(0.95, 0.0, 0.31)
 
 var _out: String = "user://"
@@ -189,39 +189,140 @@ func _view_tunnel() -> void:
 
 # --- miasto --------------------------------------------------------------------------------------
 
+## Chodnik alei najbliższej bazie, wzdłuż jezdni (oznakowanie, latarnie, budy kwartałów po bokach).
 func _view_street() -> void:
-	var step: float = _level.block_size + _level.street_width
-	var center: Vector3 = _base()["gate"] as Vector3
-	var mid: int = _level.grid_size / 2
-	var offset: float = (_level.grid_size - 1) * 0.5
-	var cell := Vector3((mid - offset) * step, 0.0, (mid - offset) * step)
-	var spot := Vector3(cell.x + step * 0.5, 0.0, cell.z + step * 1.0)
-	if spot.distance_to(Vector3(center.x, 0.0, center.z)) < 1.0:
-		spot.x += 1.0
-	await _stand(spot, spot + Vector3(0.0, 55.0, -90.0), false)
+	var road: Vector3i = _segment_near_base([StreetPlan.Gap.ROAD], true)
+	if road.x < 0:
+		return
+	var plan: StreetPlan = _level.get_street_plan()
+	var side: float = plan.road_width(road.x, road.y) * 0.5 - plan.sidewalk(road.x, road.y) * 0.5
+	var u: float = plan.line_pos(road.z) + plan.step * 0.2
+	var dir: float = _longer_run(road)
+	var feet: Vector3 = plan.to_world(road.x, road.y, u, side, RoadKit.CURB)
+	await _stand(feet, plan.to_world(road.x, road.y, u + dir * 60.0, 0.0, 9.0), true)
 	await _shot("street")
 
 
-## Kanion ulicy z połowy wysokości (kable, rury, poziom ulicy), z dala od bazy.
+## Kanion jezdni z wysokości 20 m (kable, rury, oznakowanie, poziom ulicy), wzdłuż drogi.
 func _view_canyon() -> void:
-	var step: float = _level.block_size + _level.street_width
-	var mid: int = _level.grid_size / 2
-	var offset: float = (_level.grid_size - 1) * 0.5
-	var x: float = (mid + 1.5 - offset) * step
-	var z: float = (mid + 1.0 - offset) * step
-	await _fly(Vector3(x, 20.0, z), Vector3(x, 6.0, z - step * 2.5))
+	var road: Vector3i = _segment_near_base([StreetPlan.Gap.ROAD], true)
+	if road.x < 0:
+		return
+	var plan: StreetPlan = _level.get_street_plan()
+	var u: float = plan.line_pos(road.z) + plan.step * 0.15
+	var dir: float = _longer_run(road)
+	await _fly(plan.to_world(road.x, road.y, u - dir * 10.0, 0.0, 20.0),
+			plan.to_world(road.x, road.y, u + dir * 90.0, 0.0, 4.0))
 	await _shot("canyon")
 
 
-## Ulica z poziomu przechodnia, wzdłuż (stragany, światła, para).
+## Wąski zaułek w kwartale z poziomu przechodnia.
 func _view_alley() -> void:
-	var step: float = _level.block_size + _level.street_width
-	var mid: int = _level.grid_size / 2
-	var offset: float = (_level.grid_size - 1) * 0.5
-	var x: float = (mid + 1.5 - offset) * step
-	var z: float = (mid + 1.0 - offset) * step
-	await _stand(Vector3(x - 2.0, 0.0, z), Vector3(x, 4.0, z - step * 2.0), true)
-	await _shot("alley")
+	await _gap_view([StreetPlan.Gap.ALLEY], "alley")
+
+
+## Podwórko w kwartale (budy, stragany, ogień).
+func _view_yard() -> void:
+	await _gap_view([StreetPlan.Gap.YARD], "yard")
+
+
+## Mapa z góry (rzut prostokątny, bez mgły): układ kwartałów do porównania z mapą w bazie (I6f).
+func _view_plan() -> void:
+	var plan: StreetPlan = _level.get_street_plan()
+	await _plan_shot(Vector3.ZERO, plan.step * (plan.size + 0.6), "plan")
+
+
+## Kwartał bazy z góry: chodniki, zaułki, podwórka i budy.
+func _view_plan_base() -> void:
+	var plan: StreetPlan = _level.get_street_plan()
+	var gate: Vector3 = _base()["gate"] as Vector3
+	await _plan_shot(Vector3(gate.x, 0.0, gate.z), plan.step * 2.6, "plan_base")
+
+
+func _plan_shot(center: Vector3, size: float, name: String) -> void:
+	var env: Environment = _environment()
+	var fog: bool = env.fog_enabled
+	var volumetric: bool = env.volumetric_fog_enabled
+	env.fog_enabled = false
+	env.volumetric_fog_enabled = false
+	var camera: Camera3D = _player.camera
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = size
+	var far: float = camera.far
+	camera.far = 3000.0
+	_player.process_mode = Node.PROCESS_MODE_DISABLED
+	_show_weapons(false)
+	var local: Transform3D = camera.transform
+	# Prosto w dół, północ (-Z) u góry kadru.
+	camera.global_transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), center + Vector3.UP * 600.0)
+	await _frames(1)
+	await _shot(name)
+	camera.transform = local
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.far = far
+	env.fog_enabled = fog
+	env.volumetric_fog_enabled = volumetric
+
+
+func _gap_view(kinds: Array[int], name: String) -> void:
+	var gap: Vector3i = _segment_near_base(kinds, false)
+	if gap.x < 0:
+		return
+	var plan: StreetPlan = _level.get_street_plan()
+	var dir: float = _longer_run(gap)
+	var u: float = plan.line_pos(gap.z) + plan.step * (0.5 - dir * 0.35)
+	var feet: Vector3 = plan.to_world(gap.x, gap.y, u, 0.0, RoadKit.CURB)
+	await _stand(feet, plan.to_world(gap.x, gap.y, u + dir * 40.0, 0.0, 5.0), true)
+	await _shot(name)
+
+
+## Odcinek przerwy jednego z rodzajów `kinds` najbliższy bazie, ale nie przy samej bazie:
+## Vector3i(oś, linia, indeks), x = -1 = brak. `avenue` = najpierw aleje.
+func _segment_near_base(kinds: Array[int], avenue: bool) -> Vector3i:
+	var plan: StreetPlan = _level.get_street_plan()
+	var base: Vector3 = _base()["gate"] as Vector3
+	base.y = 0.0
+	var best := Vector3i(-1, 0, 0)
+	var best_score: float = INF
+	for axis: int in 2:
+		for line: int in plan.size + 1:
+			for r: int in plan.size:
+				if not kinds.has(plan.gap(axis, line, r)):
+					continue
+				var mid: Vector3 = plan.to_world(axis, line, plan.line_pos(r) + plan.step * 0.5, 0.0, 0.0)
+				var d: float = mid.distance_to(base)
+				if d < 30.0:
+					continue
+				if avenue and plan.road_class(axis, line) != StreetPlan.Road.AVENUE:
+					d += 1000.0
+				if d < best_score:
+					best_score = d
+					best = Vector3i(axis, line, r)
+	return best
+
+
+## Kierunek (+1/-1 wzdłuż linii), w którym ten sam rodzaj przerwy ciągnie się dalej od odcinka.
+func _longer_run(segment: Vector3i) -> float:
+	var plan: StreetPlan = _level.get_street_plan()
+	var kind: int = plan.gap(segment.x, segment.y, segment.z)
+	var ahead: int = 0
+	var behind: int = 0
+	var r: int = segment.z + 1
+	while r < plan.size and plan.gap(segment.x, segment.y, r) == kind:
+		ahead += 1
+		r += 1
+	r = segment.z - 1
+	while r >= 0 and plan.gap(segment.x, segment.y, r) == kind:
+		behind += 1
+		r -= 1
+	return 1.0 if ahead >= behind else -1.0
+
+
+func _environment() -> Environment:
+	for child: Node in _level.get_children():
+		if child is WorldEnvironment:
+			return (child as WorldEnvironment).environment
+	return null
 
 
 func _view_overview() -> void:
