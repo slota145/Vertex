@@ -2,10 +2,13 @@ class_name HitscanWeapon
 extends Weapon
 ## Broń z natychmiastowym trafieniem (bez lecącego pocisku), przyczepiona do kamery gracza.
 ## Obsługuje ogień, amunicję, przeładowanie, celowanie (ADS), rozrzut i odrzut.
-## Karabin (`kind` &"rifle") i strzelba (&"shotgun": śrut `pellets`, spadek obrażeń z odległością,
-## przeładowanie po jednym naboju, odrzut gracza w powietrzu). Zapas amunicji wg `WeaponData.ammo_type`.
-## W dłoni modele z Blendera z ruchomymi częściami: karabin `RifleViewmodel`, strzelba `ShotgunViewmodel`
-## (pompka, ładowanie przez okno pod komorą); obie trzymają ręce `FppArms`.
+## Karabin (`kind` &"rifle"), strzelba (&"shotgun": śrut `pellets`, spadek obrażeń z odległością,
+## przeładowanie po jednym naboju, odrzut gracza w powietrzu), pistolet (&"pistol": zapas bez limitu),
+## karabin wyborowy DM-5 (&"dmr") i snajperka SR-9 (&"sniper": zamek ręczny, luneta). Zapas amunicji wg
+## `WeaponData.ammo_type`. W dłoni modele z Blendera z ruchomymi częściami: karabin `RifleViewmodel`, strzelba
+## `ShotgunViewmodel` (pompka, ładowanie przez okno pod komorą), pistolet `PistolViewmodel` (zamek-suwadło,
+## zaczep), DM-5/SR-9 `DmrViewmodel`/`SniperViewmodel` (`LongGunViewmodel`: luneta, przy pełnym celowaniu
+## model i ręce znikają, zostaje maska z krzyżem); wszystkie trzymają ręce `FppArms`.
 
 signal fired
 signal ammo_changed(in_magazine: int, reserve: int)
@@ -27,9 +30,16 @@ const PIERCE_WALL_THICKNESS: float = 0.45
 ## Rykoszet: obrażenia odbitej kuli i jej kolor.
 const RICOCHET_DAMAGE_MULT: float = 0.7
 const COLOR_RICOCHET := Color(1.0, 0.92, 0.55)
+## Zapas broni bez limitu (pistolet): tyle zwraca `reserve_ammo`, żeby rachunek przeładowania się nie zmieniał.
+const UNLIMITED_RESERVE: int = 999
+## Domyślne dane i rozmiar błysku lufy wg rodzaju broni.
+const DATA_PATHS: Dictionary = {&"rifle": "res://resources/weapons/rifle_ar7.tres",
+		&"shotgun": "res://resources/weapons/shotgun_sg12.tres", &"pistol": "res://resources/weapons/pistol_p4.tres",
+		&"dmr": "res://resources/weapons/dmr_dm5.tres", &"sniper": "res://resources/weapons/sniper_sr9.tres"}
+const FLASH_SIZES: Dictionary = {&"rifle": 0.24, &"shotgun": 0.42, &"pistol": 0.16, &"dmr": 0.28, &"sniper": 0.34}
 
 @export var data: WeaponData
-## Rodzaj broni dla modułów i wygląd modelu: &"rifle" albo &"shotgun".
+## Rodzaj broni dla modułów i wygląd modelu: &"rifle", &"shotgun", &"pistol", &"dmr" albo &"sniper".
 @export var kind: StringName = &"rifle"
 @export var hip_position: Vector3 = Vector3(0.17, -0.17, -0.36)
 ## Pozycja przy celowaniu: kropka kolimatora (y = 0.1 w modelu) ląduje na środku ekranu.
@@ -40,14 +50,19 @@ const COLOR_RICOCHET := Color(1.0, 0.92, 0.55)
 ## Osobny pionowy FOV broni w dłoni (0 = jak kamera): model nie rozciąga się przy szerokim
 ## i zmiennym FOV kamery (prędkość, celowanie). Skala x/y przestrzeni modelu = tan(fov/2) / tan(vm/2).
 @export var viewmodel_fov: float = 0.0
+## FOV broni przy pełnym celowaniu (0 = bez zmiany): luneta DM-5/SR-9 wypełnia wtedy ekran.
+@export var ads_viewmodel_fov: float = 0.0
 
 var ammo_in_magazine: int = 0
 ## Zapas amunicji poza magazynkiem: trzyma go `Inventory` (zapisywany, kupowany u handlarza).
 var reserve_ammo: int:
 	get:
+		if has_unlimited_reserve():
+			return UNLIMITED_RESERVE
 		return Inventory.get_reserve(_ammo_type())
 	set(value):
-		Inventory.set_reserve(_ammo_type(), value)
+		if not has_unlimited_reserve():
+			Inventory.set_reserve(_ammo_type(), value)
 var current_spread_deg: float = 0.0
 var is_reloading: bool = false
 ## 0..1 w trakcie przeładowania.
@@ -74,6 +89,14 @@ var _model: Node3D
 var _viewmodel: RifleViewmodel
 ## Strzelba: model z czółnem, zamkiem, klapką okna ładowania i nabojami.
 var _shotgun_vm: ShotgunViewmodel
+## Pistolet P-4: zamek-suwadło, zaczep, magazynek w rękojeści.
+var _pistol_vm: PistolViewmodel
+## DM-5 / SR-9: broń długa z lunetą (maska lunety, zamek SR-9 w 4 krokach).
+var _long_vm: LongGunViewmodel
+## Dojście do celowania 0..1 (maska lunety, FOV broni przy celowaniu).
+var _ads_blend: float = 0.0
+## Spust w poprzedniej klatce fizyki: zbocze także dla dotyku i testów (wciśnięcie poza klatką fizyki).
+var _fire_was_pressed: bool = false
 ## Ręce w rękawicach trzymające broń (IK w przestrzeni `_view_space`).
 var _arms: FppArms
 var _muzzle: Node3D
@@ -94,9 +117,7 @@ func _process(delta: float) -> void:
 func setup(player: Player, camera: Camera3D) -> void:
 	super.setup(player, camera)
 	if data == null:
-		var path: String = "res://resources/weapons/shotgun_sg12.tres" if kind == &"shotgun" \
-				else "res://resources/weapons/rifle_ar7.tres"
-		data = load(path) as WeaponData
+		data = load(DATA_PATHS.get(kind, DATA_PATHS[&"rifle"]) as String) as WeaponData
 	_base_data = data
 	ammo_in_magazine = data.magazine_size
 	current_spread_deg = data.base_spread_deg
@@ -109,10 +130,13 @@ func tick(delta: float) -> void:
 	_cooldown -= delta
 	is_aiming = Input.is_action_pressed("aim") and not is_reloading
 	current_spread_deg = move_toward(current_spread_deg, data.base_spread_deg, data.spread_recovery_deg * delta)
+	var fire_held: bool = Input.is_action_pressed("fire")
+	var fire_edge: bool = Input.is_action_just_pressed("fire") or (fire_held and not _fire_was_pressed)
+	_fire_was_pressed = fire_held
 
 	if is_reloading:
 		# Strzelba: strzał przerywa ładowanie po jednym naboju.
-		if data.reload_per_round and ammo_in_magazine > 0 and Input.is_action_just_pressed("fire"):
+		if data.reload_per_round and ammo_in_magazine > 0 and fire_edge:
 			_stop_reload()
 		else:
 			_reload_left -= delta
@@ -125,11 +149,14 @@ func tick(delta: float) -> void:
 		start_reload()
 		return
 
-	var wants_fire: bool = Input.is_action_pressed("fire") if data.automatic else Input.is_action_just_pressed("fire")
+	# Półautomat (`automatic = false`): jeden strzał na wciśnięcie.
+	var wants_fire: bool = fire_held if data.automatic else fire_edge
 	if wants_fire and _cooldown <= 0.0:
 		if ammo_in_magazine > 0:
-			_fire()
-		elif Input.is_action_just_pressed("fire"):
+			# SR-9: zamek w ruchu (dosyłanie naboju ręką) blokuje strzał.
+			if not is_busy():
+				_fire()
+		elif fire_edge:
 			Fx.play_sound(Fx.DRY_FIRE, -6.0)
 			start_reload()
 
@@ -138,6 +165,9 @@ func equip() -> void:
 	super.equip()
 	# Broń wjeżdża od dołu ekranu.
 	_base_position = hip_position + Vector3(0.0, -0.35, 0.1)
+	_ads_blend = 0.0
+	# Spust trzymany przy wyciąganiu nie strzela z półautomatu.
+	_fire_was_pressed = Input.is_action_pressed("fire")
 
 
 func unequip() -> void:
@@ -148,6 +178,10 @@ func unequip() -> void:
 		_viewmodel.clear_casings()
 	if _shotgun_vm != null:
 		_shotgun_vm.clear_casings()
+	if _pistol_vm != null:
+		_pistol_vm.clear_casings()
+	if _long_vm != null:
+		_long_vm.clear_casings()
 
 
 ## Model karabinu z ruchomymi częściami (null dla strzelby).
@@ -158,6 +192,36 @@ func get_viewmodel() -> RifleViewmodel:
 ## Model strzelby z ruchomymi częściami (null dla karabinu).
 func get_shotgun_viewmodel() -> ShotgunViewmodel:
 	return _shotgun_vm
+
+
+## Model pistoletu P-4 (null dla innych broni).
+func get_pistol_viewmodel() -> PistolViewmodel:
+	return _pistol_vm
+
+
+## Model DM-5 / SR-9 (null dla innych broni).
+func get_long_gun_viewmodel() -> LongGunViewmodel:
+	return _long_vm
+
+
+## Widok przez lunetę (DM-5/SR-9 przy pełnym celowaniu): model i ręce ukryte, HUD chowa celownik.
+func is_scoped() -> bool:
+	return _long_vm != null and visible and _long_vm.is_scoped()
+
+
+## Broń nie może teraz strzelić, bo zamek jest w ruchu (SR-9 po strzale, DM-5 na zaczepie).
+func is_busy() -> bool:
+	return _long_vm != null and _long_vm.is_busy()
+
+
+## Dojście do pozycji celowania 0..1.
+func get_ads_blend() -> float:
+	return _ads_blend
+
+
+## Pistolet: zapas bez limitu (HUD pokazuje ∞).
+func has_unlimited_reserve() -> bool:
+	return data != null and data.unlimited_reserve
 
 
 ## Ręce trzymające broń.
@@ -174,6 +238,8 @@ func get_kind() -> StringName:
 
 
 func get_reserve_cap() -> int:
+	if has_unlimited_reserve():
+		return UNLIMITED_RESERVE
 	return Inventory.get_reserve_cap(_ammo_type())
 
 
@@ -184,7 +250,10 @@ func apply_mods(mods: Array[ModItem]) -> void:
 
 
 func get_fov_mult() -> float:
-	return data.ads_fov_mult if is_aiming else 1.0
+	if not is_aiming:
+		return 1.0
+	# Luneta: powiększenie z modelu (FOV kamery i FOV broni muszą się zgadzać z okularem).
+	return _long_vm.get_ads_fov_mult() if _long_vm != null else data.ads_fov_mult
 
 
 func get_sensitivity_mult() -> float:
@@ -199,14 +268,21 @@ func start_reload() -> void:
 	if is_reloading or ammo_in_magazine >= data.magazine_size or reserve_ammo <= 0:
 		return
 	is_reloading = true
-	var empty: bool = not data.reload_per_round and (ammo_in_magazine == 0
-			or (_viewmodel != null and _viewmodel.bolt_locked))
+	var empty: bool
+	if _long_vm != null:
+		# SR-9: także łuska w komorze po ostatnim naboju (zamek do przeładowania).
+		empty = _long_vm.wants_empty_reload(ammo_in_magazine)
+	elif _pistol_vm != null:
+		empty = ammo_in_magazine == 0 or _pistol_vm.slide_locked
+	else:
+		empty = not data.reload_per_round and (ammo_in_magazine == 0
+				or (_viewmodel != null and _viewmodel.bolt_locked))
 	_reload_kind = RifleReload.Kind.EMPTY if empty else RifleReload.Kind.TACTICAL
 	_reload_duration = data.reload_time * (data.reload_empty_mult if empty else 1.0)
 	_reload_left = _reload_duration
 	reload_progress = 0.0
-	# Karabin z modelem gra dźwięki zdarzeń przeładowania (magazynek, zamek) sam.
-	if not data.reload_per_round and _viewmodel == null:
+	# Modele z magazynkiem grają dźwięki zdarzeń przeładowania (magazynek, zamek) same.
+	if not data.reload_per_round and not _has_reload_model():
 		Fx.play_sound(Fx.RELOAD, -4.0, 0.02)
 
 
@@ -250,6 +326,30 @@ func _ammo_type() -> StringName:
 	return data.ammo_type if data != null else &"rifle"
 
 
+func _has_reload_model() -> bool:
+	return _viewmodel != null or _pistol_vm != null or _long_vm != null
+
+
+## Dźwięk strzału wg rodzaju broni.
+func _play_shot_sound(pitch_jitter: float) -> void:
+	match kind:
+		&"shotgun":
+			Fx.play_sound(Fx.SHOTGUN_SHOT, -1.0, pitch_jitter)
+		&"pistol":
+			Fx.play_sound(Fx.PISTOL_SHOT, -4.0, pitch_jitter)
+		&"dmr":
+			Fx.play_sound(Fx.DMR_SHOT, -2.0, pitch_jitter)
+		&"sniper":
+			Fx.play_sound(Fx.SNIPER_SHOT, 0.0, pitch_jitter * 0.5)
+		_:
+			Fx.play_sound(Fx.RIFLE_SHOT, -3.0, pitch_jitter)
+
+
+## Odrzut modelu w dłoni: broń długa bierze go z modelu (ciężka luneta).
+func _kick_amount() -> float:
+	return _long_vm.get_kick() if _long_vm != null else data.viewmodel_kick
+
+
 func _fire() -> void:
 	# Szybka ręka (poz. 2+): ostatnie naboje w magazynku biją mocniej.
 	var damage_mult: float = QUICK_HAND_DAMAGE_MULT if ammo_in_magazine <= roundi(
@@ -262,6 +362,10 @@ func _fire() -> void:
 		_viewmodel.on_fired(_cooldown, ammo_in_magazine == 0)
 	if _shotgun_vm != null:
 		_shotgun_vm.on_fired(_cooldown, ammo_in_magazine == 0)
+	if _pistol_vm != null:
+		_pistol_vm.on_fired(_cooldown, ammo_in_magazine == 0)
+	if _long_vm != null:
+		_long_vm.on_fired(_cooldown, ammo_in_magazine == 0)
 
 	var from: Vector3 = _camera.global_position
 	var forward: Vector3 = -_camera.global_basis.z
@@ -282,13 +386,16 @@ func _fire() -> void:
 
 	if kind == &"shotgun":
 		# Pompkę (dźwięk, łuska) gra model strzelby.
-		Fx.play_sound(Fx.SHOTGUN_SHOT, -1.0, 0.06)
+		_play_shot_sound(0.06)
 	else:
 		if _viewmodel != null:
 			_viewmodel.eject_casing(_view_space)
-		else:
+		elif _pistol_vm != null:
+			_pistol_vm.eject_casing(_view_space)
+		elif _long_vm == null:
 			Fx.casing(_ejector.global_position, _camera.global_basis)
-		Fx.play_sound(Fx.RIFLE_SHOT, -3.0, 0.07)
+		# DM-5/SR-9: łuskę wyrzuca model sam (cykl zamka).
+		_play_shot_sound(0.07)
 	_show_muzzle_flash()
 	# Odrzut śrutu w powietrzu pcha gracza do tyłu (przedłużenie lotu, hamowanie przed krawędzią).
 	if data.air_knockback > 0.0 and not _player.is_on_floor():
@@ -300,7 +407,7 @@ func _fire() -> void:
 			data.recoil_yaw_deg * recoil_mult * randf_range(-1.0, 1.0), data.recoil_recovery)
 	_player.add_trauma(data.shake_per_shot * (0.5 if is_aiming else 1.0))
 	var kick_mult: float = 0.6 if is_aiming else 1.0
-	_kick += data.viewmodel_kick * kick_mult
+	_kick += _kick_amount() * kick_mult
 	_kick_tilt += Vector2(randf_range(-1.0, 1.0), randf_range(-0.5, 1.0)) * data.viewmodel_kick * 0.5 * kick_mult
 	fired.emit()
 	ammo_changed.emit(ammo_in_magazine, reserve_ammo)
@@ -312,17 +419,19 @@ func mark_shot(part: EnemyPart, damage_mult: float, interval: float) -> HitResul
 	var point: Vector3 = part.global_position
 	var from: Vector3 = _muzzle.global_position
 	var dir: Vector3 = (point - from).normalized()
-	var damage: float = data.damage * maxi(1, data.pellets) * damage_mult
+	var damage: float = data.damage * maxi(1, data.pellets) * damage_mult * _crit_mult(part)
 	var result: HitResult = part.apply_hit(damage, point, -dir, dir, data.impact_force)
 	Fx.tracer(from, point, COLOR_RICOCHET, 0.014, 0.1)
 	Fx.sparks(point, -dir, COLOR_METAL_SPARK, 16, 8.0)
-	Fx.play_sound(Fx.SHOTGUN_SHOT if kind == &"shotgun" else Fx.RIFLE_SHOT, -3.0, 0.1)
+	_play_shot_sound(0.1)
 	_show_muzzle_flash()
 	if _viewmodel != null:
 		_viewmodel.on_fired(interval, false)
 	if _shotgun_vm != null:
 		_shotgun_vm.on_fired(interval, false)
-	_kick += data.viewmodel_kick * 0.5
+	if _pistol_vm != null:
+		_pistol_vm.on_fired(interval, false)
+	_kick += _kick_amount() * 0.5
 	_player.add_trauma(data.shake_per_shot)
 	_on_hit_confirmed(result)
 	return result
@@ -370,7 +479,8 @@ func _trace(from: Vector3, dir: Vector3, damage_mult: float, pellets: int) -> Hi
 		var normal: Vector3 = hit["normal"] as Vector3
 		var part := hit["collider"] as EnemyPart
 		if part != null:
-			var damage: float = data.damage * data.get_falloff_mult(from.distance_to(end)) * damage_mult
+			var damage: float = data.damage * data.get_falloff_mult(from.distance_to(end)) * damage_mult \
+					* _crit_mult(part)
 			var result: HitResult = part.apply_hit(damage, end, normal, dir, data.impact_force / pellets)
 			Fx.sparks(end, normal, COLOR_METAL_SPARK, 16 if pellets == 1 else 5, 8.0)
 			best = _better_hit(best, result)
@@ -445,6 +555,11 @@ func _ricochet(space: PhysicsDirectSpaceState3D, point: Vector3, normal: Vector3
 	return null
 
 
+## Premia broni za trafienie w strefę krytyczną (SR-9).
+func _crit_mult(part: EnemyPart) -> float:
+	return data.crit_mult if part.is_crit_zone and not part.destroyed else 1.0
+
+
 func _add_hole(point: Vector3, normal: Vector3) -> void:
 	if _shot_holes < MAX_HOLES_PER_SHOT:
 		Fx.bullet_hole(point, normal)
@@ -493,33 +608,42 @@ func _update_viewmodel(delta: float) -> void:
 		_flash.visible = false
 		_flash_light.light_energy = 0.0
 
-	_kick = lerpf(_kick, 0.0, 1.0 - exp(-16.0 * delta))
+	var kick_recovery: float = _long_vm.get_kick_recovery() if _long_vm != null else 16.0
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-kick_recovery * delta))
 	_kick_tilt = _kick_tilt.lerp(Vector2.ZERO, 1.0 - exp(-12.0 * delta))
+	_ads_blend = lerpf(_ads_blend, 1.0 if is_aiming else 0.0, 1.0 - exp(-14.0 * delta))
+	if absf(_ads_blend - (1.0 if is_aiming else 0.0)) < 0.002:
+		_ads_blend = 1.0 if is_aiming else 0.0
 	var target: Vector3 = ads_position if is_aiming else hip_position
 	_base_position = _base_position.lerp(target, 1.0 - exp(-14.0 * delta))
 	var target_rotation: Vector3 = Vector3.ZERO if is_aiming else hip_rotation_deg * (PI / 180.0)
 	_base_rotation = _base_rotation.lerp(target_rotation, 1.0 - exp(-14.0 * delta))
 	if viewmodel_fov > 0.0:
-		var k: float = tan(deg_to_rad(_camera.fov) * 0.5) / tan(deg_to_rad(viewmodel_fov) * 0.5)
+		var vm_fov: float = viewmodel_fov
+		if ads_viewmodel_fov > 0.0:
+			vm_fov = lerpf(viewmodel_fov, ads_viewmodel_fov, _ads_blend)
+		var k: float = tan(deg_to_rad(_camera.fov) * 0.5) / tan(deg_to_rad(vm_fov) * 0.5)
 		_view_space.scale = Vector3(k, k, 1.0)
 
 	var look: Vector2 = _player.consume_look_delta()
-	var sway_strength: float = 0.25 if is_aiming else 1.0
+	# Luneta: oko stoi za okularem, więc kołysanie i bujanie przy celowaniu znikają (maska zostaje na środku).
+	var steady: float = 1.0 - _ads_blend if _long_vm != null else 1.0
+	var sway_strength: float = (0.25 if is_aiming else 1.0) * steady
 	_sway = _sway.lerp((-look * 0.6).limit_length(0.06) * sway_strength, 1.0 - exp(-10.0 * delta))
 
 	var bob := Vector3.ZERO
 	var horizontal_speed: float = Vector2(_player.velocity.x, _player.velocity.z).length()
 	if _player.is_on_floor() and horizontal_speed > 1.0:
 		_bob_time += delta * horizontal_speed * 1.4
-		var amount: float = 0.01 * (0.25 if is_aiming else 1.0)
+		var amount: float = 0.01 * (0.25 if is_aiming else 1.0) * steady
 		bob = Vector3(sin(_bob_time) * amount, -absf(cos(_bob_time)) * amount, 0.0)
 
 	# Modele przechylają się w przeładowaniu same (`RifleReload`, `ShotgunReload`); bez modelu broń się zanurza.
-	var reload_dip: float = sin(reload_progress * PI) if is_reloading and _viewmodel == null \
+	var reload_dip: float = sin(reload_progress * PI) if is_reloading and not _has_reload_model() \
 			and _shotgun_vm == null else 0.0
 	_model.position = _base_position + bob + Vector3(_sway.x, _sway.y - reload_dip * 0.08, _kick)
 	_model.rotation = _base_rotation + Vector3(_kick * 2.2 - reload_dip * 0.6, _sway.x * 2.0 + _kick_tilt.y,
-			-_sway.x * 1.5 + reload_dip * 0.5 + _kick_tilt.x)
+			-_sway.x * 1.5 + reload_dip * 0.5 + _kick_tilt.x * steady)
 	if _viewmodel != null:
 		_viewmodel.carrier_velocity = _player.velocity
 		_viewmodel.animate(delta, _magazine_display_ratio(), visible and Input.is_action_pressed("fire"),
@@ -531,12 +655,36 @@ func _update_viewmodel(delta: float) -> void:
 				reload_progress if is_reloading else -1.0)
 		if _arms != null and is_inside_tree():
 			_shotgun_vm.drive_arms(_arms, _view_space, delta)
+	if _pistol_vm != null:
+		_pistol_vm.carrier_velocity = _player.velocity
+		_pistol_vm.animate(delta, ammo_in_magazine, visible and Input.is_action_pressed("fire"),
+				reload_progress if is_reloading else -1.0, _pistol_kind())
+		if _arms != null and is_inside_tree():
+			_pistol_vm.drive_arms(_arms, _view_space, delta)
+	if _long_vm != null:
+		_long_vm.carrier_velocity = _player.velocity
+		_long_vm.aiming = is_aiming
+		_long_vm.ads_amount = _ads_blend
+		_long_vm.animate(delta, _magazine_display_ratio(), visible and Input.is_action_pressed("fire"),
+				reload_progress if is_reloading else -1.0, _reload_kind == RifleReload.Kind.EMPTY)
+		if _arms != null:
+			# Widok przez lunetę: model jest ukryty, ręce też (inaczej lewa dłoń wchodzi w otwór okularu).
+			_arms.visible = not _long_vm.is_scoped()
+			if is_inside_tree():
+				_long_vm.drive_arms(_arms, _view_space, delta)
+
+
+func _pistol_kind() -> PistolReload.Kind:
+	return PistolReload.Kind.EMPTY if _reload_kind == RifleReload.Kind.EMPTY else PistolReload.Kind.TACTICAL
 
 
 ## Pasek na magazynku: w trakcie przeładowania (po wsunięciu nowego) pokazuje to, co w nim będzie.
 func _magazine_display_ratio() -> float:
 	var rounds: int = ammo_in_magazine
-	if is_reloading and reload_progress >= RifleReload.event_time(_reload_kind, &"mag_new"):
+	var new_at: float = RifleReload.event_time(_reload_kind, &"mag_new")
+	if _long_vm != null:
+		new_at = _long_vm.get_reload_track(_reload_kind == RifleReload.Kind.EMPTY).event_time(&"mag_new")
+	if is_reloading and new_at >= 0.0 and reload_progress >= new_at:
 		rounds = mini(data.magazine_size, ammo_in_magazine + reserve_ammo)
 	return float(rounds) / float(maxi(1, data.magazine_size))
 
@@ -553,6 +701,18 @@ func _build_model() -> void:
 		_model.add_child(_shotgun_vm)
 		_muzzle = _shotgun_vm.get_muzzle()
 		_ejector = _shotgun_vm.get_ejector()
+	elif kind == &"pistol":
+		_pistol_vm = PistolViewmodel.new()
+		_pistol_vm.casing_space = _view_space
+		_model.add_child(_pistol_vm)
+		_muzzle = _pistol_vm.get_muzzle()
+		_ejector = _pistol_vm.get_ejector()
+	elif kind == &"dmr" or kind == &"sniper":
+		_long_vm = SniperViewmodel.new() if kind == &"sniper" else DmrViewmodel.new()
+		_long_vm.casing_space = _view_space
+		_model.add_child(_long_vm)
+		_muzzle = _long_vm.get_muzzle()
+		_ejector = _long_vm.get_ejector()
 	else:
 		_viewmodel = RifleViewmodel.new()
 		_model.add_child(_viewmodel)
@@ -571,7 +731,8 @@ func _add_flash() -> void:
 	flash_mat.albedo_texture = Fx.get_flash_texture()
 	flash_mat.albedo_color = Color(1.0, 0.75, 0.35)
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.42, 0.42) if kind == &"shotgun" else Vector2(0.24, 0.24)
+	var flash_size: float = FLASH_SIZES.get(kind, FLASH_SIZES[&"rifle"]) as float
+	quad.size = Vector2(flash_size, flash_size)
 	quad.material = flash_mat
 	_flash = MeshInstance3D.new()
 	_flash.mesh = quad

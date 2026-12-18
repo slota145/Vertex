@@ -13,6 +13,11 @@ extends Resource
 @export var base_shell_cap: int = 48
 @export var shell_pack_size: int = 8
 @export var shell_pack_price: int = 24
+## Naboje do SR-9 (osobny zapas, mały i drogi).
+@export var start_sniper_ammo: int = 10
+@export var base_sniper_cap: int = 25
+@export var sniper_pack_size: int = 5
+@export var sniper_pack_price: int = 30
 
 @export_group("Consumables")
 @export var medkit_price: int = 40
@@ -33,6 +38,10 @@ extends Resource
 @export_group("Upgrades")
 @export var upgrades: Array[ShopUpgradeData] = []
 
+@export_group("Weapons")
+## Bronie kupowane raz, na stałe (reszta jest od startu).
+@export var weapons: Array[ShopWeaponData] = []
+
 
 func get_mod_price(mod: ModItem) -> int:
 	return int(mod_prices.get(String(mod.rarity.id), 100))
@@ -50,6 +59,18 @@ func get_ammo_price(missing: int) -> int:
 ## Cena uzupełnienia `missing` naboi do strzelby.
 func get_shell_price(missing: int) -> int:
 	return ceili(float(missing) * shell_pack_price / shell_pack_size)
+
+
+## Cena uzupełnienia `missing` naboi do SR-9.
+func get_sniper_price(missing: int) -> int:
+	return ceili(float(missing) * sniper_pack_price / sniper_pack_size)
+
+
+func get_weapon(kind: StringName) -> ShopWeaponData:
+	for weapon: ShopWeaponData in weapons:
+		if weapon.kind == kind:
+			return weapon
+	return null
 
 
 func get_upgrade(id: StringName) -> ShopUpgradeData:

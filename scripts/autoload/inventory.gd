@@ -3,7 +3,8 @@ extends Node
 ## - niesione (carried): zebrane w terenie (moduły, złom, kredyty); przepadają po śmierci,
 ## - schowek (stash): dostarczone do bazy; bezpieczne,
 ## - zamontowane (equipped): moduły w slotach broni; bezpieczne,
-## - wyposażenie: zapas amunicji, apteczki, kanistry gazu, ulepszenia; nie przepada po śmierci.
+## - wyposażenie: zapas amunicji, apteczki, kanistry gazu, ulepszenia; nie przepada po śmierci,
+## - arsenał: kupione bronie (`owned_weapons`) i zestaw 2 broni głównych (`loadout`); pistolet i katana zawsze.
 ## Tu jest też handel z handlarzem w bazie (ceny w `resources/shop/shop.tres`),
 ## warsztat: rozbiórka, ulepszanie i przekucie modułów za złom (ceny w `resources/loot/crafting.tres`)
 ## i ruch oporu: wpływy, projekty, kryjówki, przepustki korporacyjne i zbieracz łupu
@@ -24,6 +25,12 @@ signal ammo_changed(ammo: int)
 signal ammo_picked_up(amount: int)
 signal shells_changed(shells: int)
 signal shells_picked_up(amount: int)
+signal sniper_ammo_changed(rounds: int)
+signal sniper_ammo_picked_up(amount: int)
+## Kupiona nowa broń (`buy_weapon`).
+signal weapons_changed
+## Zmienił się zestaw broni głównych (`set_primary`).
+signal loadout_changed
 ## Zmiana kredytów, ulepszeń, apteczek/kanistrów albo oferty handlarza.
 signal shop_changed
 ## Moduł ulepszony, przekuty albo rozebrany (warsztat).
@@ -51,6 +58,9 @@ const PSI: PsiData = preload("res://resources/skills/psi.tres")
 const ULTIMATE: UltimateData = preload("res://resources/skills/ultimate.tres")
 ## Sloty aktywnych zdolności (akcje `ability_1`, `ability_2`).
 const ABILITY_SLOTS: int = 2
+## Bronie główne do wyboru w zestawie (2 sloty); pistolet i katana są noszone zawsze.
+const PRIMARY_KINDS: Array[StringName] = [&"rifle", &"shotgun", &"dmr", &"sniper"]
+const DEFAULT_LOADOUT: Array[StringName] = [&"rifle", &"shotgun"]
 const SAVE_VERSION: int = 1
 
 ## Ścieżkę i zapisywanie można zmienić w testach.
@@ -76,6 +86,8 @@ var in_safehouse: bool = false
 var ammo: int = SHOP.start_ammo
 ## Zapas naboi do strzelby (jak `ammo`: zapisywany, nie przepada po śmierci).
 var shells: int = SHOP.start_shells
+## Naboje do SR-9 (osobny zapas, jak naboje do strzelby).
+var sniper_ammo: int = SHOP.start_sniper_ammo
 var medkits: int = 0
 var gas_cans: int = 0
 ## id ulepszenia (String) -> poziom
@@ -99,6 +111,10 @@ var ability_slots: Array[String] = ["", ""]
 ## Wybrany ultimate ("" = brak) i ładunek jego paska (nie przepada po śmierci).
 var ultimate: String = ""
 var ultimate_charge: float = 0.0
+## Bronie kupione u handlarza (rodzaje z `ShopData.weapons`); pozostałe są od startu.
+var owned_weapons: Array[String] = []
+## Bronie główne w slotach 1 i 3 (klawisze `weapon_slot_1` / `weapon_slot_3`).
+var loadout: Array[String] = ["rifle", "shotgun"]
 
 var _rng := RandomNumberGenerator.new()
 
@@ -326,20 +342,52 @@ func add_shells(amount: int) -> int:
 	return shells - before
 
 
-## Zapas amunicji danego rodzaju (`WeaponData.ammo_type`): &"rifle" albo &"shells".
+func get_sniper_cap() -> int:
+	return SHOP.base_sniper_cap + roundi(get_stat_bonus(&"sniper_cap"))
+
+
+func set_sniper_ammo(value: int) -> void:
+	var clamped: int = clampi(value, 0, get_sniper_cap())
+	if clamped == sniper_ammo:
+		return
+	sniper_ammo = clamped
+	sniper_ammo_changed.emit(sniper_ammo)
+
+
+## Dodaje naboje do SR-9 do limitu. Zwraca, ile faktycznie weszło.
+func add_sniper_ammo(amount: int) -> int:
+	var before: int = sniper_ammo
+	set_sniper_ammo(sniper_ammo + amount)
+	return sniper_ammo - before
+
+
+## Zapas amunicji danego rodzaju (`WeaponData.ammo_type`): &"rifle", &"shells" albo &"sniper".
 func get_reserve(ammo_type: StringName) -> int:
-	return shells if ammo_type == &"shells" else ammo
+	match ammo_type:
+		&"shells":
+			return shells
+		&"sniper":
+			return sniper_ammo
+	return ammo
 
 
 func set_reserve(ammo_type: StringName, value: int) -> void:
-	if ammo_type == &"shells":
-		set_shells(value)
-	else:
-		set_ammo(value)
+	match ammo_type:
+		&"shells":
+			set_shells(value)
+		&"sniper":
+			set_sniper_ammo(value)
+		_:
+			set_ammo(value)
 
 
 func get_reserve_cap(ammo_type: StringName) -> int:
-	return get_shell_cap() if ammo_type == &"shells" else get_ammo_cap()
+	match ammo_type:
+		&"shells":
+			return get_shell_cap()
+		&"sniper":
+			return get_sniper_cap()
+	return get_ammo_cap()
 
 
 func spend_credits(price: int) -> bool:
@@ -383,6 +431,98 @@ func buy_shell_fill() -> bool:
 		return false
 	set_shells(get_shell_cap())
 	return _traded()
+
+
+func buy_sniper_pack() -> bool:
+	if sniper_ammo >= get_sniper_cap() or not spend_credits(SHOP.sniper_pack_price):
+		return false
+	add_sniper_ammo(SHOP.sniper_pack_size)
+	return _traded()
+
+
+func get_sniper_fill_price() -> int:
+	return SHOP.get_sniper_price(get_sniper_cap() - sniper_ammo)
+
+
+func buy_sniper_fill() -> bool:
+	if sniper_ammo >= get_sniper_cap() or not spend_credits(get_sniper_fill_price()):
+		return false
+	set_sniper_ammo(get_sniper_cap())
+	return _traded()
+
+
+# --- arsenał: kupione bronie i zestaw ----------------------------------------
+
+## Czy gracz ma broń danego rodzaju (bronie spoza oferty handlarza są od startu).
+func owns_weapon(kind: StringName) -> bool:
+	return SHOP.get_weapon(kind) == null or owned_weapons.has(String(kind))
+
+
+## Zakup broni na stałe u handlarza (kredyty ze schowka).
+func buy_weapon(kind: StringName) -> bool:
+	var offer: ShopWeaponData = SHOP.get_weapon(kind)
+	if offer == null or owns_weapon(kind) or not spend_credits(offer.price):
+		return false
+	owned_weapons.append(String(kind))
+	weapons_changed.emit()
+	return _traded()
+
+
+## Bronie główne w slotach 1 i 3 (klawisze 1 i 3).
+func get_loadout() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for kind: String in loadout:
+		result.append(StringName(kind))
+	return result
+
+
+## Broń główna w slocie zestawu (0 = klawisz 1, 1 = klawisz 3).
+func get_primary(slot: int) -> StringName:
+	return StringName(loadout[clampi(slot, 0, loadout.size() - 1)])
+
+
+## Posiadane bronie główne (do wyboru w zestawie).
+func get_owned_primaries() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for kind: StringName in PRIMARY_KINDS:
+		if owns_weapon(kind):
+			result.append(kind)
+	return result
+
+
+## Powód, dla którego nie da się włożyć broni do slotu zestawu ("" = można).
+func loadout_block_reason(slot: int, kind: StringName) -> String:
+	if slot < 0 or slot >= DEFAULT_LOADOUT.size() or not PRIMARY_KINDS.has(kind):
+		return "To nie jest broń główna"
+	if not owns_weapon(kind):
+		return "Kup tę broń u handlarza"
+	if not in_base:
+		return "Zestaw zmienisz tylko w bazie albo w kryjówce"
+	return ""
+
+
+## Wkłada broń do slotu zestawu; jeśli jest w drugim slocie, bronie zamieniają się miejscami.
+func set_primary(slot: int, kind: StringName) -> bool:
+	if loadout_block_reason(slot, kind) != "":
+		return false
+	if loadout[slot] == String(kind):
+		return true
+	var other: int = loadout.find(String(kind))
+	if other >= 0:
+		loadout[other] = loadout[slot]
+	loadout[slot] = String(kind)
+	loadout_changed.emit()
+	_autosave()
+	return true
+
+
+## Rodzaje modułów, które mogą wypaść (u wrogów, w ofercie, w nagrodach): bez broni jeszcze niekupionych.
+func get_loot_kinds() -> PackedStringArray:
+	var result := PackedStringArray()
+	for kind: Variant in CATALOG.weapon_slots.keys():
+		if owns_weapon(StringName(str(kind))):
+			result.append(str(kind))
+	return result
 
 
 func buy_medkit() -> bool:
@@ -536,7 +676,7 @@ func refresh_shop_offer() -> void:
 	shop_offer.clear()
 	for i: int in SHOP.offer_size:
 		var rarity: RarityData = ModGenerator.roll_rarity_at_least(_rng, CATALOG, SHOP.offer_min_rarity)
-		shop_offer.append(ModGenerator.roll(_rng, CATALOG, &"", &"", rarity))
+		shop_offer.append(ModGenerator.roll(_rng, CATALOG, &"", &"", rarity, get_loot_kinds()))
 	shop_changed.emit()
 
 
@@ -920,18 +1060,24 @@ func reset() -> void:
 	ability_slots = ["", ""]
 	ultimate = ""
 	ultimate_charge = 0.0
+	owned_weapons.clear()
+	loadout = ["rifle", "shotgun"]
 	stash_mods.clear()
 	stash_scrap = 0
 	stash_credits = 0
 	equipped.clear()
 	ammo = SHOP.start_ammo
 	shells = SHOP.start_shells
+	sniper_ammo = SHOP.start_sniper_ammo
 	medkits = 0
 	gas_cans = 0
 	upgrades.clear()
 	refresh_shop_offer()
 	ammo_changed.emit(ammo)
 	shells_changed.emit(shells)
+	sniper_ammo_changed.emit(sniper_ammo)
+	weapons_changed.emit()
+	loadout_changed.emit()
 	carried_changed.emit()
 	resistance_changed.emit()
 	skills_changed.emit()
@@ -960,6 +1106,7 @@ func save_game() -> void:
 		job = {"mods": job_mods, "scrap": collector_job["scrap"], "credits": collector_job["credits"],
 				"keycards": collector_job["keycards"], "time": collector_job["time"]}
 	var data: Dictionary = {"version": SAVE_VERSION, "stash_scrap": stash_scrap, "ammo": ammo, "shells": shells,
+			"sniper_ammo": sniper_ammo, "owned_weapons": owned_weapons, "loadout": loadout,
 			"stash_keycards": stash_keycards, "influence": influence, "projects": projects,
 			"safehouses": safehouses, "collector": job, "xp": xp, "skills": skills,
 			"ability_slots": ability_slots, "ultimate": ultimate, "ultimate_charge": ultimate_charge,
@@ -1030,6 +1177,19 @@ func load_game() -> void:
 		upgrades[str(id)] = int(saved_upgrades[id])
 	ammo = clampi(int(data.get("ammo", SHOP.start_ammo)), 0, get_ammo_cap())
 	shells = clampi(int(data.get("shells", SHOP.start_shells)), 0, get_shell_cap())
+	sniper_ammo = clampi(int(data.get("sniper_ammo", SHOP.start_sniper_ammo)), 0, get_sniper_cap())
+	owned_weapons.clear()
+	for kind: Variant in data.get("owned_weapons", []) as Array:
+		if SHOP.get_weapon(StringName(str(kind))) != null and not owned_weapons.has(str(kind)):
+			owned_weapons.append(str(kind))
+	loadout = ["rifle", "shotgun"]
+	var saved_loadout: Array = data.get("loadout", []) as Array
+	if saved_loadout.size() == DEFAULT_LOADOUT.size():
+		var first := StringName(str(saved_loadout[0]))
+		var second := StringName(str(saved_loadout[1]))
+		if first != second and PRIMARY_KINDS.has(first) and PRIMARY_KINDS.has(second) \
+				and owns_weapon(first) and owns_weapon(second):
+			loadout = [String(first), String(second)]
 	shop_offer.clear()
 	for entry: Variant in data.get("shop_offer", []) as Array:
 		var offered: ModItem = ModItem.from_dict(entry as Dictionary, CATALOG)

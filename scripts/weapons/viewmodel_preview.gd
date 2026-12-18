@@ -9,18 +9,9 @@ extends Node3D
 ## do `ads_viewmodel_fov` (okular wypełnia ekran), FOV kamery do `ads_fov_mult` × bazowy (powiększenie), a po
 ## dojściu do celowania model pokazuje maskę lunety. Używa go `tools/capture/long_guns.gd` i test modeli.
 ##
-## Podłączenie do rozgrywki (`HitscanWeapon`) wymagałoby:
-## - `WeaponData` dla DM-5/SR-9 (`resources/weapons/`), `kind` (&"dmr"/&"sniper") i slotów w `Player.get_weapons()`;
-## - w `HitscanWeapon._build_model()` gałęzi tworzącej `DmrViewmodel`/`SniperViewmodel` (z `casing_space =
-##   _view_space`), w `_update_viewmodel()`: `aiming = is_aiming`, `ads_amount` (dojście do celowania, dziś
-##   jest tylko `_base_position`), `animate(delta, _magazine_display_ratio(), spust, reload_progress, empty)`
-##   i `drive_arms()`; w `_fire()`: `on_fired(_cooldown, ammo_in_magazine == 0)` (łuski wyrzuca model sam, bez
-##   `eject_casing()`), blokada strzału przy `is_busy()` (zamek SR-9 w ruchu), a `_reload_kind`/czas przeładowania
-##   z `wants_empty_reload()`; przy `is_scoped()` ukryć ręce (model chowa się sam);
-## - celowania przez lunetę: zmiennego FOV broni przy celowaniu (`get_ads_viewmodel_fov()`; dziś `viewmodel_fov`
-##   jest stały), `ads_position` = `get_ads_position()` (oko jest 6–6,5 cm za okularem, więc kamera gracza musi
-##   mieć `near` ≤ 0,05 — ma dokładnie 0,05) i `data.ads_fov_mult` = `get_ads_fov_mult()`;
-## - odrzutu modelu `get_kick()`/`get_kick_recovery()` zamiast `data.viewmodel_kick` i stałego wygasania 16/s.
+## W rozgrywce DM-5/SR-9 to `HitscanWeapon` z `kind` &"dmr"/&"sniper" (węzły `Dmr`/`Sniper` w `player.tscn`, dane
+## `resources/weapons/dmr_dm5.tres`/`sniper_sr9.tres`, zestaw broni w `Inventory.loadout`); ten podgląd zostaje do zrzutów
+## i testu modeli.
 
 enum Gun { DM5, SR9 }
 
@@ -119,7 +110,7 @@ func fire() -> bool:
 	_flash.visible = true
 	_flash.rotation.z = randf() * TAU
 	if is_inside_tree():
-		Fx.play_sound(Fx.SHOTGUN_SHOT if gun == Gun.SR9 else Fx.RIFLE_SHOT, 1.0, 0.04)
+		Fx.play_sound(Fx.SNIPER_SHOT if gun == Gun.SR9 else Fx.DMR_SHOT, 1.0, 0.04)
 	return true
 
 

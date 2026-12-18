@@ -261,7 +261,7 @@ func _complete() -> void:
 		return
 	var contract: Contract = active
 	var catalog: LootCatalog = Inventory.get_catalog()
-	Inventory.add_mod(ModGenerator.roll(_rng, catalog, &"", &"", contract.reward_rarity))
+	Inventory.add_mod(ModGenerator.roll(_rng, catalog, &"", &"", contract.reward_rarity, Inventory.get_loot_kinds()))
 	Inventory.add_scrap(contract.reward_scrap)
 	Inventory.add_credits(contract.reward_credits)
 	if contract.reward_keycards > 0:

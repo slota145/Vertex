@@ -21,5 +21,9 @@ extends Resource
 @export var shell_chance: float = 0.0
 @export var shell_min: int = 4
 @export var shell_max: int = 8
+## Szansa na paczkę naboi do SR-9 (losowana na samym końcu, po naboju do strzelby).
+@export var sniper_chance: float = 0.0
+@export var sniper_min: int = 2
+@export var sniper_max: int = 4
 ## Doświadczenie za zniszczenie (drzewko rozwoju; elita × `SkillTreeData.elite_xp_mult`).
 @export var xp: int = 20

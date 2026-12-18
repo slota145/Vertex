@@ -6,7 +6,7 @@ extends WeaponViewmodel
 ## przeładowania, prawa na chwycie (podklasy mogą ją zabrać, np. do zamka), łuski lecące w przestrzeni widoku
 ## i widok przez lunetę: przy pełnym celowaniu model chowa się, a zostaje czarny pierścień w płaszczyźnie okularu
 ## (otwór = szkło okularu) z krzyżem celowniczym na całą średnicę; przez otwór widać powiększony świat.
-## Wołający (`ViewmodelPreview`, w przyszłości `HitscanWeapon`): `on_fired()` po strzale, co klatkę `animate()`,
+## Wołający (`HitscanWeapon`, `ViewmodelPreview`): `on_fired()` po strzale, co klatkę `animate()`,
 ## a po nim `drive_arms()`; `aiming` i `ads_amount` ustawia przed `animate()`.
 
 ## Maska lunety: od tego dojścia do celowania (0..1) i promień zewnętrzny pierścienia (m).

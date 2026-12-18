@@ -1,6 +1,6 @@
 class_name LootPickup
 extends RigidBody3D
-## Leżący łup: moduł (świecąca kostka w kolorze rzadkości + słup światła), złom, paczka amunicji
+## Leżący łup: moduł (świecąca kostka w kolorze rzadkości + słup światła), złom, paczka amunicji (karabin, śrut, SR-9)
 ## albo przepustka korporacyjna (różowa karta ze słupem światła).
 ## Po chwili od upadku przyciąga się do gracza w pobliżu i trafia do niesionych rzeczy.
 
@@ -8,6 +8,7 @@ const SCRAP_COLOR := Color(0.6, 0.62, 0.65)
 const AMMO_COLOR := Color(0.95, 0.75, 0.25)
 const KEYCARD_COLOR := Color(1.0, 0.35, 0.8)
 const SHELL_COLOR := Color(0.9, 0.22, 0.15)
+const SNIPER_COLOR := Color(0.35, 0.75, 1.0)
 
 ## Moduł albo null, jeśli to złom.
 var mod: ModItem
@@ -18,6 +19,8 @@ var ammo: int = 0
 var keycards: int = 0
 ## Naboje do strzelby (czerwona skrzyneczka), 0 = to nie naboje.
 var shells: int = 0
+## Naboje do SR-9 (ciemna skrzyneczka z niebieskim paskiem), 0 = to nie naboje.
+var sniper_rounds: int = 0
 
 var _armed_in: float = 0.6
 var _magnet: bool = false
@@ -60,6 +63,8 @@ func _physics_process(delta: float) -> void:
 
 ## Pełny zapas amunicji = paczka leży i czeka.
 func _wanted() -> bool:
+	if sniper_rounds > 0:
+		return Inventory.sniper_ammo < Inventory.get_sniper_cap()
 	if shells > 0:
 		return Inventory.shells < Inventory.get_shell_cap()
 	return ammo <= 0 or Inventory.ammo < Inventory.get_ammo_cap()
@@ -70,7 +75,10 @@ func _magnet_radius() -> float:
 
 
 func _collect() -> void:
-	if shells > 0:
+	if sniper_rounds > 0:
+		Inventory.sniper_ammo_picked_up.emit(Inventory.add_sniper_ammo(sniper_rounds))
+		Fx.play_sound(Fx.AMMO_PICKUP, -6.0, 0.1)
+	elif shells > 0:
 		var shells_added: int = Inventory.add_shells(shells)
 		Inventory.shells_picked_up.emit(shells_added)
 		Fx.play_sound(Fx.AMMO_PICKUP, -6.0, 0.1)
@@ -93,7 +101,7 @@ func _collect() -> void:
 func _build_visual() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
-	if ammo > 0 or shells > 0:
+	if ammo > 0 or shells > 0 or sniper_rounds > 0:
 		_build_ammo_visual()
 		return
 	var shiny: bool = mod != null or keycards > 0
@@ -144,11 +152,11 @@ func _build_visual() -> void:
 
 
 ## Skrzyneczka amunicji: oliwkowe pudełko z żółtym paskiem i trzema nabojami na wierzchu
-## (naboje do strzelby: ciemne pudełko z czerwonym paskiem i grubszymi łuskami).
+## (naboje do strzelby: ciemne pudełko z czerwonym paskiem i grubszymi łuskami; do SR-9: niebieski pasek).
 func _build_ammo_visual() -> void:
-	var accent: Color = SHELL_COLOR if shells > 0 else AMMO_COLOR
+	var accent: Color = SNIPER_COLOR if sniper_rounds > 0 else (SHELL_COLOR if shells > 0 else AMMO_COLOR)
 	var box_mat := StandardMaterial3D.new()
-	box_mat.albedo_color = Color(0.2, 0.18, 0.18) if shells > 0 else Color(0.28, 0.33, 0.2)
+	box_mat.albedo_color = Color(0.2, 0.18, 0.18) if shells > 0 or sniper_rounds > 0 else Color(0.28, 0.33, 0.2)
 	box_mat.roughness = 0.7
 	var box := MeshInstance3D.new()
 	var box_mesh := BoxMesh.new()

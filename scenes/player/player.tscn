@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/grapple_hook.gd" id="2_hook"]
@@ -8,6 +8,9 @@
 [ext_resource type="Script" path="res://scripts/weapons/melee_weapon.gd" id="6_melee"]
 [ext_resource type="Resource" path="res://resources/weapons/katana.tres" id="7_katana"]
 [ext_resource type="Resource" path="res://resources/weapons/shotgun_sg12.tres" id="8_shotgun"]
+[ext_resource type="Resource" path="res://resources/weapons/pistol_p4.tres" id="9_pistol"]
+[ext_resource type="Resource" path="res://resources/weapons/dmr_dm5.tres" id="10_dmr"]
+[ext_resource type="Resource" path="res://resources/weapons/sniper_sr9.tres" id="11_sniper"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 resource_local_to_scene = true
@@ -60,6 +63,41 @@ ads_position = Vector3(0, -0.055, -0.16)
 model_scale = 1.0
 hip_rotation_deg = Vector3(2, 6, -2)
 viewmodel_fov = 55.0
+
+[node name="Pistol" type="Node3D" parent="Head/Camera"]
+unique_name_in_owner = true
+script = ExtResource("4_weapon")
+data = ExtResource("9_pistol")
+kind = &"pistol"
+hip_position = Vector3(0.06, -0.075, -0.36)
+ads_position = Vector3(0, -0.0186, -0.36)
+model_scale = 1.0
+hip_rotation_deg = Vector3(2, 5, -3)
+viewmodel_fov = 55.0
+
+[node name="Dmr" type="Node3D" parent="Head/Camera"]
+unique_name_in_owner = true
+script = ExtResource("4_weapon")
+data = ExtResource("10_dmr")
+kind = &"dmr"
+hip_position = Vector3(0.15, -0.135, -0.37)
+ads_position = Vector3(0, -0.08684, -0.13253)
+model_scale = 1.0
+hip_rotation_deg = Vector3(3, 6, -4)
+viewmodel_fov = 55.0
+ads_viewmodel_fov = 27.0
+
+[node name="Sniper" type="Node3D" parent="Head/Camera"]
+unique_name_in_owner = true
+script = ExtResource("4_weapon")
+data = ExtResource("11_sniper")
+kind = &"sniper"
+hip_position = Vector3(0.15, -0.15, -0.36)
+ads_position = Vector3(0, -0.07876, -0.13404)
+model_scale = 1.0
+hip_rotation_deg = Vector3(3, 6, -4)
+viewmodel_fov = 55.0
+ads_viewmodel_fov = 42.0
 
 [node name="HookLeft" type="Node3D" parent="."]
 unique_name_in_owner = true

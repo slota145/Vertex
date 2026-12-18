@@ -42,13 +42,17 @@ func drop_at(position: Vector3, source: LootTable = null) -> void:
 	# Naboje do strzelby na samym końcu (stoły bez nich nie losują nic więcej).
 	if used.shell_chance > 0.0 and _rng.randf() < used.shell_chance:
 		_spawn(position, null, 0, 0, 0, _rng.randi_range(used.shell_min, used.shell_max))
+	# Naboje do SR-9 jeszcze później (stoły bez nich nie losują nic więcej).
+	if used.sniper_chance > 0.0 and _rng.randf() < used.sniper_chance:
+		_spawn(position, null, 0, 0, 0, 0, _rng.randi_range(used.sniper_min, used.sniper_max))
 
 
 func _roll_mod(catalog: LootCatalog, used: LootTable) -> ModItem:
+	# Moduły tylko do posiadanych broni (DM-5/SR-9 dopiero po zakupie).
 	if used.min_rarity == &"":
-		return ModGenerator.roll(_rng, catalog)
+		return ModGenerator.roll(_rng, catalog, &"", &"", null, Inventory.get_loot_kinds())
 	var rarity: RarityData = ModGenerator.roll_rarity_at_least(_rng, catalog, used.min_rarity)
-	return ModGenerator.roll(_rng, catalog, &"", &"", rarity)
+	return ModGenerator.roll(_rng, catalog, &"", &"", rarity, Inventory.get_loot_kinds())
 
 
 func _on_enemy_killed(enemy: Node3D, _killer: Node) -> void:
@@ -77,13 +81,14 @@ func _on_carried_dropped(mods: Array[ModItem], scrap: int, credits: int, keycard
 
 
 func _spawn(position: Vector3, mod: ModItem, scrap: int, ammo: int = 0, keycards: int = 0,
-		shells: int = 0) -> void:
+		shells: int = 0, sniper_rounds: int = 0) -> void:
 	var pickup := LootPickup.new()
 	pickup.mod = mod
 	pickup.scrap = scrap
 	pickup.ammo = ammo
 	pickup.keycards = keycards
 	pickup.shells = shells
+	pickup.sniper_rounds = sniper_rounds
 	var parent: Node = get_parent()
 	parent.add_child(pickup)
 	pickup.global_position = position + Vector3(_rng.randf_range(-0.3, 0.3), 0.0, _rng.randf_range(-0.3, 0.3))

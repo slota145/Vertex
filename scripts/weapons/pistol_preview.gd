@@ -8,17 +8,8 @@ extends Node3D
 ## Sterowanie: `fire()`, `set_rounds()`, `start_reload()` (postęp w `_process` albo ręcznie przez
 ## `set_reload_progress()`), `set_aiming()`, `set_trigger_held()`.
 ##
-## Podłączenie do rozgrywki później (w `HitscanWeapon`, jak strzelba):
-## - `kind = &"pistol"` + `resources/weapons/pistol_p4.tres` (`WeaponData`: `magazine_size`, `fire_rate`,
-##   `reload_time`, `reload_empty_mult`, `ammo_type`), węzeł `Pistol` pod `Head/Camera` w `player.tscn`
-##   z kadrem z eksportów tego węzła (wartości domyślne niżej) i slot w `Player.get_weapons()`;
-## - `_build_model()`: `PistolViewmodel.new()`, `casing_space = _view_space`, znaczniki lufy i wyrzutu jak
-##   w karabinie; `_fire()`: `on_fired(1 / fire_rate, ammo_in_magazine == 0)` + `eject_casing(_view_space)`;
-## - `_update_viewmodel()`: `animate(delta, ammo_in_magazine (po &"mag_new" — to, co będzie w nowym
-##   magazynku), trigger, reload_progress albo -1, rodzaj)` i `drive_arms(_arms, _view_space, delta)`;
-## - `start_reload()`: rodzaj EMPTY, gdy magazynek pusty albo `slide_locked` (jak `bolt_locked` karabinu);
-##   `_reload_kind` musi wtedy pomieścić `PistolReload.Kind` (osobne pole albo wspólny enum);
-## - dźwięk strzału (`Fx.RIFLE_SHOT` z wyższą tonacją albo nowy `pistol_shot.wav`) i mniejszy błysk.
+## W rozgrywce pistolet to `HitscanWeapon` z `kind = &"pistol"` (węzeł `Pistol` w `player.tscn`, slot 4,
+## dane `resources/weapons/pistol_p4.tres`); ten podgląd zostaje do zrzutów i testu modelu.
 
 ## Strzał: odstęp (s) = długość cyklu zamka.
 @export var fire_interval: float = 0.16
@@ -119,7 +110,7 @@ func fire() -> bool:
 	_flash_time = 0.04
 	_flash.visible = true
 	_flash.rotation.z = randf() * TAU
-	Fx.play_sound(Fx.RIFLE_SHOT, -8.0, 0.08)
+	Fx.play_sound(Fx.PISTOL_SHOT, -8.0, 0.08)
 	return true
 
 

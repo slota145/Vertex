@@ -18,3 +18,6 @@ influence = 40
 shell_chance = 1.0
 shell_min = 10
 shell_max = 16
+sniper_chance = 0.8
+sniper_min = 3
+sniper_max = 5
