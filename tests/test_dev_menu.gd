@@ -156,7 +156,8 @@ func _test_modules() -> void:
 func _test_unlocks() -> void:
 	_check(not Inventory.owns_weapon(&"dmr"), "DM-5 na start zablokowany")
 	Inventory.dev_unlock_weapons()
-	_check(Inventory.owns_weapon(&"dmr") and Inventory.owns_weapon(&"sniper"), "odblokowanie DM-5 i SR-9")
+	_check(Inventory.owns_weapon(&"dmr") and Inventory.owns_weapon(&"sniper") and Inventory.owns_weapon(&"battle"),
+			"odblokowanie BR-4, DM-5 i SR-9")
 	Inventory.dev_unlock_safehouses()
 	_check(Inventory.safehouses.size() == Inventory.get_resistance().get_safehouse_count(), "wszystkie kryjówki")
 	Inventory.dev_max_projects()

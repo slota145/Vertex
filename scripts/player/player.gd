@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Kontroler gracza FPP z dwiema linkami z bioder (prototyp ruchu).
 ## Origin ciała jest w stopach. Spacja w powietrzu odpala doładowanie gazem.
 ## Trzyma bronie (aktywna jest jedna) i zdrowie (`%Health`). Wszystkie bronie wiszą pod kamerą (`%Rifle`,
-## `%Shotgun`, `%Dmr`, `%Sniper`, `%Pistol`, `%Katana`), ale noszone są 4: 2 główne z zestawu
+## `%Shotgun`, `%Dmr`, `%Sniper`, `%Battle`, `%Pistol`, `%Katana`), ale noszone są 4: 2 główne z zestawu
 ## (`Inventory.loadout`, klawisze 1 i 3), katana (2) i pistolet (4) — `get_weapons()`.
 ## Odpowiada za odrzut, wstrząsy kamery i doskok przy cięciu.
 ## Z linką zaczepioną wyżej na ścianie i „do przodu” gracz wbiega pionowo po ścianie.
@@ -223,6 +223,7 @@ var _walk_normal: Vector3 = Vector3.ZERO
 @onready var shotgun: HitscanWeapon = %Shotgun
 @onready var pistol: HitscanWeapon = %Pistol
 @onready var dmr: HitscanWeapon = %Dmr
+@onready var battle: HitscanWeapon = %Battle
 @onready var sniper: HitscanWeapon = %Sniper
 ## Tarcza energetyczna (tworzona w `_ready`), pochłania część obrażeń przed zdrowiem.
 var shield: EnergyShield
@@ -542,7 +543,7 @@ func get_weapons() -> Array[Weapon]:
 
 ## Wszystkie bronie gracza (także te, które zostały w bazie): moduły, sygnały trafień.
 func get_all_weapons() -> Array[Weapon]:
-	return [rifle, katana, shotgun, pistol, dmr, sniper]
+	return [rifle, katana, shotgun, pistol, dmr, sniper, battle]
 
 
 ## Broń główna w slocie zestawu (0 = klawisz 1, 1 = klawisz 3), wg `Inventory.loadout`.
@@ -552,6 +553,8 @@ func get_primary(slot: int) -> HitscanWeapon:
 			return shotgun
 		&"dmr":
 			return dmr
+		&"battle":
+			return battle
 		&"sniper":
 			return sniper
 	return rifle

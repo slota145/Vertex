@@ -1,7 +1,8 @@
 extends Node
-## Test arsenału: bronie od startu (AR-7, SG-12, P-4, katana), slot 4 = pistolet, zakup DM-5 i SR-9 u handlarza,
+## Test arsenału: bronie od startu (AR-7, SG-12, P-4, katana), slot 4 = pistolet, zakup BR-4, DM-5 i SR-9 u handlarza,
 ## zestaw 2 broni głównych (sloty 1 i 3, tylko w bazie), pistolet bez limitu zapasu, DM-5 na amunicji karabinu,
 ## SR-9 na własnych nabojach i z zamkiem blokującym strzał, półautomat (trzymanie = 1 strzał), luneta,
+## BR-4: 20 naboi karabinu, kolimator (celowanie bez lunety), zamek na zaczepie po ostatnim naboju,
 ## moduły nowych broni, łup (moduły tylko do posiadanych broni, naboje SR-9 z mecha), zakładka ARSENAŁ, zapis.
 ## Uruchamianie: tools/run_tests.sh
 
@@ -34,6 +35,7 @@ func _run() -> void:
 	await _test_dmr()
 	await _test_sniper()
 	await _test_scope()
+	await _test_battle()
 	_test_mods()
 	_test_loot()
 	await _test_workshop()
@@ -50,16 +52,19 @@ func _run() -> void:
 func _test_defaults() -> void:
 	for kind: StringName in [&"rifle", &"shotgun", &"pistol", &"katana"]:
 		_check(Inventory.owns_weapon(kind), "od startu: %s" % kind)
-	_check(not Inventory.owns_weapon(&"dmr") and not Inventory.owns_weapon(&"sniper"), "DM-5 i SR-9 trzeba kupić")
+	_check(not Inventory.owns_weapon(&"dmr") and not Inventory.owns_weapon(&"sniper")
+			and not Inventory.owns_weapon(&"battle"), "BR-4, DM-5 i SR-9 trzeba kupić")
 	_check(_player.get_weapons() == ([_player.rifle, _player.katana, _player.shotgun, _player.pistol] as Array[Weapon]),
 			"noszone: AR-7, katana, SG-12, P-4")
 	_check(_player.current_weapon == _player.rifle, "na start w dłoni AR-7")
 	_check(Inventory.sniper_ammo == Inventory.get_shop().start_sniper_ammo and Inventory.get_sniper_cap() == 25,
 			"zapas naboi SR-9 na start %d/%d" % [Inventory.sniper_ammo, Inventory.get_sniper_cap()])
 	_check(_player.pistol.get_kind() == &"pistol" and _player.dmr.get_kind() == &"dmr"
-			and _player.sniper.get_kind() == &"sniper", "rodzaje nowych broni")
+			and _player.sniper.get_kind() == &"sniper" and _player.battle.get_kind() == &"battle", "rodzaje nowych broni")
+	_check(_player.get_all_weapons().has(_player.battle), "BR-4 wśród wszystkich broni gracza")
+	_check(Inventory.PRIMARY_KINDS.has(&"battle"), "BR-4 może być bronią główną")
 	var kinds: PackedStringArray = Inventory.get_loot_kinds()
-	_check(kinds.has("pistol") and not kinds.has("dmr") and not kinds.has("sniper"),
+	_check(kinds.has("pistol") and not kinds.has("dmr") and not kinds.has("sniper") and not kinds.has("battle"),
 			"moduły wypadają tylko do posiadanych broni (%s)" % ", ".join(kinds))
 
 
@@ -110,6 +115,10 @@ func _test_buy() -> void:
 	_check(Inventory.buy_weapon(&"sniper") and Inventory.owns_weapon(&"sniper") and Inventory.stash_credits == 300,
 			"kupno SR-9 (zostało %d kr)" % Inventory.stash_credits)
 	_check(not Inventory.buy_weapon(&"sniper") and Inventory.stash_credits == 300, "drugi raz się nie kupi")
+	_check(shop.get_weapon(&"battle").price == 150, "cena BR-4: 150 kr")
+	_check(Inventory.buy_weapon(&"battle") and Inventory.owns_weapon(&"battle") and Inventory.stash_credits == 150,
+			"kupno BR-4 (zostało %d kr)" % Inventory.stash_credits)
+	_check(Inventory.get_loot_kinds().has("battle"), "po zakupie moduły BR-4 mogą wypaść")
 	_check(not Inventory.buy_weapon(&"rifle"), "AR-7 nie jest na sprzedaż")
 	_check(Inventory.get_loot_kinds().has("dmr") and Inventory.get_loot_kinds().has("sniper"),
 			"po zakupie moduły DM-5/SR-9 mogą wypaść")
@@ -224,8 +233,52 @@ func _test_scope() -> void:
 			[sniper.get_spread_deg(), scoped_spread])
 
 
+func _test_battle() -> void:
+	Inventory.set_in_base(true)
+	_check(Inventory.set_primary(1, &"battle") and _player.get_weapons()[2] == _player.battle, "BR-4 w slocie 3")
+	Inventory.set_in_base(false)
+	await _press(&"weapon_slot_3")
+	await _physics_frames(3)
+	var battle: HitscanWeapon = _player.battle
+	_check(_player.current_weapon == battle, "klawisz 3 wyciąga BR-4")
+	var vm := battle.get_long_gun_viewmodel() as BattleViewmodel
+	_check(vm != null and vm.get_red_dot() != null, "BR-4 ma model z kolimatorem")
+	_check(battle.data.ammo_type == &"rifle" and not battle.data.automatic and battle.data.magazine_size == 20
+			and is_equal_approx(battle.data.damage, 32.0), "BR-4: 20 naboi karabinu, 32 obr., półautomat")
+	_check(battle.ammo_in_magazine == 20, "pełny magazynek BR-4 (%d)" % battle.ammo_in_magazine)
+	var ammo_before: int = Inventory.ammo
+	Input.action_press(&"fire")
+	await _physics_frames(45)
+	Input.action_release(&"fire")
+	await _physics_frames(2)
+	_check(battle.ammo_in_magazine == 19, "BR-4: trzymanie spustu = 1 strzał (%d)" % battle.ammo_in_magazine)
+	await _physics_frames(12)
+	await _press(&"fire")
+	await _physics_frames(2)
+	_check(battle.ammo_in_magazine == 18, "BR-4: kolejne wciśnięcie = kolejny strzał")
+	# Kolimator: celowanie bez lunety, broń i ręce zostają na ekranie.
+	Input.action_press(&"aim")
+	await _physics_frames(45)
+	_check(not battle.is_scoped() and battle.get_arms().visible and vm.visible, "BR-4 przy celowaniu: kolimator, ręce widać")
+	_check(is_equal_approx(battle.get_fov_mult(), 0.8), "lekkie powiększenie kolimatora (×%.2f)" % battle.get_fov_mult())
+	Input.action_release(&"aim")
+	await _physics_frames(30)
+	# Ostatni nabój: zamek na zaczepie, przeładowanie z pustego.
+	battle.ammo_in_magazine = 1
+	await _physics_frames(15)
+	await _press(&"fire")
+	await _physics_frames(4)
+	_check(battle.ammo_in_magazine == 0 and battle.is_busy(), "ostatni nabój: zamek BR-4 na zaczepie")
+	await _press(&"reload")
+	await _physics_frames(2)
+	_check(battle.is_reloading and battle.is_empty_reload(), "BR-4: przeładowanie z pustego")
+	await _physics_frames(int(battle.get_reload_duration() * 60.0) + 5)
+	_check(battle.ammo_in_magazine == 20 and not battle.is_busy(), "pełny magazynek, zamek zwolniony")
+	_check(Inventory.ammo == ammo_before - 20, "BR-4 bierze amunicję karabinu (%d -> %d)" % [ammo_before, Inventory.ammo])
+
+
 func _test_mods() -> void:
-	for kind: StringName in [&"pistol", &"dmr", &"sniper"]:
+	for kind: StringName in [&"pistol", &"dmr", &"sniper", &"battle"]:
 		_check(_catalog.get_slots(kind).size() == 3, "%s ma 3 sloty" % kind)
 		for slot: String in _catalog.get_slots(kind):
 			_check(_catalog.affixes_for(kind, StringName(slot)).size() >= 3, "%s/%s: co najmniej 3 cechy" % [kind, slot])
@@ -240,7 +293,8 @@ func _test_mods() -> void:
 	var barrel: ModItem = _make_mod(&"pistol", &"barrel", {&"pistol_damage": 10.0})
 	var scope: ModItem = _make_mod(&"sniper", &"scope", {&"sniper_crit": 25.0})
 	var core: ModItem = _make_mod(&"dmr", &"core", {&"dmr_magazine": 30.0})
-	for mod: ModItem in [barrel, scope, core]:
+	var battle_core: ModItem = _make_mod(&"battle", &"core", {&"battle_magazine": 25.0})
+	for mod: ModItem in [barrel, scope, core, battle_core]:
 		Inventory.stash_mods.append(mod)
 		Inventory.equip(mod)
 	_check(is_equal_approx(_player.pistol.data.damage, base_damage * 1.1), "moduł P-4: +10%% obrażeń (%.1f)" %
@@ -248,6 +302,8 @@ func _test_mods() -> void:
 	_check(is_equal_approx(_player.sniper.data.crit_mult, 1.6 * 1.25), "moduł SR-9: +25%% krytyka (%.2f)" %
 			_player.sniper.data.crit_mult)
 	_check(_player.dmr.data.magazine_size == 13, "moduł DM-5: +30%% magazynka (%d)" % _player.dmr.data.magazine_size)
+	_check(_player.battle.data.magazine_size == 25, "moduł BR-4: +25%% magazynka (%d)" %
+			_player.battle.data.magazine_size)
 	_check(is_equal_approx(_player.rifle.data.damage, 14.0), "AR-7 bez zmian")
 
 
@@ -276,7 +332,7 @@ func _test_workshop() -> void:
 	Inventory.set_in_base(true)
 	workshop.call("open")
 	var tabs: Dictionary = workshop.get("_kind_buttons") as Dictionary
-	for kind: StringName in [&"pistol", &"dmr", &"sniper", &"loadout"]:
+	for kind: StringName in [&"pistol", &"battle", &"dmr", &"sniper", &"loadout"]:
 		_check(tabs.has(kind), "zakładka %s" % kind)
 	(tabs[&"loadout"] as Button).pressed.emit()
 	await get_tree().process_frame
@@ -309,8 +365,9 @@ func _test_save() -> void:
 	Inventory.loadout = ["rifle", "shotgun"]
 	Inventory.set_sniper_ammo(1)
 	Inventory.load_game()
-	_check(Inventory.owns_weapon(&"dmr") and Inventory.owns_weapon(&"sniper"), "zapis kupionych broni")
-	_check(Inventory.get_loadout() == ([&"dmr", &"sniper"] as Array[StringName]), "zapis zestawu")
+	_check(Inventory.owns_weapon(&"dmr") and Inventory.owns_weapon(&"sniper") and Inventory.owns_weapon(&"battle"),
+			"zapis kupionych broni")
+	_check(Inventory.get_loadout() == ([&"dmr", &"battle"] as Array[StringName]), "zapis zestawu z BR-4")
 	_check(Inventory.sniper_ammo == 17, "zapis naboi SR-9 (%d)" % Inventory.sniper_ammo)
 	# Stary zapis (bez nowych kluczy) = wartości domyślne.
 	var file := FileAccess.open(TEST_SAVE, FileAccess.WRITE)

@@ -48,7 +48,7 @@ func drop_at(position: Vector3, source: LootTable = null) -> void:
 
 
 func _roll_mod(catalog: LootCatalog, used: LootTable) -> ModItem:
-	# Moduły tylko do posiadanych broni (DM-5/SR-9 dopiero po zakupie).
+	# Moduły tylko do posiadanych broni (BR-4/DM-5/SR-9 dopiero po zakupie).
 	if used.min_rarity == &"":
 		return ModGenerator.roll(_rng, catalog, &"", &"", null, Inventory.get_loot_kinds())
 	var rarity: RarityData = ModGenerator.roll_rarity_at_least(_rng, catalog, used.min_rarity)

@@ -18,13 +18,13 @@ const TAB_SHOP: StringName = &"shop"
 const TAB_RESISTANCE: StringName = &"resistance"
 const TAB_SKILLS: StringName = &"skills"
 const TAB_LOADOUT: StringName = &"loadout"
-const TABS: Array[StringName] = [&"rifle", &"shotgun", &"dmr", &"sniper", &"pistol", &"katana", &"shield",
+const TABS: Array[StringName] = [&"rifle", &"shotgun", &"battle", &"dmr", &"sniper", &"pistol", &"katana", &"shield",
 		&"loadout", &"skills", &"contracts", &"resistance", &"shop"]
-const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"shotgun": "STRZELBA", &"dmr": "DM-5",
+const KIND_NAMES: Dictionary = {&"rifle": "KARABIN AR-7", &"shotgun": "STRZELBA", &"battle": "BR-4", &"dmr": "DM-5",
 		&"sniper": "SR-9", &"pistol": "PISTOLET", &"katana": "KATANA", &"shield": "TARCZA", &"loadout": "ARSENAŁ",
 		&"skills": "ROZWÓJ", &"contracts": "ZLECENIA", &"resistance": "RUCH OPORU", &"shop": "HANDLARZ"}
 ## Bronie palne z podsumowaniem statystyk w warsztacie (dane bazowe + moduły).
-const FIREARM_TABS: Array[StringName] = [&"shotgun", &"dmr", &"sniper", &"pistol"]
+const FIREARM_TABS: Array[StringName] = [&"shotgun", &"battle", &"dmr", &"sniper", &"pistol"]
 const COLOR_CONTRACT := Color(1.0, 0.78, 0.2)
 const COLOR_SCRAP := Color(0.85, 0.75, 0.55)
 const COLOR_BETTER := Color(0.45, 0.95, 0.6)
@@ -422,7 +422,7 @@ func _shield_stats_text() -> String:
 			data.recharge_delay]
 
 
-## Wynikowe statystyki broni palnej (strzelba, DM-5, SR-9, pistolet) z zamontowanymi modułami.
+## Wynikowe statystyki broni palnej (strzelba, BR-4, DM-5, SR-9, pistolet) z zamontowanymi modułami.
 func _firearm_stats_text(kind: StringName) -> String:
 	var base := load(HitscanWeapon.DATA_PATHS[kind] as String) as WeaponData
 	var data := ModGenerator.apply_mods(base, Inventory.get_equipped_mods(kind)) as WeaponData

@@ -1,9 +1,9 @@
 extends Node3D
-## Zrzuty broni długich w dłoni (DM-5 / SR-9) przez `ViewmodelPreview`, bez gracza i rozgrywki: biodro, celowanie
-## przez lunetę (cele 40 i 120 m), klatki strzału (SR-9: wszystkie 4 kroki zamka), zaczep zamka / łuska w komorze,
+## Zrzuty broni długich w dłoni (DM-5 / SR-9 / BR-4) przez `ViewmodelPreview`, bez gracza i rozgrywki: biodro,
+## celowanie przez lunetę albo kolimator BR-4 (cele 40 i 120 m), klatki strzału (SR-9: wszystkie 4 kroki zamka), zaczep zamka / łuska w komorze,
 ## klatki przeładowania taktycznego i z pustego (widok oka i z lewej), widoki z boku i zbliżenia chwytów. Użycie:
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 \
-##     res://tools/capture/long_guns.tscn -- --gun=dm5|sr9 --out=/katalog [--quick | --reload]
+##     res://tools/capture/long_guns.tscn -- --gun=dm5|sr9|br4 --out=/katalog [--quick | --reload]
 ## (`--quick` = tylko biodro i celowanie, `--reload` = tylko klatki przeładowań)
 
 const RELOAD_FRAMES: Array[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
@@ -31,6 +31,9 @@ func _run() -> void:
 		elif arg == "--gun=sr9":
 			gun = ViewmodelPreview.Gun.SR9
 			_prefix = "sr9"
+		elif arg == "--gun=br4":
+			gun = ViewmodelPreview.Gun.BR4
+			_prefix = "br4"
 		elif arg == "--quick":
 			quick = true
 		elif arg == "--reload":
@@ -59,6 +62,12 @@ func _run() -> void:
 	_preview.set_aiming(true)
 	await _frames(40)
 	await _shot("ads")
+	if gun == ViewmodelPreview.Gun.BR4:
+		# Środek ekranu (kropka kolimatora) z bliska.
+		var full: Image = get_viewport().get_texture().get_image()
+		var size: Vector2i = full.get_size()
+		full.get_region(Rect2i(size.x / 2 - 160, size.y / 2 - 90, 320, 180)).save_png(
+				_out_dir + "/" + _prefix + "_ads_center.png")
 	_preview.set_aiming(false)
 	await _frames(40)
 	if quick:
@@ -109,6 +118,8 @@ func _reload_shots() -> void:
 		for view: String in ["fpp", "side"]:
 			_camera.current = true
 			_preview.set_rounds(0 if kind == "empty" else 3)
+			# Naboje zwalniają zaczep zamka po poprzednich klatkach (inaczej „taktyczne” byłoby z pustego).
+			await _frames(2)
 			if kind == "empty" and vm is DmrViewmodel:
 				_preview.set_rounds(1)
 				_preview.fire()

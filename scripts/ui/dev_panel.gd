@@ -283,7 +283,7 @@ func _build() -> void:
 		Inventory.dev_add_consumables(CONSUMABLES_AMOUNT)
 		_done("+%d apteczek i kanistrów" % CONSUMABLES_AMOUNT)))
 	_section(world, "ARSENAŁ I POSTĘP")
-	world.add_child(_button("ODBLOKUJ WSZYSTKIE BRONIE (DM-5, SR-9)", Color.WHITE, func() -> void:
+	world.add_child(_button("ODBLOKUJ WSZYSTKIE BRONIE (BR-4, DM-5, SR-9)", Color.WHITE, func() -> void:
 		Inventory.dev_unlock_weapons()
 		_done("Wszystkie bronie odblokowane")))
 	world.add_child(_button("ODBLOKUJ WSZYSTKIE KRYJÓWKI", Color.WHITE, func() -> void:
