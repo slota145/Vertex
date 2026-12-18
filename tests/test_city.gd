@@ -222,8 +222,96 @@ func _run() -> void:
 	if mantle_block != null:
 		await _test_parapet_mantle(mantle_block)
 
+	_test_quarters(blocks)
+	await _test_curb()
+
 	print("TESTS %s (%d failures)" % ["PASSED" if _failures == 0 else "FAILED", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+## Kwartały (`StreetPlan`): aleje i ulice tylko między kwartałami, w kwartałach zaułki i podwórka,
+## żaden budynek nie stoi na jezdni, duże dachy zabudowują tylko zaułki.
+func _test_quarters(blocks: Array[CityBlock]) -> void:
+	var plan: StreetPlan = (_city as GrayboxCity).get_street_plan()
+	var counts: Array[int] = [0, 0, 0]
+	var avenues: int = 0
+	for axis: int in 2:
+		for line: int in range(1, plan.size):
+			avenues += int(plan.road_class(axis, line) == StreetPlan.Road.AVENUE)
+			for r: int in plan.size:
+				counts[plan.gap(axis, line, r)] += 1
+	print("  kwartały: alei %d, odcinków jezdni %d, zaułków %d, podwórek %d" % [avenues, counts[0], counts[1], counts[2]])
+	_check(avenues >= 2, "aleje dzielą miasto na kwartały: %d" % avenues)
+	_check(counts[StreetPlan.Gap.ALLEY] + counts[StreetPlan.Gap.YARD] > counts[StreetPlan.Gap.ROAD],
+			"przerw w kwartałach (zaułki, podwórka) więcej niż jezdni (%d / %d)" % [counts[1] + counts[2], counts[0]])
+	_check(counts[StreetPlan.Gap.YARD] >= 2, "podwórka w kwartałach: %d" % counts[2])
+	var on_road: int = 0
+	for block: CityBlock in blocks:
+		for road: AABB in plan.carriageways():
+			on_road += int(road.intersects(block.bounds()))
+	_check(on_road == 0, "żaden budynek nie wchodzi na jezdnię (%d kolizji)" % on_road)
+	var merged_ok: bool = true
+	for block: CityBlock in blocks:
+		if block.cells.size() < 2:
+			continue
+		var a: Vector2i = block.cells[0]
+		var b: Vector2i = block.cells[1]
+		var edge: int = RooftopKit.Edge.MAX_X if b.x > a.x else RooftopKit.Edge.MAX_Z
+		merged_ok = merged_ok and plan.edge_gap(a, edge) == StreetPlan.Gap.ALLEY
+	_check(merged_ok, "duże dachy zabudowują tylko zaułki")
+
+
+## Z jezdni na chodnik: krawężnik (`RoadKit.CURB`) przechodzi się bez skoku.
+func _test_curb() -> void:
+	var city := _city as GrayboxCity
+	var plan: StreetPlan = city.get_street_plan()
+	var props: Array[AABB] = (_city.get("_roads") as RoadKit).props
+	var base: Vector3 = city.get_base_roof_point()
+	base.y = 0.0
+	var best: Array = []
+	var best_d: float = INF
+	for axis: int in 2:
+		for line: int in range(1, plan.size):
+			for r: int in plan.size:
+				if not plan.is_road(axis, line, r):
+					continue
+				var curb_v: float = plan.road_width(axis, line) * 0.5 - plan.sidewalk(axis, line)
+				for t: float in [0.35, 0.5, 0.65]:
+					var u: float = plan.line_pos(r) + plan.step * t
+					var at: Vector3 = plan.to_world(axis, line, u, curb_v, 0.0)
+					var free: bool = true
+					for lamp: AABB in props:
+						free = free and Vector2(lamp.get_center().x - at.x, lamp.get_center().z - at.z).length() > 2.5
+					if free and at.distance_to(base) < best_d:
+						best_d = at.distance_to(base)
+						best = [axis, line, u, curb_v]
+	_check(not best.is_empty(), "jest krawężnik do testu")
+	if best.is_empty():
+		return
+	var axis_b: int = best[0] as int
+	var line_b: int = best[1] as int
+	var u_b: float = best[2] as float
+	var curb: float = best[3] as float
+	var dir: Vector3 = StreetPlan.across(axis_b)
+	var start: Vector3 = plan.to_world(axis_b, line_b, u_b, curb - 0.8, 0.0)
+	_player.respawn()
+	await _frames(2)
+	_player.global_position = start + Vector3.UP * 0.05
+	_player.velocity = Vector3.ZERO
+	_player.set_view_angles(atan2(-dir.x, -dir.z), 0.0)
+	await _frames(10)
+	var road_y: float = _player.global_position.y
+	Input.action_press(&"move_forward")
+	var frames: int = 0
+	while (_player.global_position - start).dot(dir) < 1.4 and frames < 120:
+		await _frames(1)
+		frames += 1
+	Input.action_release(&"move_forward")
+	await _frames(15)
+	var p: Vector3 = _player.global_position
+	var past: float = (p - start).dot(dir) - 0.8
+	_check(absf(road_y) < 0.05 and past > 0.2 and absf(p.y - RoadKit.CURB) < 0.05 and _player.is_on_floor(),
+			"z jezdni na chodnik bez skoku (jezdnia y %.2f, za krawężnikiem %.2f m, y %.2f)" % [road_y, past, p.y])
 
 
 ## Różnica wysokości końców kładki (pokonywana schodami).

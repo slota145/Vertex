@@ -484,7 +484,7 @@ w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kon
    - ✅ **Przed teksturowaniem: bardziej złożone płaskie przestrzenie**, żeby dało się chwilę pograć
      jak w zwykłego FPS-a (jeśli gracz chce):
      - ✅ Pierścienie dachów „średniego poziomu” wokół bazy (koncept A3), wysokości od 18 do 75 m, kilka
-       **dużych dachów** scalonych nad ulicą. Wysokości sąsiadów zwykle różnią się o 0 albo 6 m.
+       **dużych dachów** scalonych nad zaułkiem. Wysokości sąsiadów zwykle różnią się o 0 albo 6 m.
      - ✅ **Kładki zawsze poziome** (koncepty F1/F3): różnicę do 6 m pokonują **schody** na niższym dachu,
        większą — wejście drzwiami w fasadę wyższego budynku. 5 stylów: kratownica, kryty korytarz
        z szybami, kratownica z wiązką rur, wisząca na pylonach z linami, wysięgnik dźwigu.
@@ -522,6 +522,11 @@ w powietrze, a strzał w locie go kończy; psi-pchnięcie z krawędzi dachu; kon
      ulicami; cyjanowe neony i emblematy na wieżach korporacji; kable, rury i girlandy żarówek między
      budynkami; **dno miasta** jak w A5: budy z blachy (część piętrowych), stragany z plandekami, beczki
      z ogniem, graffiti i ciepłe światła przy ścianach. Napis bazy na plandece nad bramą.
+   - ✅ **Kwartały i ulice** (jak mapa na tablicy zleceń, I6f): jezdnie biegną tylko między kwartałami
+     2–3 × 2–3 budynków — szerokie aleje (podwójna żółta linia, 4 pasy) i węższe ulice, czasem ślepe uliczki
+     i skrzyżowania w kształcie T. W kwartale budynki stoją ciasno: wąskie zaułki (4–6 m) i podwórka
+     (9–12 m) z budami, straganami i ogniem, zawsze z przejściem. Jezdnie z oznakowaniem (pasy, zebry, linie
+     zatrzymania), chodniki z krawężnikiem 10 cm (wchodzi się bez skoku), latarnie, studzienki i kratki.
 5. **Vertical slice:** jedna dzielnica w docelowym stylu, 3–4 typy wrogów, misje i zlecenia w świecie,
    pierwsze poziomy 4 ścieżek.
 6. **Rozbudowa:** więcej dzielnic, ruch oporu, kontrola terenu, żywe miasto, potem pojazdy.

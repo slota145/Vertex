@@ -19,9 +19,15 @@ const TURRET_SCENE: PackedScene = preload("res://scenes/enemies/turret.tscn")
 const HOUND_SCENE: PackedScene = preload("res://scenes/enemies/hound.tscn")
 const MECH_SCENE: PackedScene = preload("res://scenes/enemies/mech.tscn")
 const NOTCH_STAIR_WIDTH: float = 2.4
+## Największe cofnięcie budynku od brzegu miejsca komórki (m) wg rodzaju przerwy `StreetPlan.Gap`:
+## od jezdni (linia zabudowy za chodnikiem), od zaułka, od podwórka.
+const FOOTPRINT_INSET: Array[float] = [1.5, 0.6, 2.0]
+## Kładka krótsza niż tyle (m, nad zaułkiem) zamiast mostu wiszącego (same pylony) jest kratownicą.
+const SHORT_WALKWAY: float = 9.0
 
 @export var random_seed: int = 1337
 @export var grid_size: int = 7
+## Bok kwadratu budynku bazy (m); krok siatki komórek = `block_size` + `street_width`.
 @export var block_size: float = 26.0
 @export var street_width: float = 16.0
 @export var min_height: float = 14.0
@@ -30,6 +36,11 @@ const NOTCH_STAIR_WIDTH: float = 2.4
 @export var tower_height: float = 160.0
 @export var start_height: float = 30.0
 @export var beam_chance: float = 0.45
+@export_group("Streets")
+## Kwartały (`StreetPlan`, mapa w bazie I6f): szansa na ulicę (albo ślepą uliczkę) w kwartale o boku
+## 3 komórek i szansa, że przerwa w kwartale jest podwórkiem, a nie wąskim zaułkiem.
+@export var street_chance: float = 0.55
+@export var yard_chance: float = 0.3
 @export_group("Mid level")
 ## Pierścienie wokół bazy (w komórkach) z dachami na zbliżonych wysokościach.
 @export var mid_rings: int = 2
@@ -125,6 +136,9 @@ var _base_block: int = -1
 ## Wysokości dachów pierścieni średniego poziomu: komórka -> wysokość.
 var _mid_heights: Dictionary = {}
 var _builder := CityMeshBuilder.new()
+## Kwartały: jezdnie, zaułki i podwórka między komórkami (miejsce na budynki = `cell_rect`).
+var _streets: StreetPlan
+var _roads: RoadKit
 var _kit: RooftopKit
 var _interiors: InteriorKit
 var _modules: RoofModules
@@ -156,6 +170,7 @@ func _ready() -> void:
 	_interiors = InteriorKit.new(_builder, interior_rng, _style)
 	_modules = RoofModules.new(_kit)
 	_facades = FacadeKit.new(_builder, _style)
+	_plan_streets()
 	_build_ground()
 	_plan_blocks()
 	_build_walkways()
@@ -179,6 +194,11 @@ func get_roofs(max_top: float = INF) -> Array[AABB]:
 	for area: RoofArea in _roof_areas(max_top):
 		roofs.append(area.walk)
 	return roofs
+
+
+## Układ kwartałów: jezdnie, zaułki i podwórka między komórkami siatki.
+func get_street_plan() -> StreetPlan:
+	return _streets
 
 
 ## Środek dachu budynku z bazą (punkt obserwacyjny; testy linek).
@@ -322,9 +342,19 @@ func _add_volumetric_fog(env: Environment) -> void:
 	add_child(volume)
 
 
+## Kwartały (osobne ziarno, nie zużywa losowań układu bloków): aleje, ulice, zaułki i podwórka.
+func _plan_streets() -> void:
+	var mid: int = grid_size / 2
+	_streets = StreetPlan.new(grid_size, block_size + street_width)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1212
+	_streets.plan(rng, Vector2i(mid, mid), street_chance, yard_chance)
+
+
+## Asfalt jezdni z oznakowaniem, płyty kwartałów z chodnikami, latarnie (`RoadKit`).
 func _build_ground() -> void:
-	var extent: float = grid_size * (block_size + street_width) + 200.0
-	_add_box(Vector3(0, -0.5, 0), Vector3(extent, 1.0, extent), _style.ground)
+	_roads = RoadKit.new(_builder, _style)
+	_roads.build(_streets, grid_size * (block_size + street_width) + 200.0)
 
 
 # --- plan bloków ----------------------------------------------------------------------------------
@@ -354,6 +384,10 @@ func _plan_blocks() -> void:
 		if ring < 1 or maxi(_ring(cell), _ring(other)) > mid_rings + 1:
 			continue
 		if _cell_block[_cell_index(cell)] >= 0 or _cell_block[_cell_index(other)] >= 0:
+			continue
+		# Duży budynek tylko w kwartale: zabudowuje zaułek, nie jezdnię ani podwórko.
+		var shared_edge: int = RooftopKit.Edge.MAX_X if other.x != cell.x else RooftopKit.Edge.MAX_Z
+		if _streets.edge_gap(cell, shared_edge) != StreetPlan.Gap.ALLEY:
 			continue
 		_new_block([cell, other], _cell_height(cell))
 		merges_left -= 1
@@ -414,20 +448,14 @@ func _cell_height(cell: Vector2i) -> float:
 	return _rng.randf_range(min_height, max_height)
 
 
-## `full` = cała komórka (baza), inaczej losowy obrys 70–100%.
+## Blok na komórkach `cells` (1 albo 2 sąsiednie): obrys z `_footprint`, baza = kwadrat `block_size`.
+## `full` = całe miejsce komórki (węzły), inaczej losowo cofnięte od brzegów.
 func _new_block(cells: Array[Vector2i], height: float, full: bool = false) -> int:
 	var block := CityBlock.new()
 	block.cells = cells
-	var lo := Vector2(INF, INF)
-	var hi := Vector2(-INF, -INF)
-	for cell: Vector2i in cells:
-		var center: Vector3 = _cell_center(cell.x, cell.y)
-		var half := Vector2(block_size * 0.5, block_size * 0.5)
-		if not full:
-			half = Vector2(block_size * _rng.randf_range(0.35, 0.5), block_size * _rng.randf_range(0.35, 0.5))
-		lo = Vector2(minf(lo.x, center.x - half.x), minf(lo.y, center.z - half.y))
-		hi = Vector2(maxf(hi.x, center.x + half.x), maxf(hi.y, center.z + half.y))
-	block.mass = AABB(Vector3(lo.x, 0.0, lo.y), Vector3(hi.x - lo.x, height, hi.y - lo.y))
+	var rect: Rect2 = _base_footprint(cells[0]) if cells[0] == Vector2i(grid_size / 2, grid_size / 2) \
+			else _footprint(cells, full)
+	block.mass = AABB(Vector3(rect.position.x, 0.0, rect.position.y), Vector3(rect.size.x, height, rect.size.y))
 	# Dawny losowy materiał bloku: losowanie zostaje, żeby nie przesunąć układu miasta (fasady: `_style_blocks`).
 	_rng.randi()
 	_blocks.append(block)
@@ -435,6 +463,43 @@ func _new_block(cells: Array[Vector2i], height: float, full: bool = false) -> in
 	for cell: Vector2i in cells:
 		_cell_block[_cell_index(cell)] = index
 	return index
+
+
+## Obrys (xz) bloku w kwartale: miejsce komórki (`StreetPlan.cell_rect`) cofnięte z każdej strony o losowe
+## 0..`FOOTPRINT_INSET` wg rodzaju przerwy (od jezdni stoi przy linii zabudowy, w zaułek prawie dochodzi).
+## Para komórek: suma wzdłuż scalenia (budynek zabudowuje zaułek), w poprzek część wspólna (nie wchodzi
+## w jezdnię ślepej uliczki ani w podwórko przy jednej z komórek).
+func _footprint(cells: Array[Vector2i], full: bool) -> Rect2:
+	var rects: Array[Rect2] = []
+	for cell: Vector2i in cells:
+		var rect: Rect2 = _streets.cell_rect(cell)
+		var inset: Array[float] = []
+		for edge: int in 4:
+			inset.append(0.0 if full else _rng.randf_range(0.0, FOOTPRINT_INSET[_streets.edge_gap(cell, edge)]))
+		rects.append(Rect2(rect.position.x + inset[0], rect.position.y + inset[2],
+				rect.size.x - inset[0] - inset[1], rect.size.y - inset[2] - inset[3]))
+	var lo := Vector2(rects[0].position)
+	var hi := Vector2(rects[0].end)
+	var along_x: bool = cells.size() > 1 and cells[1].x != cells[0].x
+	for rect: Rect2 in rects:
+		if along_x:
+			lo = Vector2(minf(lo.x, rect.position.x), maxf(lo.y, rect.position.y))
+			hi = Vector2(maxf(hi.x, rect.end.x), minf(hi.y, rect.end.y))
+		else:
+			lo = Vector2(maxf(lo.x, rect.position.x), minf(lo.y, rect.position.y))
+			hi = Vector2(minf(hi.x, rect.end.x), maxf(hi.y, rect.end.y))
+	return Rect2(lo, hi - lo)
+
+
+## Budynek bazy: kwadrat `block_size` (hala `BaseKit`) jak najbliżej środka komórki, w jej miejscu
+## (boki bazy nie dostają ulic ani podwórek, więc miejsce ma co najmniej 29 m).
+func _base_footprint(cell: Vector2i) -> Rect2:
+	var rect: Rect2 = _streets.cell_rect(cell)
+	var half: float = block_size * 0.5
+	var center: Vector3 = _cell_center(cell.x, cell.y)
+	var x: float = clampf(center.x, rect.position.x + half, rect.end.x - half)
+	var z: float = clampf(center.z, rect.position.y + half, rect.end.y - half)
+	return Rect2(x - half, z - half, block_size, block_size)
 
 
 ## Niższe skrzydło na jednej krawędzi wysokiej bryły; z jego dachu drzwi prowadzą do wnętrza bryły.
@@ -1120,6 +1185,13 @@ func _link(a: Dictionary, b: Dictionary, c: float, style: RooftopKit.Style) -> b
 		var edge: int = end["edge"] as int
 		var top: Vector3 = CityBlock.edge_point(box, edge, c, deck)
 		points.append(top)
+	# Nad wąskim zaułkiem most wiszący to same pylony: zwykła kratownica.
+	if style == RooftopKit.Style.SUSPENSION and points[0].distance_to(points[1]) < SHORT_WALKWAY:
+		style = RooftopKit.Style.TRUSS
+	for k: int in 2:
+		var end: Dictionary = [a, b][k] as Dictionary
+		var edge: int = end["edge"] as int
+		var top: Vector3 = points[k]
 		var rise: float = deck - (end["level"] as float)
 		runs.append(RooftopKit.stairs_run(rise) if rise > 0.05 else 0.0)
 		if not (end["roof"] as bool):
@@ -1351,6 +1423,9 @@ func _dress_streets() -> void:
 		lights.name = "StreetLights"
 		add_child(lights)
 	var street := StreetKit.new(_builder, _style, lights)
+	street.ground = RoadKit.CURB
+	street.soft_blockers = _streets.carriageways()
+	street.soft_blockers.append_array(_roads.props)
 	var bounds: Array[AABB] = []
 	for block: CityBlock in _blocks:
 		bounds.append(block.bounds())
@@ -1388,7 +1463,6 @@ func _style_blocks() -> void:
 
 ## Attyki, moduły dachów, rekwizyty, wystające belki i dźwigi.
 func _build_roofs() -> void:
-	var mid: int = grid_size / 2
 	var cranes_left: int = crane_count
 	for index: int in _blocks.size():
 		var block: CityBlock = _blocks[index]
@@ -1425,7 +1499,7 @@ func _build_roofs() -> void:
 			var center: Vector3 = roof.get_center()
 			var base := Vector3(center.x + corner.x * (roof.size.x * 0.5 - 2.0), roof.end.y,
 					center.z + corner.y * (roof.size.z * 0.5 - 2.0))
-			_kit.crane(base, _cell_center(mid, mid) - base)
+			_kit.crane(base, _base_center() - base)
 			cranes_left -= 1
 		# Dwuteownik wystający nad ulicę z krawędzi bez kładki i przybudówki.
 		if _kit.rng.randf() < cantilever_chance:
@@ -1886,9 +1960,10 @@ func _spawn_mechs(network: PatrolNetwork) -> void:
 		mech.set_network(network, roof)
 
 
+## Środek budynku bazy na ziemi (kwadrat bazy może być przesunięty w komórce od szerokiej alei).
 func _base_center() -> Vector3:
-	var mid: int = grid_size / 2
-	return _cell_center(mid, mid)
+	var center: Vector3 = _blocks[_base_block].mass.get_center()
+	return Vector3(center.x, 0.0, center.z)
 
 
 ## Punkt leży w strefie bez wrogów wokół bazy.
@@ -2030,8 +2105,7 @@ func _spawn_drones() -> void:
 	# Osobne ziarno, żeby drony nie zmieniały układu miasta.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = random_seed + 101
-	var mid: int = grid_size / 2
-	var start: Vector3 = _cell_center(mid, mid)
+	var start: Vector3 = _base_center()
 	var roofs: Array[AABB] = []
 	for block: CityBlock in _blocks:
 		roofs.append(block.mass)

@@ -33,9 +33,11 @@ python3 tools/textures/process_textures.py [tiles|trims|decals|fx|icons|sky]   #
 # apt-get install -y mesa-vulkan-drivers; ~25 s; bez HUD-u, wrogowie zatrzymani):
 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot \
     --rendering-driver vulkan --resolution 1280x720 res://tools/capture/environment.tscn -- --out=/katalog \
-    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,canyon,alley,overview,overview_sun]
+    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,canyon,alley,yard,overview,overview_sun,plan,plan_base]
 #   + --rendering-method mobile (przed res://) = podgląd renderera telefonu
-#   canyon = ulica z góry (20 m), alley = gracz na ulicy; każdy kadr czeka 14 klatek (mgła wolumetryczna się ustala)
+#   street = chodnik alei, canyon = jezdnia z góry (20 m), alley/yard = zaułek/podwórko w kwartale,
+#   plan/plan_base = mapa z góry / kwartał bazy (rzut prostokątny, bez mgły);
+#   każdy kadr czeka 14 klatek (mgła wolumetryczna się ustala)
 
 # Modele broni (Blender 4.0+; odrys profili wymaga numpy + opencv-python-headless):
 python3 tools/blender/trace_ar7.py                    # profile części AR-7 z konceptu E5b -> tools/blender/ar7_profiles.json
@@ -81,7 +83,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, test_arsenal — bronie od startu, slot 4 = pistolet, zakup DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis, test_dev_menu — menu pauzy pod Esc (nie przy oknie bazy), kody trybu deweloperskiego, zasoby i moduły do schowka, odblokowania, zabicie wrogów w pobliżu, tempo gry, reset flag)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, kwartały (aleje, zaułki, podwórka, budynki poza jezdnią) i krawężnik bez skoku, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, test_arsenal — bronie od startu, slot 4 = pistolet, zakup DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis, test_dev_menu — menu pauzy pod Esc (nie przy oknie bazy), kody trybu deweloperskiego, zasoby i moduły do schowka, odblokowania, zabicie wrogów w pobliżu, tempo gry, reset flag)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), textures/ (obróbka tekstur), klucz debug Androida
@@ -96,6 +98,22 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
 ## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, pistolet, DM-5, SR-9, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate), menu pauzy z trybem deweloperskim
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
+  **Kwartały** (mapa I6f): `StreetPlan` (`scripts/levels/street_plan.gd`, `GrayboxCity.get_street_plan()`, ziarno
+  `random_seed + 1212`, planowany przed blokami): każda przerwa między sąsiednimi komórkami siatki 7×7 (i obwodnica)
+  to odcinek (oś `X`/`Z`, linia, indeks wzdłuż linii) typu `Gap.ROAD` (aleja 20 m / ulica 14 m, z chodnikami),
+  `ALLEY` (zaułek 4–6 m) albo `YARD` (podwórko 9–12,5 m). Aleje dzielą miasto na kwartały 2–3 × 2–3 komórki,
+  w kwartałach o boku 3 czasem ulica albo ślepa uliczka (`street_chance`), podwórka z `yard_chance`; boki komórki
+  bazy nie dostają ulic ani podwórek. `cell_rect(komórka)` = miejsce na budynek (od jezdni do linii zabudowy za
+  chodnikiem, w zaułek do jego brzegu), `slab_rect` = płyta kwartału, `carriageways()` = jezdnie, `crossing()` =
+  wlot skrzyżowania. Obrys bloku: `_footprint` (`cell_rect` cofnięty losowo o 0..`FOOTPRINT_INSET` wg rodzaju
+  przerwy; para komórek = suma wzdłuż scalenia, część wspólna w poprzek), baza = kwadrat `block_size` w swoim
+  miejscu (`_base_footprint`; `_base_center()` = środek jej bryły), **scalenia tylko przez zaułek**. Krok siatki
+  zostaje `block_size + street_width` (42 m, `_cell_center`, `_block_at`), szerokości przerw są z planu.
+  Ziemia = `RoadKit` (`scripts/levels/road_kit.gd`, `GrayboxCity._roads`): asfalt pod całym miastem, na nim
+  płyty kwartałów na wysokości `RoadKit.CURB` (10 cm; jedna kolizja na komórkę, krawężnik przechodzi się bez skoku)
+  z betonem zaułków i podwórek, chodnikami i krawężnikami od strony jezdni; oznakowanie jezdni (aleje: podwójna
+  żółta ciągła i przerywane pasy, ulice: przerywana oś; linie krawędzi, zebry i linie zatrzymania na wlotach),
+  studzienki, kratki ściekowe i latarnie co `LAMP_STEP` (słup z kolizją, `RoadKit.props` = ich obrysy).
   Budynki to `CityBlock` (`scripts/levels/city_block.gd`): bryła `mass` (czasem scalona z 2 komórek = duży dach),
   niższe skrzydła `wings` (`BuildingWing`, `scripts/levels/building_wing.gd`: `box`, `tower_edge`, `parent` = skrzydło
   pod piętrem/„tierem”, `gaps`, `holes`), przerwy w attykach i puste poziomy `floors`
@@ -134,7 +152,7 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   (`add_model` z `robot_armor`, człony pochyla `_bend`),
   tablica zleceń, graffiti, banery, piktogramy, linie i taśmy na podłodze, zacieki, lampy z ciepłymi `OmniLight3D`.
   **Wystrój nie zużywa losowań** (`_dressing`, wybór przez `CityStyle.spot_hash(pozycja)`): `BaseKit` dzieli
-  `RooftopKit.rng`, więc zmiana liczby losowań przesuwa cały późniejszy układ (sieć patrolowa 3625 punktów / 59 łączy
+  `RooftopKit.rng`, więc zmiana liczby losowań przesuwa cały późniejszy układ (sieć patrolowa 5012 punktów / 46 łączy
   przy domyślnym ziarnie = szybki test, że nic się nie przesunęło).
   Wnętrza buduje `InteriorKit` (`scripts/levels/interior_kit.gd`): pełne odcinki bryły, pomieszczenia z oknami,
   rdzeniem i zasłonami, tunele ze skrzyniami, balkony, portale drzwi z cyjanowym paskiem.
@@ -157,9 +175,12 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   rura i girlandy żarówek nad ulicą między sąsiednimi blokami (omijają kładki: `_hits_walkway`);
   `facade_pipes(block)` = rura z kolankiem na dach (omija drzwi i przerwy w attyce).
   `StreetKit` (`scripts/levels/street_kit.gd`, koncept A5): `dress_block(block, obrysy innych bloków, graffiti)`
-  dzieli ściany bryły i przybudówek na ziemi na miejsca co `SLOT` (4,6 m; pas do `MAX_DEPTH` od ściany musi być
-  wolny) i stawia budy z blachy (`shacks`, kolizja, czasem piętrowe z drabinką, okna `window_warm`, girlandy
-  `bulb`), stragany z plandekami (`awnings`), beczki z ogniem (`fire`), skrzynie, plamy, graffiti; ciepłe
+  dzieli ściany bryły i przybudówek na ziemi na miejsca co `SLOT` (4,6 m) na płycie kwartału (`ground`) i stawia
+  budy z blachy (`shacks`, kolizja, czasem piętrowe z drabinką, okna `window_warm`, girlandy `bulb`), stragany
+  z plandekami (`awnings`), beczki z ogniem (`fire`), skrzynie, plamy, graffiti. Wariant (`SHACK_DEPTH`/
+  `STALL_DEPTH`/`FIRE_DEPTH` od ściany) musi się zmieścić przed jezdnią i latarnią (`soft_blockers`) i zostawić
+  przejście `PASSAGE` do innego budynku albo wystroju naprzeciwko (`_placed`), inaczej mniejszy (buda → stragan →
+  beczka → puste); nad zaułkami (`FacadeKit.ALLEY_GAP`) girlandy żarówek częściej. Ciepłe
   `OmniLight3D` (bez cieni, `distance_fade`, do `LIGHTS_PER_FACE` na lico + każdy ogień) w węźle `StreetLights`
   tylko w Forward+.
 - **Tekstury** (`assets/textures/`, z `tools/textures/process_textures.py`; surowe w `docs/concepts/textures/`,
@@ -176,7 +197,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   `base_floor`, `steel`, `metal`, `grating`…, materiały z UV (`trim`, `floor_paint`, `banner`, `graffiti`, `grime`,
   `pictograms`, `posters`, `billboards`, `crates`) i stałe komórek atlasów (`GRAFFITI_*`, `GRIME_*`, `PICTO_*`,
   `CRATE_*`, pasy `TRIM_*` + `trim_uv()`, `atlas_cell()`), poziom ulicy (`shacks`, `awnings`, `window_warm`, `bulb`,
-  `fire`), `neon_cyan`, `corp_emblem` (`decals/corp_emblem.png` = piktogram 12 z I7c, `process_textures.py decals`),
+  `fire`), ziemia (`asphalt` = I1d bez namalowanej linii: `remove_lane_line` w `process_textures.py tiles`,
+  `sidewalk`, `yard`, `curb`, oznakowanie `paint_white`/`paint_yellow` z `decals/road_paint.png`, `street_lamp`), `neon_cyan`, `corp_emblem` (`decals/corp_emblem.png` = piktogram 12 z I7c, `process_textures.py decals`),
   `robot_armor` (strażnik na podnośniku w warsztacie bazy). Bryły bez UV mają shader
   `assets/shaders/world_surface.gdshader` (`GameTextures.world_material(ściany, kafel, góra, …)` + `set_tints`):
   zestaw tekstur wg normalnej w świecie (ściany / góra / spód), okna fasad świecą z maski `_em` (`lit_chance`,

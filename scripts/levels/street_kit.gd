@@ -1,9 +1,12 @@
 class_name StreetKit
 extends RefCounted
 ## Poziom ulicy jako dno miasta (koncept A5): budy z blachy przy ścianach (czasem piętrowe, z drabinką),
-## stragany z plandekami, beczki z ogniem, skrzynie, plamy na asfalcie, graffiti na cokołach i ciepłe światła.
+## stragany z plandekami, beczki z ogniem, skrzynie, plamy na płytach, graffiti na cokołach i ciepłe światła.
 ## Wariant miejsca wybiera hash pozycji (`CityStyle.spot_mix`), bez losowań generatora — układ miasta
 ## i sieć patrolowa zostają. Budy mają kolizję (da się na nie spaść i po nich chodzić), reszta to wygląd.
+## Wystrój stoi na płycie kwartału (`ground`), nie wchodzi na jezdnię ani pod latarnie (`soft_blockers`)
+## i zostawia przejście `PASSAGE` do innych budynków i do wystroju po drugiej stronie zaułka (`_placed`):
+## za mało miejsca = mniejszy wariant (buda → stragan → beczka → puste).
 ## Światła (`OmniLight3D`) tylko w Forward+; na telefonie świecą same materiały.
 
 enum Spot { EMPTY, SHACK, STALL, FIRE }
@@ -11,8 +14,15 @@ enum Spot { EMPTY, SHACK, STALL, FIRE }
 ## Szerokość miejsca wzdłuż ściany i odstęp od narożnika (m).
 const SLOT: float = 4.6
 const CORNER_MARGIN: float = 1.2
-## Najgłębiej, jak wystrój wchodzi w ulicę (m od ściany).
-const MAX_DEPTH: float = 4.6
+## Głębokość (m od ściany) zajęta przez budę (z okapem i skrzynkami), stragan i beczkę z ogniem.
+const SHACK_DEPTH: float = 3.9
+const STALL_DEPTH: float = 2.9
+const FIRE_DEPTH: float = 2.2
+## Wolne przejście do innego budynku albo wystroju naprzeciwko (zaułki, podwórka) i odstęp od jezdni i latarni.
+const PASSAGE: float = 2.2
+const SOFT_MARGIN: float = 0.25
+## Ściana bliżej innego budynku niż tyle metrów: bez wystroju (nawet graffiti).
+const MIN_CLEARANCE: float = 1.0
 const LIGHT_COLOR := Color(1.0, 0.62, 0.32)
 const FIRE_COLOR := Color(1.0, 0.48, 0.18)
 ## Światła zanikają dalej niż tyle metrów od kamery; najwyżej tyle świateł (poza ogniem) na jedno lico.
@@ -28,9 +38,15 @@ var builder: CityMeshBuilder
 var style: CityStyle
 ## Rodzic świateł; null = bez świateł (renderer mobilny).
 var lights_parent: Node3D
+## Wysokość płyty kwartału, na której stoi wystrój.
+var ground: float = 0.0
+## Jezdnie i latarnie: wystrój dochodzi do nich (bez przejścia), ale w nie nie wchodzi.
+var soft_blockers: Array[AABB] = []
 
 var _frame: Transform3D
 var _face_lights: int = 0
+## Postawione budy, stragany i beczki (twarde przeszkody dla miejsc naprzeciwko).
+var _placed: Array[AABB] = []
 
 
 func _init(target: CityMeshBuilder, city_style: CityStyle, light_parent: Node3D) -> void:
@@ -67,19 +83,28 @@ func _dress_face(face_box: AABB, edge: int, span: Vector2, blockers: Array[AABB]
 	_face_lights = 0
 	var previous: Spot = Spot.EMPTY
 	for k: int in slots:
-		var wall: Vector3 = CityBlock.edge_point(face_box, edge, first + k * SLOT, 0.0)
-		if _blocked(wall, out, side, blockers):
+		var wall: Vector3 = CityBlock.edge_point(face_box, edge, first + k * SLOT, ground)
+		var hard: float = minf(_clearance(wall, out, side, blockers, SHACK_DEPTH + PASSAGE),
+				_clearance(wall, out, side, _placed, SHACK_DEPTH + PASSAGE))
+		if hard < MIN_CLEARANCE:
 			previous = Spot.EMPTY
 			continue
+		var room: float = minf(hard - PASSAGE,
+				_clearance(wall, out, side, soft_blockers, SHACK_DEPTH + SOFT_MARGIN) - SOFT_MARGIN)
 		_frame = Transform3D(Basis(side, Vector3.UP, out), wall)
-		var h: int = CityStyle.spot_mix(wall + Vector3.UP * 0.5)
+		# Hash z wysokości 0,5 m nad ziemią (jak przed płytami kwartałów: te same warianty miejsc).
+		var h: int = CityStyle.spot_mix(Vector3(wall.x, 0.5, wall.z))
 		var spot: Spot = SPOTS[h % SPOTS.size()]
 		# Bez dwóch takich samych straganów albo beczek obok siebie (rząd identycznych wygląda sztucznie).
 		if spot == previous and spot == Spot.STALL:
 			spot = Spot.SHACK
 		elif spot == previous and spot == Spot.FIRE:
 			spot = Spot.EMPTY
+		spot = _fit(spot, room)
+		if spot == previous and spot != Spot.SHACK:
+			spot = Spot.EMPTY
 		previous = spot
+		_occupy(spot)
 		match spot:
 			Spot.EMPTY:
 				if graffiti and (h >> 20) % 2 == 0:
@@ -235,15 +260,55 @@ func _lamp(local: Vector3) -> void:
 
 # --- pomocnicze ------------------------------------------------------------------------------------
 
-## Czy pas wystroju w tym miejscu wchodzi w inny blok.
-func _blocked(wall: Vector3, out: Vector3, side: Vector3, blockers: Array[AABB]) -> bool:
+## Odległość od ściany (wzdłuż `out`) do najbliższego pudła z `boxes` w pasie miejsca; `limit` = nic bliżej.
+func _clearance(wall: Vector3, out: Vector3, side: Vector3, boxes: Array[AABB], limit: float) -> float:
 	var a: Vector3 = wall + out * 0.2 - side * SLOT * 0.5
-	var b: Vector3 = wall + out * MAX_DEPTH + side * SLOT * 0.5 + Vector3.UP * 6.0
-	var area := AABB(a.min(b), (b - a).abs())
-	for other: AABB in blockers:
-		if other.intersects(area):
-			return true
-	return false
+	var b: Vector3 = wall + out * limit + side * SLOT * 0.5 + Vector3.UP * 6.0
+	var band := AABB(a.min(b), (b - a).abs())
+	var best: float = limit
+	for box: AABB in boxes:
+		if not box.intersects(band):
+			continue
+		# `out` leży wzdłuż osi: bliższa ściance pudła płaszczyzna.
+		var near: float
+		if out.x > 0.5:
+			near = box.position.x - wall.x
+		elif out.x < -0.5:
+			near = wall.x - box.end.x
+		elif out.z > 0.5:
+			near = box.position.z - wall.z
+		else:
+			near = wall.z - box.end.z
+		best = minf(best, maxf(near, 0.0))
+	return best
+
+
+## Największy wariant miejsca, który mieści się w `room` metrach od ściany.
+func _fit(spot: Spot, room: float) -> Spot:
+	if spot == Spot.SHACK and room < SHACK_DEPTH:
+		spot = Spot.STALL
+	if spot == Spot.STALL and room < STALL_DEPTH:
+		spot = Spot.FIRE
+	if spot == Spot.FIRE and room < FIRE_DEPTH:
+		spot = Spot.EMPTY
+	return spot
+
+
+## Zajmuje pas przed ścianą pod budę, stragan albo beczkę (przeszkoda dla wystroju naprzeciwko).
+func _occupy(spot: Spot) -> void:
+	var depth: float = 0.0
+	match spot:
+		Spot.SHACK:
+			depth = SHACK_DEPTH
+		Spot.STALL:
+			depth = STALL_DEPTH
+		Spot.FIRE:
+			depth = FIRE_DEPTH
+		_:
+			return
+	var a: Vector3 = _frame * Vector3(-SLOT * 0.5 + 0.2, 0.0, 0.0)
+	var b: Vector3 = _frame * Vector3(SLOT * 0.5 - 0.2, 3.0, depth)
+	_placed.append(AABB(a.min(b), (b - a).abs()))
 
 
 func _box(local: Vector3, size: Vector3, mat: Material, collide: bool = false) -> void:
