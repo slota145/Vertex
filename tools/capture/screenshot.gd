@@ -1,7 +1,8 @@
 extends Node
 ## Robi zrzuty ekranu szarego miasta (do podglądu bez otwierania edytora).
 ## Użycie: xvfb-run godot --rendering-driver opengl3 res://tools/capture/screenshot.tscn -- --out=/ścieżka
-## Opcjonalnie: --mobile (pokazuje sterowanie dotykowe), --quick (tylko widoki miasta i nieba, bez scen z perkami).
+## Opcjonalnie: --mobile (pokazuje sterowanie dotykowe), --quick (tylko widoki miasta i nieba, bez scen z perkami),
+## --pause-menu (tylko menu pauzy i panel trybu deweloperskiego).
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -10,10 +11,12 @@ func _ready() -> void:
 func _run() -> void:
 	var out_dir: String = "user://"
 	var quick: bool = false
+	var pause_menu: bool = false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			out_dir = arg.substr(6)
 		quick = quick or arg == "--quick"
+		pause_menu = pause_menu or arg == "--pause-menu"
 	Inventory.autosave = false
 	Inventory.reset()
 	var level: Node3D = (load("res://scenes/levels/graybox_city.tscn") as PackedScene).instantiate() as Node3D
@@ -21,6 +24,10 @@ func _run() -> void:
 	var player := level.get_node("%Player") as Player
 	await _frames(20)
 	await _shot(out_dir + "/shot_spawn.png")
+	if pause_menu:
+		await _pause_menu_shots(level, out_dir)
+		get_tree().quit()
+		return
 	if not quick:
 		await _feature_shots(level as GrayboxCity, player, out_dir)
 
@@ -45,6 +52,25 @@ func _run() -> void:
 		get_tree().quit()
 		return
 	await _city_shots(level as GrayboxCity, player, out_dir, base_pos)
+
+
+## Menu pauzy, panel trybu deweloperskiego i znacznik „DEV” w HUD po włączeniu kodów.
+func _pause_menu_shots(level: Node3D, out_dir: String) -> void:
+	var menu := level.get_node("%PauseMenu") as PauseMenu
+	menu.open()
+	await _frames(3)
+	await _shot(out_dir + "/shot_pause_menu.png")
+	menu.show_dev_page()
+	var panel: DevPanel = menu.get_dev_panel()
+	panel.set_cheat(&"god_mode", true)
+	panel.set_cheat(&"infinite_gas", true)
+	panel.select_mod_options(&"rifle", &"", &"legendary")
+	panel.add_selected_mod()
+	await _frames(3)
+	await _shot(out_dir + "/shot_dev_panel.png")
+	menu.close()
+	await _frames(5)
+	await _shot(out_dir + "/shot_dev_hud.png")
 
 
 func _feature_shots(level: GrayboxCity, player: Player, out_dir: String) -> void:
