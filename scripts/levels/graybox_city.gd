@@ -37,6 +37,9 @@ const ROOF_CONTAINERS: Dictionary = {&"supply_crate": 3, &"toolbox": 3, &"ammo_c
 const STREET_CONTAINERS: Dictionary = {&"scavenger_bag": 3, &"toolbox": 2, &"supply_crate": 1, &"resistance_drop": 1}
 const INTERIOR_CONTAINERS: Dictionary = {&"supply_crate": 2, &"ammo_crate": 2, &"courier_case": 1, &"floor_safe": 2}
 ## Miejsca z planu posterunku → rodzaj skrzynki.
+## Górne Miasto (bogatsze) i slumsy (tani łup).
+const UPPER_CONTAINERS: Dictionary = {&"courier_case": 3, &"ammo_crate": 2, &"supply_crate": 2, &"floor_safe": 1}
+const SLUM_CONTAINERS: Dictionary = {&"scavenger_bag": 4, &"toolbox": 2, &"supply_crate": 2, &"resistance_drop": 1}
 const OUTPOST_CONTAINERS: Dictionary = {&"supply": &"supply_crate", &"safe": &"floor_safe", &"vault": &"vault",
 		&"locker": &"weapon_locker", &"wall_safe": &"wall_safe", &"med_cabinet": &"med_cabinet"}
 const NOTCH_STAIR_WIDTH: float = 2.4
@@ -144,6 +147,14 @@ const SHORT_WALKWAY: float = 9.0
 @export var outpost_min_distance: float = 75.0
 @export var outpost_max_distance: float = 200.0
 @export var outpost_data: OutpostData = preload("res://resources/enemies/outpost.tres")
+@export_group("Upper City")
+## Górne Miasto nad slumsami: strażnicy korporacji na placach, drony nad płytą (ziarno `random_seed + 1717`),
+## skrzynki na placach i w slumsach (ziarno `random_seed + 1818`).
+@export var upper_guard_count: int = 6
+@export var upper_drone_count: int = 4
+@export var upper_drone_height: Vector2 = Vector2(12.0, 18.0)
+@export var upper_containers: int = 8
+@export var slum_containers: int = 10
 @export_group("Containers")
 ## Skrzynki z łupem (J15) poza posterunkami: na dachach, przy ścianach na ulicy, w pomieszczeniach.
 ## Ziarno `random_seed + 1414`.
@@ -188,6 +199,13 @@ var _world: WorldPlan
 var _viaducts: ViaductKit
 var _districts: DistrictKit
 var train: Train
+## Górne Miasto nad slumsami (`UpperCityPlan`, ziarno `random_seed + 1616`), jego geometria i slumsy pod płytą.
+var _upper: UpperCityPlan
+var _upper_kit: UpperCityKit
+var _slum_kit: SlumKit
+var _slum_fog: ShaderMaterial
+## Windy towarowe między slumsami a płytą Górnego Miasta.
+var lifts: Array[Lift] = []
 ## Krawędź bryły bazy z bramą i blok, z którego dachu prowadzi do niej kładka.
 var _gate_edge: int = RooftopKit.Edge.MIN_Z
 var _gate_block: int = -1
@@ -225,6 +243,7 @@ func _ready() -> void:
 	_world = WorldPlan.new(_streets.line_pos(grid_size))
 	_build_ground()
 	_build_world()
+	_build_upper_city()
 	_plan_blocks()
 	_build_walkways()
 	_build_connections()
@@ -235,6 +254,7 @@ func _ready() -> void:
 	_dress_streets()
 	_builder.build(self)
 	_spawn_train()
+	_spawn_lifts()
 	_create_base()
 	_spawn_guards()
 	_spawn_turrets()
@@ -242,6 +262,7 @@ func _ready() -> void:
 	_container_rng.seed = random_seed + 1414
 	_place_roof_containers()
 	_place_street_containers()
+	_place_upper_containers()
 	add_to_group("city")
 	_setup_patrols()
 
@@ -266,6 +287,21 @@ func get_district_at(pos: Vector3) -> StringName:
 
 func get_street_plan() -> StreetPlan:
 	return _streets
+
+
+## Plan Górnego Miasta i slumsów pod nim (komórki, filary, windy, kładki).
+func get_upper_city() -> UpperCityPlan:
+	return _upper
+
+
+## Geometria Górnego Miasta (miejsca na skrzynki, place).
+func get_upper_kit() -> UpperCityKit:
+	return _upper_kit
+
+
+## Zabudowa slumsów pod płytą (liczba miejsc, wolne miejsca).
+func get_slum_kit() -> SlumKit:
+	return _slum_kit
 
 
 ## Środek dachu budynku z bazą (punkt obserwacyjny; testy linek).
@@ -436,6 +472,109 @@ func _build_world() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = random_seed + 1515
 	_districts.build(rng)
+
+
+## Górne Miasto i slumsy pod nim (GDD, koncepty J2–J4): plan komórek (ziarno `random_seed + 1616`), płyta
+## z ulicami, wieżami, placami i dziurami (`UpperCityKit`), budy w alejkach pod płytą (`SlumKit`), cień
+## pod płytą (`_add_slum_shade`). Światła tylko w Forward+.
+func _build_upper_city() -> void:
+	_upper = UpperCityPlan.new(_world)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1616
+	_upper.plan(rng)
+	var forward_plus: bool = RenderingServer.get_current_rendering_method() == "forward_plus"
+	_upper_kit = UpperCityKit.new(_builder, _style, _upper, _light_node("UpperLights") if forward_plus else null)
+	_upper_kit.build()
+	_slum_kit = SlumKit.new(_builder, _style, _upper, _viaducts.footprints,
+			_light_node("SlumLights") if forward_plus else null)
+	_slum_kit.build()
+	_add_slum_shade(forward_plus)
+
+
+func _light_node(node_name: String) -> Node3D:
+	var node := Node3D.new()
+	node.name = node_name
+	add_child(node)
+	return node
+
+
+## Pod płytą jest ciemniej niż pod gołym niebem: sonda odbić na każdy prostokąt płyty podmienia światło
+## otoczenia na ciemne i nie odbija nieba (`interior`). W Forward+ dodatkowo mgła pod płytą (smugi światła
+## z dziur i spod krawędzi).
+func _add_slum_shade(forward_plus: bool) -> void:
+	var top: float = WorldPlan.UPPER_DECK - 0.8
+	var bottom: float = -3.0
+	for rect: Rect2 in _upper.slab_rects():
+		var probe := ReflectionProbe.new()
+		probe.name = "SlumShade"
+		probe.size = Vector3(rect.size.x + 6.0, top - bottom, rect.size.y + 6.0)
+		probe.position = Vector3(rect.get_center().x, (top + bottom) * 0.5, rect.get_center().y)
+		probe.interior = true
+		probe.blend_distance = 1.5
+		probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+		probe.ambient_color = Color(0.5, 0.5, 0.56)
+		probe.ambient_color_energy = 0.32
+		probe.intensity = 0.35
+		probe.max_distance = 90.0
+		# Odbicia z alejki pod płytą (nie z wnętrza wieży ani spod dziury).
+		probe.origin_offset = _shade_origin(rect) - probe.position
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		add_child(probe)
+		if not forward_plus:
+			continue
+		var fog := FogVolume.new()
+		fog.name = "SlumFog"
+		fog.size = Vector3(rect.size.x, WorldPlan.UPPER_DECK - UpperCityPlan.THICKNESS, rect.size.y)
+		fog.position = Vector3(rect.get_center().x, fog.size.y * 0.5, rect.get_center().y)
+		fog.material = _slum_fog_material()
+		add_child(fog)
+
+
+## Punkt w alejce pod płytą (w połowie odcinka między komórkami bez dziur) najbliżej środka prostokąta.
+func _shade_origin(rect: Rect2) -> Vector3:
+	var center := Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+	var best := Vector3(center.x, 12.0, center.z)
+	var best_distance: float = INF
+	for segment: Dictionary in _upper.segments:
+		var before: int = segment["before"] as int
+		var after: int = segment["after"] as int
+		if before < 0 or after < 0:
+			continue
+		if _upper.cells[before]["kind"] == UpperCityPlan.Kind.HOLE or _upper.cells[after]["kind"] == UpperCityPlan.Kind.HOLE:
+			continue
+		var mid: Vector2 = ((segment["a"] as Vector2) + (segment["b"] as Vector2)) * 0.5
+		var p := Vector3(mid.x, 12.0, mid.y)
+		var distance: float = Vector2(p.x - center.x, p.z - center.z).length()
+		if rect.has_point(mid) and distance < best_distance:
+			best_distance = distance
+			best = p
+	return best
+
+
+
+func _slum_fog_material() -> ShaderMaterial:
+	if _slum_fog != null:
+		return _slum_fog
+	var street_fog := get_node_or_null("StreetFog") as FogVolume
+	_slum_fog = (street_fog.material as ShaderMaterial).duplicate() as ShaderMaterial if street_fog != null \
+			else ShaderMaterial.new()
+	_slum_fog.set_shader_parameter("density", 0.022)
+	_slum_fog.set_shader_parameter("floor_height", 3.0)
+	_slum_fog.set_shader_parameter("top_height", WorldPlan.UPPER_DECK)
+	_slum_fog.set_shader_parameter("clump_low", 0.25)
+	_slum_fog.set_shader_parameter("albedo", Color(0.78, 0.72, 0.64))
+	return _slum_fog
+
+
+## Kabiny wind z planu (co druga startuje na górze).
+func _spawn_lifts() -> void:
+	for k: int in _upper.lifts.size():
+		var plan: Dictionary = _upper.lifts[k]
+		var lift := Lift.new()
+		lift.name = "Lift%d" % k
+		lift.setup(plan["foot"] as Vector3, plan["top"] as float, plan["exit"] as Vector3, _style, k % 2 == 1)
+		add_child(lift)
+		lifts.append(lift)
 
 
 func _spawn_train() -> void:
@@ -2152,6 +2291,7 @@ func _setup_patrols() -> void:
 	_spawn_hounds(network)
 	print("Sieć patrolowa: %d punktów, %d łączy, %d ms" % [network.point_count(), links,
 			Time.get_ticks_msec() - started])
+	_setup_upper_city(network)
 	patrol_network_ready.emit()
 
 
@@ -2284,6 +2424,62 @@ func _build_outpost(index: int) -> void:
 	_outpost_plans.append(plan)
 
 
+## Górne Miasto (po zbudowaniu sieci Pustostanów, więc jej odcisk w logu się nie zmienia): wyspy sieci
+## patrolowej na placach (prostokąt z chodnikami), strażnicy korporacji z `patrol_zone` = plac, drony nad
+## placami i dziurami. Ziarno `random_seed + 1717`.
+func _setup_upper_city(network: PatrolNetwork) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1717
+	var before: int = network.point_count()
+	var plazas: Array[int] = _upper_kit.plazas.duplicate()
+	_shuffle_ints(plazas, rng)
+	var guards: int = 0
+	for index: int in plazas:
+		if guards >= upper_guard_count:
+			break
+		var rect: Rect2 = _upper_kit.inner_rect(_upper.cells[index])
+		network.add_roof(AABB(Vector3(rect.position.x, WorldPlan.UPPER_DECK - 1.0, rect.position.y),
+				Vector3(rect.size.x, 1.0, rect.size.y)))
+		var points: Array[int] = []
+		var center := Vector3(rect.get_center().x, WorldPlan.UPPER_DECK, rect.get_center().y)
+		for id: int in network.points_near(center, rect.size.length() * 0.5):
+			var p: Vector3 = network.get_point(id)
+			if absf(p.y - WorldPlan.UPPER_DECK) < 0.3 and rect.has_point(Vector2(p.x, p.z)):
+				points.append(id)
+		if points.size() < 12:
+			continue
+		var guard := GUARD_SCENE.instantiate() as GuardEnemy
+		guard.position = network.get_point(points[rng.randi() % points.size()]) + Vector3.UP * 0.05
+		guard.rotation.y = rng.randf() * TAU
+		guard.patrol_zone = AABB(Vector3(rect.position.x, WorldPlan.UPPER_DECK - 0.5, rect.position.y),
+				Vector3(rect.size.x, 4.0, rect.size.y))
+		add_child(guard)
+		guard.set_network(network)
+		guards += 1
+	var open: Array[int] = []
+	for k: int in _upper.cells.size():
+		if _upper.cells[k]["kind"] != UpperCityPlan.Kind.TOWER:
+			open.append(k)
+	_shuffle_ints(open, rng)
+	var drones: int = mini(upper_drone_count, open.size())
+	for k: int in drones:
+		var rect: Rect2 = _upper.cells[open[k]]["rect"] as Rect2
+		var drone := DRONE_SCENE.instantiate() as DroneEnemy
+		drone.position = Vector3(rect.get_center().x, WorldPlan.UPPER_DECK + rng.randf_range(upper_drone_height.x,
+				upper_drone_height.y), rect.get_center().y)
+		drone.rotation.y = rng.randf() * TAU
+		add_child(drone)
+	print("Górne Miasto: +%d punktów sieci, %d strażników, %d dronów" % [network.point_count() - before, guards, drones])
+
+
+func _shuffle_ints(values: Array[int], rng: RandomNumberGenerator) -> void:
+	for k: int in range(values.size() - 1, 0, -1):
+		var swap: int = rng.randi() % (k + 1)
+		var tmp: int = values[k]
+		values[k] = values[swap]
+		values[swap] = tmp
+
+
 ## Węzły `Outpost` z załogą (po zbudowaniu sieci: strażnicy i psy chodzą po jej punktach na dachu).
 func _spawn_outposts(network: PatrolNetwork) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -2311,20 +2507,21 @@ func _near_outpost(point: Vector3, margin: float) -> bool:
 
 # --- skrzynki z łupem ---------------------------------------------------------------------------
 
-func _add_container(kind: StringName, xform: Transform3D) -> LootContainer:
+## `rng` = własne ziarno skrzynki (domyślnie `_container_rng`; Górne Miasto i slumsy mają osobne).
+func _add_container(kind: StringName, xform: Transform3D, rng: RandomNumberGenerator = null) -> LootContainer:
 	var container := LootContainer.new()
 	container.name = "Container_%s_%d" % [kind, get_child_count()]
-	container.setup(CONTAINERS[kind] as ContainerData, _container_rng.randi() | 1)
+	container.setup(CONTAINERS[kind] as ContainerData, (rng if rng != null else _container_rng).randi() | 1)
 	container.transform = xform
 	add_child(container)
 	return container
 
 
-func _pick_container(weights: Dictionary) -> StringName:
+func _pick_container(weights: Dictionary, rng: RandomNumberGenerator = null) -> StringName:
 	var total: int = 0
 	for weight: Variant in weights.values():
 		total += weight as int
-	var roll: int = _container_rng.randi() % total
+	var roll: int = (rng if rng != null else _container_rng).randi() % total
 	for kind: Variant in weights.keys():
 		roll -= weights[kind] as int
 		if roll < 0:
@@ -2382,6 +2579,37 @@ func _place_street_containers() -> void:
 			continue
 		taken.append(spot.origin)
 		_add_container(_pick_container(STREET_CONTAINERS), spot)
+
+
+## Górne Miasto (miejsca na placach z `UpperCityKit.spots`) i slumsy (wolne miejsca w rzędach bud,
+## `SlumKit.empty_spots`), co najmniej 25–30 m od siebie. Osobne ziarno (`random_seed + 1818`).
+func _place_upper_containers() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = random_seed + 1818
+	_scatter_containers(_upper_kit.spots, upper_containers, 30.0, UPPER_CONTAINERS, rng)
+	_scatter_containers(_slum_kit.empty_spots, slum_containers, 25.0, SLUM_CONTAINERS, rng)
+
+
+## `count` skrzynek z wag `weights` w losowych miejscach z `spots`, co najmniej `spacing` od siebie.
+func _scatter_containers(spots: Array[Transform3D], count: int, spacing: float, weights: Dictionary,
+		rng: RandomNumberGenerator) -> void:
+	var order: Array[Transform3D] = spots.duplicate()
+	for k: int in range(order.size() - 1, 0, -1):
+		var swap: int = rng.randi() % (k + 1)
+		var tmp: Transform3D = order[k]
+		order[k] = order[swap]
+		order[swap] = tmp
+	var taken: Array[Vector3] = []
+	for spot: Transform3D in order:
+		if taken.size() >= count:
+			break
+		var crowded: bool = false
+		for other: Vector3 in taken:
+			crowded = crowded or other.distance_to(spot.origin) < spacing
+		if crowded:
+			continue
+		taken.append(spot.origin)
+		_add_container(_pick_container(weights, rng), spot, rng)
 
 
 ## W pomieszczeniach na sieci (bez kryjówek): punkt przy ścianie (z osłoną), przodem do środka pokoju.

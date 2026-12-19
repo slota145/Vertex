@@ -8,7 +8,7 @@ extends Node
 
 const VIEWS: Array[String] = ["base_hall", "base_mezz", "base_gate", "base_outside", "roof", "roof_sun", "room",
 		"tunnel", "street", "canyon", "alley", "yard", "overview", "overview_sun", "plan", "plan_base", "outpost", "outpost_roof", "containers",
-		"world", "viaduct", "bazaar", "train", "deck", "junction"]
+		"world", "viaduct", "bazaar", "train", "deck", "junction", "slums", "upper", "upper_aerial", "upper_plan", "lift"]
 const SUN_DIR := Vector3(0.95, 0.0, 0.31)
 
 var _out: String = "user://"
@@ -426,6 +426,105 @@ func _view_deck() -> void:
 	var x: float = (plan.ring_inner() + plan.ring_outer()) * 0.5 + 2.0
 	await _stand(Vector3(x, WorldPlan.ROAD_DECK, 20.0), Vector3(x - 2.0, WorldPlan.ROAD_DECK + 2.0, -60.0), true)
 	await _shot("deck")
+
+
+## Slumsy pod płytą: alejka pod ulicą Górnego Miasta (wzdłuż), targ pod dziurą (w górę przez otwór).
+func _view_slums() -> void:
+	var upper: UpperCityPlan = _level.get_upper_city()
+	var lane: Dictionary = _upper_segment(upper)
+	var a := Vector3((lane["a"] as Vector2).x, RoadKit.CURB, (lane["a"] as Vector2).y)
+	var b := Vector3((lane["b"] as Vector2).x, RoadKit.CURB, (lane["b"] as Vector2).y)
+	var dir: Vector3 = (b - a).normalized()
+	var normal := Vector3((lane["normal"] as Vector2).x, 0.0, (lane["normal"] as Vector2).y)
+	var start: Vector3 = a + dir * 9.0 + normal * 1.2
+	await _stand(start, start + dir * 40.0 + Vector3.UP * 4.0, true)
+	await _shot("slums")
+	await _fly(start + Vector3.UP * 14.0 - dir * 4.0, start + dir * 30.0 + Vector3.UP * 4.0)
+	await _shot("slums_high")
+	for cell: Dictionary in upper.cells:
+		if cell["kind"] != UpperCityPlan.Kind.HOLE:
+			continue
+		var hole: Rect2 = cell["hole"] as Rect2
+		var center := Vector3(hole.get_center().x, RoadKit.CURB, hole.get_center().y)
+		var feet: Vector3 = center + Vector3(hole.size.x * 0.32, 0.0, hole.size.y * 0.3)
+		await _stand(feet, center + Vector3(-hole.size.x * 0.2, 26.0, -hole.size.y * 0.25), false)
+		await _shot("slums_market")
+		await _fly(Vector3(hole.position.x - 4.0, WorldPlan.UPPER_DECK + 9.0, hole.end.y + 4.0),
+				Vector3(hole.end.x, 0.0, hole.position.y))
+		await _shot("upper_hole")
+		break
+
+
+## Ulica na płycie Górnego Miasta: z chodnika wzdłuż jezdni, wieże po bokach.
+func _view_upper() -> void:
+	var upper: UpperCityPlan = _level.get_upper_city()
+	var street: Dictionary = _upper_segment(upper)
+	var a := Vector3((street["a"] as Vector2).x, WorldPlan.UPPER_DECK, (street["a"] as Vector2).y)
+	var b := Vector3((street["b"] as Vector2).x, WorldPlan.UPPER_DECK, (street["b"] as Vector2).y)
+	var dir: Vector3 = (b - a).normalized()
+	var normal := Vector3((street["normal"] as Vector2).x, 0.0, (street["normal"] as Vector2).y)
+	var start: Vector3 = a + dir * 6.0 + normal * (UpperCityPlan.ROAD * 0.5 + 1.6)
+	await _stand(start, start + dir * 60.0 + Vector3.UP * 10.0, true)
+	await _shot("upper")
+	await _fly(start + Vector3.UP * 22.0 - dir * 10.0, start + dir * 60.0 + Vector3.UP * 8.0)
+	await _shot("upper_street")
+
+
+## Górne Miasto z lotu ptaka: od wschodu (słońce za plecami) i od południa, pod słońce.
+func _view_upper_aerial() -> void:
+	var bounds: Rect2 = _level.get_upper_city().bounds()
+	var center := Vector3(bounds.get_center().x, WorldPlan.UPPER_DECK, bounds.get_center().y)
+	await _fly(Vector3(bounds.end.x + 120.0, 150.0, bounds.get_center().y + 60.0), center + Vector3(-30.0, 0.0, 0.0))
+	await _shot("upper_aerial")
+	await _fly(Vector3(bounds.get_center().x - 40.0, 90.0, bounds.end.y - 20.0), center + Vector3(60.0, 10.0, -60.0))
+	await _shot("upper_aerial_sun")
+
+
+## Rzut z góry na płytę (ulice, wieże, place, dziury, windy).
+func _view_upper_plan() -> void:
+	var bounds: Rect2 = _level.get_upper_city().bounds()
+	await _plan_shot(Vector3(bounds.get_center().x, 0.0, bounds.get_center().y), maxf(bounds.size.x, bounds.size.y) + 20.0,
+			"upper_plan")
+
+
+## Szyb windy przy krawędzi płyty (od strony obwodnicy): z ziemi i z płyty.
+func _view_lift() -> void:
+	var upper: UpperCityPlan = _level.get_upper_city()
+	var lift: Dictionary = upper.lifts[0]
+	var foot: Vector3 = lift["foot"] as Vector3
+	var edge := Vector3((lift["edge"] as Vector2).x, 0.0, (lift["edge"] as Vector2).y)
+	var side: Vector3 = Vector3.UP.cross(edge)
+	await _stand(foot + edge * 16.0 + side * 6.0, foot + Vector3.UP * 12.0, true)
+	await _shot("lift")
+	var exit: Vector3 = lift["exit"] as Vector3
+	await _stand(foot + exit * 9.0 + side * 2.0 + Vector3.UP * WorldPlan.UPPER_DECK, foot + Vector3.UP * (WorldPlan.UPPER_DECK - 6.0), true)
+	await _shot("lift_top")
+
+
+## Odcinek siatki Górnego Miasta z komórkami po obu stronach (bez dziur), z dala od odnogi wiaduktu,
+## najbliżej środka dużej części płyty.
+func _upper_segment(upper: UpperCityPlan) -> Dictionary:
+	var rects: Array[Rect2] = upper.slab_rects()
+	var big: Rect2 = rects[0]
+	for rect: Rect2 in rects:
+		if rect.get_area() > big.get_area():
+			big = rect
+	var best: Dictionary = upper.segments[0]
+	var best_distance: float = INF
+	for segment: Dictionary in upper.segments:
+		var before: int = segment["before"] as int
+		var after: int = segment["after"] as int
+		if before < 0 or after < 0 or upper.cells[before]["kind"] == UpperCityPlan.Kind.HOLE \
+				or upper.cells[after]["kind"] == UpperCityPlan.Kind.HOLE:
+			continue
+		var mid: Vector2 = ((segment["a"] as Vector2) + (segment["b"] as Vector2)) * 0.5
+		if upper.world.near_spur(Vector3(mid.x, 0.0, mid.y), UpperCityPlan.CELL * 0.6):
+			continue
+		var distance: float = mid.distance_to(big.get_center())
+		if distance < best_distance:
+			best_distance = distance
+			best = segment
+	return best
 
 
 func _view_overview() -> void:

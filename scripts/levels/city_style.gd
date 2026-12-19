@@ -131,12 +131,27 @@ var awnings: Array[StandardMaterial3D] = []
 var window_warm: StandardMaterial3D
 var bulb: StandardMaterial3D
 var fire: StandardMaterial3D
+## Górne Miasto i slumsy pod jego płytą (`UpperCityKit`, `SlumKit`, `Lift`): płyta (jasne płyty chodnika,
+## ciemny spód), brudny beton filarów i dźwigarów, jasna stal balustrad i kładek, szklane witryny sklepów,
+## zieleń w donicach, winda (bez tekstur rzutowanych w świecie: jeździ).
+var upper_paving: ShaderMaterial
+var pillar: ShaderMaterial
+var steel_light: ShaderMaterial
+var planter: ShaderMaterial
+var foliage: Array[ShaderMaterial] = []
+var shop_glass: StandardMaterial3D
+var shop_lights: Array[StandardMaterial3D] = []
+var bark: StandardMaterial3D
+var soil: StandardMaterial3D
+var lift_paint: StandardMaterial3D
+var lift_floor: StandardMaterial3D
 
 
 func _init() -> void:
 	_create_buildings()
 	_create_kit()
 	_create_decals()
+	_create_upper()
 
 
 ## Fasada budynku wg wysokości i roli: wieże i węzły częściej szklane (korporacja), średnie biurowce,
@@ -332,6 +347,39 @@ func _create_kit() -> void:
 		shack.set_shader_parameter("grime_min", 0.5)
 		shack.set_shader_parameter("grime_height", 1.6)
 		shacks.append(shack)
+
+
+func _create_upper() -> void:
+	upper_paving = GameTextures.world_material("city/concrete", Vector2(4.0, 4.0), "city/paving", 3.0, "city/concrete",
+			5.0)
+	GameTextures.set_tints(upper_paving, Color(0.8, 0.79, 0.77), Color(0.93, 0.91, 0.88), Color(0.52, 0.51, 0.49))
+	upper_paving.set_shader_parameter("macro_strength", 0.16)
+	upper_paving.set_shader_parameter("streaks", 0.45)
+	pillar = GameTextures.world_material("city/concrete", Vector2(4.0, 4.0))
+	GameTextures.set_tints(pillar, Color(0.68, 0.66, 0.63), Color(0.62, 0.6, 0.58), Color(0.5, 0.49, 0.47))
+	pillar.set_shader_parameter("grime_min", 0.42)
+	pillar.set_shader_parameter("grime_height", 10.0)
+	pillar.set_shader_parameter("streaks", 0.65)
+	pillar.set_shader_parameter("macro_strength", 0.3)
+	steel_light = GameTextures.world_material("city/steel", Vector2(1.5, 1.5))
+	GameTextures.set_tints(steel_light, Color(0.8, 0.82, 0.84), Color(0.84, 0.86, 0.88), Color(0.66, 0.68, 0.7))
+	_surface(steel_light, 0.35, 0.65)
+	planter = GameTextures.world_material("city/concrete", Vector2(2.0, 2.0))
+	GameTextures.set_tints(planter, Color(0.88, 0.87, 0.84), Color(0.9, 0.89, 0.86), Color(0.7, 0.69, 0.67))
+	# Korony drzew: beton przyciemniony na zielono daje plamistą fakturę liści (bez osobnej tekstury).
+	for tint: Color in [Color(0.36, 0.52, 0.24), Color(0.27, 0.42, 0.21), Color(0.46, 0.55, 0.26)]:
+		var leaves: ShaderMaterial = GameTextures.world_material("city/concrete", Vector2(1.2, 1.2))
+		GameTextures.set_tints(leaves, tint, tint * 1.1, tint * 0.6)
+		leaves.set_shader_parameter("macro_strength", 0.55)
+		leaves.set_shader_parameter("macro_scale", 3.0)
+		foliage.append(leaves)
+	shop_glass = _plain(Color(0.1, 0.13, 0.16), 0.1, 0.7)
+	for color: Color in [Color(1.0, 0.82, 0.6), Color(0.85, 0.93, 1.0), Color(1.0, 0.7, 0.45)]:
+		shop_lights.append(_glow(color, 1.1))
+	bark = _plain(Color(0.27, 0.21, 0.16), 0.9, 0.0)
+	soil = _plain(Color(0.19, 0.15, 0.11), 0.95, 0.0)
+	lift_paint = _plain(Color(1.0, 0.68, 0.18), 0.5, 0.2)
+	lift_floor = _plain(Color(0.26, 0.27, 0.28), 0.6, 0.6)
 
 
 func _create_decals() -> void:

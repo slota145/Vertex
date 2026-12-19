@@ -14,6 +14,7 @@ const DISTRICT_NAMES: Dictionary = {
 	&"industrial": "STREFA PRZEMYSŁOWA",
 	&"port": "ZŁOMOWISKO I PORT",
 	&"slums": "SLUMSY",
+	&"upper": "GÓRNE MIASTO",
 }
 ## Pół boku mapy (m).
 const HALF: float = 500.0
@@ -36,6 +37,11 @@ const RAIL_X: float = -82.0
 const TRAIN_MARGIN: float = 40.0
 ## Pas wokół obwodnicy bez zabudowy-makiet (m od zewnętrznej krawędzi): bazar i dojazdy.
 const OPEN_BAND: float = 60.0
+## Północna granica slumsów na zachodzie (z; dalej na północ dzielnica neonów).
+const SLUMS_NORTH: float = 60.0
+## Górne Miasto (GDD, J2): wierzch płyty nad całymi slumsami (m). Ponad nią (od 3 m niżej) to już
+## Górne Miasto, a nie slumsy (`district_at`).
+const UPPER_DECK: float = 36.0
 
 ## Dzielnice: [{id, rects: Array[Rect2] (xz)}].
 var districts: Array[Dictionary] = []
@@ -52,12 +58,12 @@ func _init(ring_axis: float) -> void:
 	districts = [
 		{"id": &"pustostany", "rects": [Rect2(-core, -core, core * 2.0, core * 2.0)]},
 		{"id": &"corporate", "rects": [Rect2(-core, -HALF, core * 2.0, HALF - core)]},
-		{"id": &"neon", "rects": [Rect2(-HALF, -HALF, HALF - core, HALF + 60.0)]},
+		{"id": &"neon", "rects": [Rect2(-HALF, -HALF, HALF - core, HALF + SLUMS_NORTH)]},
 		{"id": &"industrial", "rects": [Rect2(core, -HALF, HALF - core, HALF + RAIL_Z - 4.0)]},
 		{"id": &"port", "rects": [Rect2(RAIL_X + 16.0, core, HALF - RAIL_X - 16.0, HALF - core),
 				Rect2(core, RAIL_Z - 4.0, HALF - core, core - RAIL_Z + 4.0)]},
 		{"id": &"slums", "rects": [Rect2(-HALF, core, HALF + RAIL_X - 16.0, HALF - core),
-				Rect2(-HALF, 60.0, HALF - core, core - 60.0)]},
+				Rect2(-HALF, SLUMS_NORTH, HALF - core, core - SLUMS_NORTH)]},
 	]
 	var ramp: float = ROAD_DECK / RAMP_SLOPE
 	var o: float = ring_outer()
@@ -89,12 +95,16 @@ func ring_corner(sx: float, sz: float) -> Vector3:
 	return Vector3(sx * c, 0.0, sz * c)
 
 
-## Dzielnica w punkcie (pierwsza pasująca; Pustostany mają pierwszeństwo).
+## Dzielnica w punkcie (pierwsza pasująca; Pustostany mają pierwszeństwo). Nad slumsami od wysokości
+## płyty Górnego Miasta: &"upper".
 func district_at(pos: Vector3) -> StringName:
 	for district: Dictionary in districts:
 		for rect: Rect2 in district["rects"] as Array:
 			if rect.has_point(Vector2(pos.x, pos.z)):
-				return district["id"] as StringName
+				var id: StringName = district["id"] as StringName
+				if id == &"slums" and pos.y > UPPER_DECK - 3.0:
+					return &"upper"
+				return id
 	return &""
 
 

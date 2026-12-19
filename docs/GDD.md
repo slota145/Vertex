@@ -81,8 +81,8 @@ Gra jest na PC; telefon służy tylko do testów, więc jego budżet nie ogranic
   potem pozostałe dzielnice.
 - ✅ **Etap 1 (plan świata i wiadukty):** mapa 1 km z murem na brzegu; dzielnice wokół Pustostanów
   mają na razie makiety (szklane wieże korporacji, gęste bloki neonów z listwami, hale i kominy
-  przemysłowej, stosy kontenerów w porcie, niskie budy slumsów), wszystko z kolizją. HUD pokazuje
-  nazwę dzielnicy po wejściu do innej.
+  przemysłowej, stosy kontenerów w porcie; slumsy już prawdziwe, etap 2), wszystko z kolizją. HUD
+  pokazuje nazwę dzielnicy po wejściu do innej.
   - **Obwodnica** na wiadukcie 11 m nad zewnętrzną połową ulicy obwodowej Pustostanów: 4 pasy,
     bariery, latarnie, rury pod płytą, filary co 42 m (nigdy na skrzyżowaniu). **6 odnóg** (N, NE po
     przekątnej, E, S, SW po przekątnej, W) zjeżdża rampą 8% na ziemię, dalej droga do brzegu mapy.
@@ -93,6 +93,29 @@ Gra jest na PC; telefon służy tylko do testów, więc jego budżet nie ogranic
   - **Bazar pod obwodnicą** (J11): stragany, budy i beczki z ogniem za rzędem filarów, girlandy
     żarówek pod płytą.
   - 📝 Ruch samochodów (J12) w osobnym kroku.
+- ✅ **Etap 2 (slumsy z Górnym Miastem, J2–J4):** makiety slumsów zastąpiła dzielnica dwupoziomowa.
+  - **Płyta Górnego Miasta** na wysokości 36 m nad całymi slumsami (L, ok. 380 × 430 m), siatka
+    kwartałów co 48 m: ulice z chodnikami, krawężnikami, pasami, zebrami i latarniami; na krawędziach
+    płyty szklana balustrada, promenada, ławki i cyjanowy neon pod krawędzią. Komórka to **wieża**
+    (100–175 m; dolne piętra w slumsach z oknami, klimatyzatorami i balkonami, nad płytą podest ze
+    sklepami, witrynami, daszkiem, billboardami i tarasem z zielenią, wyżej szklane piętra korporacji
+    z neonem; bryła prosta, krzyż albo uskoki; na dachu lądowisko, ogród albo anteny), **plac** (park
+    z drzewami albo skwer z fontanną, kioskiem i ławkami) albo **dziura** w płycie z barierką (widok
+    na slumsy, smugi światła w dół). Między sąsiednimi wieżami **kładki** ze szklanym daszkiem.
+  - **Pod płytą:** dźwigary pod ulicami na filarach z głowicami na skrzyżowaniach (graffiti, plakaty,
+    lampy sodowe), cień i mgła (ciemniejsze światło otoczenia pod płytą, smugi słońca z dziur i spod
+    krawędzi). **Slumsy** w alejkach pod ulicami Górnego Miasta: rzędy bud z blachy, piętrowe stosy
+    bud z balkonami i drabinami, stragany, beczki z ogniem, girlandy żarówek i pranie nad alejkami,
+    tylne uliczki przy ścianach wież, **targi pod dziurami**. Odnoga SW obwodnicy przechodzi pod płytą
+    po przekątnej (bez wież, filarów i bud na jej drodze).
+  - **Windy towarowe** (6): 2 przy krawędzi płyty od strony obwodnicy i 4 w dziurach; otwarta
+    platforma jeździ sama w górę i w dół z postojem, da się na niej wjechać na płytę.
+  - **Wrogowie:** strażnicy korporacji patrolują place (6), drony nad płytą (4); w slumsach na razie
+    bez wrogów. **Łup:** 8 skrzynek na placach Górnego Miasta (kurierskie, amunicja, zaopatrzenie,
+    sejf na przepustkę), 10 tańszych w slumsach (torby zbieracza, skrzynki z narzędziami, zrzuty oporu).
+  - HUD: „GÓRNE MIASTO” na płycie i wyżej, „SLUMSY” pod nią.
+  - 📝 Dalej: wnętrza sklepów i wież Górnego Miasta, życie w slumsach (gangi, NPC, czarny rynek),
+    ruch na ulicach płyty.
 
 ### Ruch oporu — etap 1 ✅
 - **Wpływy** (poziomy 1–8, progi 0/60/150/300/500/800/1200/1700): drugi licznik obok kredytów.

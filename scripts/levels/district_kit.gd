@@ -3,8 +3,9 @@ extends RefCounted
 ## Makiety pustych na razie dzielnic (`WorldPlan`, J1): proste bryły z kolizją w charakterze dzielnicy,
 ## żeby horyzont nie był pusty i dało się tam dolecieć: szklane wieże korporacji na północy, gęste
 ## średniej wysokości bloki neonów na północnym zachodzie, hale i kominy przemysłowej na wschodzie,
-## stosy kontenerów w porcie, niskie budy slumsów. Pas wokół obwodnicy (`WorldPlan.OPEN_BAND`), odnogi
-## wiaduktu i tor zostają wolne. Na brzegu mapy mur. Do wymiany, gdy dzielnica dostanie prawdziwy wygląd.
+## stosy kontenerów w porcie. Slumsy z Górnym Miastem są już prawdziwe (`UpperCityKit`, `SlumKit`). Pas
+## wokół obwodnicy (`WorldPlan.OPEN_BAND`), odnogi wiaduktu i tor zostają wolne. Na brzegu mapy mur.
+## Do wymiany, gdy dzielnica dostanie prawdziwy wygląd.
 ## Losowania z osobnego ziarna (`random_seed + 1515`): układ Pustostanów zostaje.
 
 ## Dzielnica → [krok działki (m), bok bryły min–max (m), wysokość min–max (m)].
@@ -13,7 +14,6 @@ const LOTS: Dictionary = {
 	&"neon": [34.0, Vector2(18.0, 26.0), Vector2(22.0, 70.0)],
 	&"industrial": [60.0, Vector2(28.0, 46.0), Vector2(10.0, 22.0)],
 	&"port": [30.0, Vector2(12.0, 22.0), Vector2(3.0, 8.0)],
-	&"slums": [16.0, Vector2(7.0, 12.0), Vector2(3.5, 10.0)],
 }
 ## Mur na brzegu mapy: wysokość i grubość.
 const WALL := Vector2(14.0, 3.0)
@@ -114,12 +114,6 @@ func _lot(id: StringName, box: AABB, rng: RandomNumberGenerator) -> void:
 					var at := Vector3(0.0, 1.3 + l * 2.6, (r - (rows - 1) * 0.5) * 2.6)
 					builder.add_box(Transform3D(yaw, center + yaw * at), Vector3(12.0, 2.6, 2.4),
 							style.outpost_container if (r + l) % 3 != 0 else style.crane_paint)
-		_:
-			builder.add_box(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.2, 0.2)), center), box.size,
-					style.shacks[rng.randi() % style.shacks.size()])
-			if rng.randf() < 0.4:
-				builder.add_box(Transform3D(Basis.IDENTITY, Vector3(center.x, box.end.y + 1.4, center.z)),
-						Vector3(box.size.x * 0.6, 2.8, box.size.z * 0.6), style.shacks[rng.randi() % style.shacks.size()])
 	placed.append(box)
 
 

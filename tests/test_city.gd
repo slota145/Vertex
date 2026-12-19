@@ -64,13 +64,18 @@ func _run() -> void:
 	_check(annexes >= 2, "niższe przybudówki przy wysokich budynkach: %d" % annexes)
 	_check(merged >= 2, "duże dachy na kilka komórek: %d" % merged)
 	var bodies: int = 0
+	var containers: int = 0
 	for child: Node in _city.get_children():
-		if child is StaticBody3D:
+		if child.is_in_group("loot_container"):
+			containers += 1
+		elif child is StaticBody3D:
 			bodies += 1
 	_check(Merchant.find_near(_player) == null, "na starcie [F] otwiera warsztat, nie handlarza")
-	# Jedno ciało na kawałek mapy (90 m) + skrzynki z łupem i handlarz, nie ciało na każdą bryłę.
+	# Jedno ciało na kawałek mapy (90 m) + handlarz i pojedyncze rekwizyty, nie ciało na każdą bryłę
+	# (skrzynki z łupem to osobne ciała, liczone osobno).
 	var chunks: int = ceili(WorldPlan.HALF * 2.0 / 90.0) ** 2
-	_check(bodies < chunks + 60, "geometria scalona w kawałki (%d ciał statycznych, kawałków %d)" % [bodies, chunks])
+	_check(bodies < chunks + 30, "geometria scalona w kawałki (%d ciał statycznych bez %d skrzynek, kawałków %d)"
+			% [bodies, containers, chunks])
 	# Każdy wierzchołek scalonych siatek należy do trójkąta (inaczej geometria ma kolizję, ale jej nie widać).
 	var unused: int = 0
 	for child: Node in _city.get_children():

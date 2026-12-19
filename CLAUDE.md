@@ -33,13 +33,15 @@ python3 tools/textures/process_textures.py [tiles|trims|decals|fx|icons|sky]   #
 # apt-get install -y mesa-vulkan-drivers; ~25 s; bez HUD-u, wrogowie zatrzymani):
 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json xvfb-run -a -s "-screen 0 1280x720x24" godot \
     --rendering-driver vulkan --resolution 1280x720 res://tools/capture/environment.tscn -- --out=/katalog \
-    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,canyon,alley,yard,overview,overview_sun,plan,plan_base,outpost,outpost_roof,containers,world,viaduct,bazaar,train,deck,junction]
+    [--views=base_hall,base_mezz,base_gate,base_outside,roof,roof_sun,room,tunnel,street,canyon,alley,yard,overview,overview_sun,plan,plan_base,outpost,outpost_roof,containers,world,viaduct,bazaar,train,deck,junction,slums,upper,upper_aerial,upper_plan,lift]
 #   + --rendering-method mobile (przed res://) = podgląd renderera telefonu
 #   street = chodnik alei, canyon = jezdnia z góry (20 m), alley/yard = zaułek/podwórko w kwartale,
 #   plan/plan_base = mapa z góry / kwartał bazy (rzut prostokątny, bez mgły);
 #   outpost/outpost_roof = posterunek najbliżej bazy z lotu i z dachu, containers = zbliżenia jego skrzynek;
 #   world = cała mapa z góry, viaduct = skrzyżowanie toru z odnogą S + obwodnica, bazaar = pod obwodnicą,
 #   train = pociąg, deck = jezdnia obwodnicy, junction = narożnik z odnogą po przekątnej;
+#   slums = alejka pod płytą (+ slums_high, slums_market pod dziurą, upper_hole), upper = ulica na płycie
+#   (+ upper_street), upper_aerial (+ _sun), upper_plan = płyta z góry, lift = szyb windy z ziemi i z płyty;
 #   każdy kadr czeka 14 klatek (mgła wolumetryczna się ustala)
 
 # Modele broni (Blender 4.0+; odrys profili wymaga numpy + opencv-python-headless):
@@ -89,7 +91,7 @@ resources/    .tres — dane: weapons/, loot/ (katalog modułów), loot_tables/,
 assets/       surowe assety: models/, textures/, materials/, shaders/, audio/{sfx,music}/, fonts/, vfx/
 addons/       pluginy Godota
 tests/        testy-sceny: test_*.tscn + test_*.gd, kończą się „TESTS PASSED” i get_tree().quit(kod)
-              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, kwartały (aleje, zaułki, podwórka, budynki poza jezdnią) i krawężnik bez skoku, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — BR-4/DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, kolimator BR-4 (kropka na środku przy celowaniu), test_arsenal — bronie od startu, slot 4 = pistolet, zakup BR-4/DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis, test_outposts — posterunki: rozmieszczenie, załoga bez odradzania, alarm i posiłki dronów, zdobycie, odbicie; skrzynki: trzymanie F, sejf na przepustkę, zamek CAPTURE, test_world — dzielnice J1, obwodnica i odnogi bez dziur, tor nad odnogą, makiety i mur, bazar, pociąg: zawracanie, jazda na dachu, linka o wagon, nazwa dzielnicy na HUD, test_dev_menu — menu pauzy pod Esc (nie przy oknie bazy), kody trybu deweloperskiego, zasoby i moduły do schowka, odblokowania, zabicie wrogów w pobliżu, tempo gry, reset flag)
+              (test_movement — ruch i linki, test_mantle — krawędzie, bieg po ścianie i sterowanie w locie, test_combat — walka, test_loot — łup i warsztat (ulepszanie, przekucie, rozbiórka), test_shotgun — strzelba, naboje i jej moduły, test_katana — parada i cięcie w locie, test_rope — wahadło, sufit przy kucaniu, linie prędkości, test_drone — dron, test_contracts — zlecenia, test_shop — handlarz i amunicja, test_city — kładki, schody, brama bazy, dachy L/T/U i ścięte narożniki, tunele i pomieszczenia, węzły: schody między skrzydłami i drzwi do wieży, kwartały (aleje, zaułki, podwórka, budynki poza jezdnią) i krawężnik bez skoku, test_patrol — sieć patrolowa, strefa bez wrogów, strażnik na kładkach i schodach, walka zza osłony, strażnicy we wnętrzach i wejście drzwiami, test_enemies — wieżyczka, czworonóg i ciężki mech, test_shield — tarcza energetyczna i jej moduły, test_resistance — ruch oporu: wpływy, przepustki, kryjówka, zbieracz, informatorzy, test_skills — XP, poziomy, drzewko, reset i perki broni i walki wręcz, test_gun_perks — przebicie wrogów i cienkich osłon, rykoszet, odsłonięte słabe punkty, test_melee_perks — ładowany cios, egzekucja, łańcuch, test_psi_perks — telekineza, wabik, bariera kinetyczna, test_mobility_perks — proca, podwójne linki, parkour, uderzenie z powietrza, test_dead_eye_throw — martwe oko i rzut kataną, test_psi_tier3 — czarna dziura, przejęcie maszyny, chodzenie po ścianie, test_mobility_tier3 — jetpack, hak w wroga: przyciąganie, abordaż, jazda na dronie, test_ultimate — wybór i pasek ultimate, spowolnienie czasu, znakowanie celów, tysiąc cięć, meteor, test_psi — sloty zdolności, psi-energia, psi-pchnięcie, skok antygrawitacyjny, zakrzywienie światła, dłuższe linki, dash gazem, wślizg, test_viewmodel — model karabinu: cykl zamka, zaczep zamka, pokrywa, pasek amunicji, ręce, przeładowania, łuski; model strzelby: pompka, ładowanie po naboju, test_katana_model — katana w dłoniach: cięcie, ślad, blok, rzut/złapanie, test_pistol_model — P-4: zamek, zaczep, przeładowanie, chwyt, test_long_guns_model — BR-4/DM-5/SR-9: suwadło i zaczep, zamek SR-9 w 4 krokach, przeładowania, luneta, kolimator BR-4 (kropka na środku przy celowaniu), test_arsenal — bronie od startu, slot 4 = pistolet, zakup BR-4/DM-5/SR-9, zestaw broni, zapas ∞ pistoletu, amunicja DM-5/SR-9, zamek SR-9 blokuje strzał, półautomat, luneta, moduły nowych broni, zapis, test_outposts — posterunki: rozmieszczenie, załoga bez odradzania, alarm i posiłki dronów, zdobycie, odbicie; skrzynki: trzymanie F, sejf na przepustkę, zamek CAPTURE, test_world — dzielnice J1, obwodnica i odnogi bez dziur, tor nad odnogą, makiety i mur, bazar, pociąg: zawracanie, jazda na dachu, linka o wagon, nazwa dzielnicy na HUD, test_upper_city — Górne Miasto nad slumsami: płyta nad całą dzielnicą, ulice na wysokości płyty, dziury z barierką, kładki, odnoga pod płytą bez przeszkód, budy, winda na płytę, HUD wg wysokości, strażnicy, drony i skrzynki, test_dev_menu — menu pauzy pod Esc (nie przy oknie bazy), kody trybu deweloperskiego, zasoby i moduły do schowka, odblokowania, zabicie wrogów w pobliżu, tempo gry, reset flag)
               Testy na starcie: `Inventory.autosave = false` + `Inventory.reset()` (nie ruszają zapisu gracza).
 docs/         GDD.md, art_prompts.md, concepts/ (ma .gdignore, Godot tego nie importuje)
 tools/        validate.sh, run_tests.sh, capture/ (zrzuty ekranu: miasto, broń w dłoni), audio/ (synteza SFX), blender/ (modele broni ze skryptów), textures/ (obróbka tekstur), klucz debug Androida
@@ -101,7 +103,7 @@ Scena i jej główny skrypt mają tę samą nazwę: `scenes/player/player.tscn` 
 **Testy:** skrypty z `--script` nie widzą autoloadów (`Platform`, `EventBus`), dlatego testy są scenami
 uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.action_press/release`.
 
-## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, pistolet, BR-4, DM-5, SR-9, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate), menu pauzy z trybem deweloperskim, mapa świata z wiaduktami i pociągiem (makiety dzielnic)
+## Aktualny stan: ruch (etap 1), walka: karabin, strzelba, pistolet, BR-4, DM-5, SR-9, katana i tarcza energetyczna (etap 2), pętla łupu (etap 3), dron, zlecenia, handlarz i ruch oporu (etap 4), drzewko rozwoju (etap 1: perki wszystkich 4 ścieżek, psi-energia i aktywne zdolności; próg II wszystkich ścieżek; próg III wszystkich ścieżek; ultimate), menu pauzy z trybem deweloperskim, mapa świata z wiaduktami i pociągiem (makiety dzielnic), slumsy z Górnym Miastem (płyta, wieże, windy)
 
 - Scena startowa: `scenes/levels/graybox_city.tscn`. Miasto generuje `scripts/levels/graybox_city.gd` z ziarna.
   **Kwartały** (mapa I6f): `StreetPlan` (`scripts/levels/street_plan.gd`, `GrayboxCity.get_street_plan()`, ziarno
@@ -191,7 +193,8 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   tylko w Forward+.
 - **Mapa świata (J1)** = `WorldPlan` (`scripts/levels/world_plan.gd`, `GrayboxCity.get_world_plan()`, czyste dane):
   mapa ±`HALF` (500 m), północ = −Z. Dzielnice `districts` ({id, rects}; `district_at(pos)`, `district_name(id)`,
-  `GrayboxCity.get_district_at`): pustostany (środek), corporate N, neon NW/W, industrial E, port SE/S, slums SW.
+  `GrayboxCity.get_district_at`): pustostany (środek), corporate N, neon NW/W, industrial E, port SE/S, slums SW
+  (nad slumsami od `UPPER_DECK` − 3 m: &"upper" = Górne Miasto; `SLUMS_NORTH`).
   Obwodnica `ring_inner()`/`ring_outer()` = `ring_line` (oś ulicy obwodowej) + `RING_INSET`…+`RING_WIDTH`, wierzch
   `ROAD_DECK` 11 m; `spurs` = odnogi {name, start, dir, elevated, ramp} (`spur_points`, `spur_height`, zjazd
   `RAMP_SLOPE`); tor `rail_points()` (wierzch `RAIL_DECK` 19 m, `RAIL_Z`, łuk `RAIL_RADIUS`, `RAIL_X`),
@@ -202,14 +205,45 @@ uruchamianymi przez `tools/run_tests.sh`. Input w testach symuluj przez `Input.a
   z kolizją, słupy trakcji, filary betonowe i co trzeci stalowy), `track_points()` (oś toru, `TRACK_OFFSET`,
   `RAIL_TOP`), `dress_bazaar(street)` (wołane w `_dress_streets`: `StreetKit.dress_spot/festoon/light`),
   `footprints` = obrysy filarów i odnóg. Makiety dzielnic = `DistrictKit` (`scripts/levels/district_kit.gd`,
-  ziarno `random_seed + 1515`, `LOTS` na dzielnicę, `placed`, omija pas `OPEN_BAND` wokół obwodnicy, odnogi,
-  tor i filary) + mur na brzegu mapy. Ziemia (`RoadKit.build`) ma bok `2 · HALF`.
+  ziarno `random_seed + 1515`, `LOTS` na dzielnicę (bez slumsów), `placed`, omija pas `OPEN_BAND` wokół obwodnicy,
+  odnogi, tor i filary) + mur na brzegu mapy. Ziemia (`RoadKit.build`) ma bok `2 · HALF`.
   **Pociąg** = `Train` (`scripts/levels/train.gd`, `GrayboxCity.train`, `_spawn_train()` po `_builder.build`):
   wagony `AnimatableBody3D` (`sync_to_physics`, warstwa world, grupa `Train.MOVING_GROUP`) po osi toru,
   `position_on_track` = czoło, `direction`, `speed` (hamuje przed końcem, `dwell_time`, zawraca), `place_cars()`,
   `point_at(s)`. Gracz na dachu jedzie z nim (prędkość platformy). `GrappleHook` zaczepia się o ciało z
   `MOVING_GROUP` w jego układzie (`target_body`, `anchor_body`).
   HUD: nazwa dzielnicy po wejściu do innej (`_update_district`, co `DISTRICT_CHECK`).
+- **Górne Miasto nad slumsami (J2–J4)**: plan = `UpperCityPlan` (`scripts/levels/upper_city_plan.gd`, czyste dane,
+  `GrayboxCity.get_upper_city()`, ziarno `random_seed + 1616`, `_build_upper_city()` po `_build_world()`): płyta
+  z wierzchem `WorldPlan.UPPER_DECK` (36 m, `THICKNESS`), linie siatki `x_lines`/`z_lines` co `CELL` (48 m) od
+  krawędzi od strony toru i obwodnicy; `cells` ({cell, rect, kind `Kind.TOWER/PLAZA/HOLE`, hole = otwór
+  `HOLE_INSET` od linii, tower = {rect, cell_rect, height, shape `Shape.BLOCK/CROSS/STEPPED`, setback}}),
+  `segments` (odcinki linii: {a, b, normal, before, after}; obie komórki = ulica na płycie, jedna = krawędź),
+  `pillars` (skrzyżowania linii, przy krawędzi cofnięte), `lifts` ({foot, top, exit, cell, edge}: 2 przy krawędzi
+  od obwodnicy, `HOLE_LIFTS` w dziurach), `bridges` (kładki między wieżami {a, b, width}). Wzdłuż odnóg
+  (`SPUR_CLEAR`) bez wież i filarów. Pomocnicze: `cell_index_at`, `on_slab`, `bounds`, `slab_rects()` (L = 2
+  prostokąty), `tower_parts(tower)` (&"base" pod płytą, &"podium", &"shaft", &"top"), `rects_at(tower, y)`.
+  Geometria (przez `CityMeshBuilder`, bez losowań: `CityStyle.spot_mix`): `UpperCityKit`
+  (`scripts/levels/upper_city_kit.gd`, `get_upper_kit()`): płyta (kolizja do wierzchu, kostka `upper_paving`,
+  jezdnie, krawężniki bez skoku), ulice (pasy, zebry, latarnie, rury), krawędzie (balustrada `_balustrade` z
+  przerwami na windy, neon, ławki), dziury z barierką, dźwigary i filary z głowicami, wieże (podstawa APARTMENT
+  z klimatyzatorami i balkonami, podest ze sklepami `shop_glass`/`shop_lights`, szklane piętra CORPORATE z neonem,
+  korona: lądowisko/ogród/anteny), place (`_park`/`_square`: drzewa `_tree`, donice `planter`, fontanna,
+  kiosk, ławki), kładki, szyby wind; `spots` = miejsca na skrzynki (−Z = przód), `plazas`, `inner_rect`
+  (komórka bez jezdni), `block_rect`. Slumsy = `SlumKit` (`scripts/levels/slum_kit.gd`, `get_slum_kit()`):
+  alejki `LANE` pod liniami siatki, rzędy miejsc (`StreetKit.dress_spot`: buda, stragan, ogień; `_stack` =
+  piętrowe budy) przodem do alejek, w placach grzbiety plecami do siebie, pod dziurami targ; omija filary,
+  wyjścia wind, odnogę i `footprints` wiaduktów; `dressed`, `empty_spots`, światła do `MAX_LIGHTS`.
+  Węzły świateł „UpperLights”/„SlumLights” tylko w Forward+. Cień pod płytą: `_add_slum_shade()` =
+  `ReflectionProbe` na prostokąt płyty (`AMBIENT_COLOR`, `interior`) + w Forward+ `FogVolume` „SlumFog”.
+  **Windy** = `Lift` (`scripts/levels/lift.gd`, `GrayboxCity.lifts`, `_spawn_lifts()` po `_builder.build`):
+  `AnimatableBody3D` jak wagon (grupy `Lift.GROUP`, `Train.MOVING_GROUP`), lokalne −Z = wyjście (`get_exit()`),
+  `bottom`/`top`, `direction`, `dwell_time`, `is_at_top()`/`is_at_bottom()`. Wrogowie i łup:
+  `_setup_upper_city(network)` na końcu `_setup_patrols` (po wydruku odcisku sieci Pustostanów; ziarno
+  `random_seed + 1717`): wyspy sieci na placach (`inner_rect`), strażnicy `upper_guard_count` z `patrol_zone` =
+  plac, drony `upper_drone_count` nad placami i dziurami; skrzynki `_place_upper_containers()` (ziarno
+  `random_seed + 1818`, `UPPER_CONTAINERS` na `spots`, `SLUM_CONTAINERS` na `SlumKit.empty_spots`;
+  `_add_container`/`_pick_container` biorą opcjonalne rng).
 - **Tekstury** (`assets/textures/`, z `tools/textures/process_textures.py`; surowe w `docs/concepts/textures/`,
   kody promptów I1–I12): `city/`, `interior/`, `base/` = kafle 1024 px bez szwów + `_n` (normal mapa) + `_em`
   (maski okien fasad), `decals/`, `fx/` (atlasy RGBA), `sky/` (panorama 2:1), `icons/skills/<id skilla>.png`
